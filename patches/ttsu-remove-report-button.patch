@@ -1,0 +1,38 @@
+diff --git a/apps/web/src/lib/components/book-card/book-manager-header.svelte b/apps/web/src/lib/components/book-card/book-manager-header.svelte
+index c60e130f..41d824e8 100644
+--- a/apps/web/src/lib/components/book-card/book-manager-header.svelte
++++ b/apps/web/src/lib/components/book-card/book-manager-header.svelte
+@@ -473,18 +473,8 @@
+           >
+             <MergedHeaderIcon
+               items={isOldUrl
+-                ? [
+-                    mergeEntries.MANAGE,
+-                    mergeEntries.DOMAIN_HINT,
+-                    mergeEntries.BUG_REPORT,
+-                    mergeEntries.SETTINGS
+-                  ]
+-                : [
+-                    mergeEntries.MANAGE,
+-                    mergeEntries.STATISTICS,
+-                    mergeEntries.SETTINGS,
+-                    mergeEntries.BUG_REPORT
+-                  ]}
++                ? [mergeEntries.MANAGE, mergeEntries.DOMAIN_HINT, mergeEntries.SETTINGS]
++                : [mergeEntries.MANAGE, mergeEntries.STATISTICS, mergeEntries.SETTINGS]}
+               on:action={({ detail }) => {
+                 if (detail === mergeEntries.BUG_REPORT.label) {
+                   dispatch('bugReportClick');
+diff --git a/apps/web/src/lib/components/merged-header-icon/merged-header-icon.svelte b/apps/web/src/lib/components/merged-header-icon/merged-header-icon.svelte
+index 8778c96a..2ac03bf3 100644
+--- a/apps/web/src/lib/components/merged-header-icon/merged-header-icon.svelte
++++ b/apps/web/src/lib/components/merged-header-icon/merged-header-icon.svelte
+@@ -10,7 +10,7 @@
+   import { dummyFn } from '$lib/functions/utils';
+ 
+   export let leavePageLink = '';
+-  export let items = [mergeEntries.MANAGE, mergeEntries.SETTINGS, mergeEntries.BUG_REPORT];
++  export let items = [mergeEntries.MANAGE, mergeEntries.SETTINGS];
+   export let mergeTo = mergeEntries.MANAGE;
+   export let disableRouteNavigation = false;
+ 

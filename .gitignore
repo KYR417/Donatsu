@@ -1,0 +1,11 @@
+# ttsu source is a separate clone; our change to it lives in patches/
+ttsu-reader/
+
+# Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/.kotlin/
