@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.animeapp"
-        minSdk = 26
+        minSdk = 29 // Android 10+: saving to Download/ without storage permission
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
@@ -38,6 +38,7 @@ android {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.webkit:webkit:1.18.0")
 }
 
 /**

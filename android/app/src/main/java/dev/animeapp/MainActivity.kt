@@ -21,6 +21,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 class MainActivity : ComponentActivity() {
 
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(isDebuggable)
 
         val server = LocalAssetServer(assets)
+        val downloadsScript = assets.open("animeapp/downloads.js").bufferedReader().use { it.readText() }
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -67,11 +70,28 @@ class MainActivity : ComponentActivity() {
             settings.allowFileAccess = false
             settings.mediaPlaybackRequiresUserGesture = false
 
+            // Export / backup files from ttsu are saved through this bridge.
+            addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
+
+            val hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+            if (hasStartScripts) {
+                WebViewCompat.addDocumentStartJavaScript(
+                    this, downloadsScript, setOf(LocalAssetServer.ORIGIN)
+                )
+            }
+
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest,
                 ): WebResourceResponse? = server.handle(request.url)
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    // Older WebViews: add the script once the page has loaded.
+                    if (!hasStartScripts && Uri.parse(url).host == LocalAssetServer.HOST) {
+                        view.evaluateJavascript(downloadsScript, null)
+                    }
+                }
 
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
