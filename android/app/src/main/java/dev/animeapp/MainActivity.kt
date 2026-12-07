@@ -7,6 +7,8 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
+import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -61,8 +63,20 @@ class MainActivity : ComponentActivity() {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(isDebuggable)
 
-        val server = LocalAssetServer(assets)
-        val downloadsScript = assets.open("animeapp/downloads.js").bufferedReader().use { it.readText() }
+        val ttsuServer = LocalAssetServer(
+            assets, LocalAssetServer.TTSU_HOST, "ttsu", spaFallback = true, allowCrossOrigin = false,
+        )
+        val yomitanServer = LocalAssetServer(
+            assets, LocalAssetServer.YOMITAN_HOST, "yomitan", spaFallback = false, allowCrossOrigin = true,
+        )
+        val ourHosts = setOf(ttsuServer.host, yomitanServer.host)
+        val ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin)
+
+        val downloadsScript = readAsset("animeapp/downloads.js")
+        // Stand-in for the browser-extension system, so Yomitan can run in this WebView.
+        val yomitanShim = readAsset("animeapp/yomitan-shim.js")
+            .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
+            .replace("__ANIMEAPP_YOMITAN_MANIFEST__", readAsset("yomitan/manifest.json"))
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -75,20 +89,23 @@ class MainActivity : ComponentActivity() {
 
             val hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
             if (hasStartScripts) {
-                WebViewCompat.addDocumentStartJavaScript(
-                    this, downloadsScript, setOf(LocalAssetServer.ORIGIN)
-                )
+                WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
+                // Must run before any Yomitan code, in every frame of both origins.
+                WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
+            } else {
+                Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
             }
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest,
-                ): WebResourceResponse? = server.handle(request.url)
+                ): WebResourceResponse? =
+                    ttsuServer.handle(request.url) ?: yomitanServer.handle(request.url)
 
                 override fun onPageFinished(view: WebView, url: String) {
                     // Older WebViews: add the script once the page has loaded.
-                    if (!hasStartScripts && Uri.parse(url).host == LocalAssetServer.HOST) {
+                    if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
                         view.evaluateJavascript(downloadsScript, null)
                     }
                 }
@@ -97,7 +114,7 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest,
                 ): Boolean {
-                    if (request.url.host == LocalAssetServer.HOST) return false
+                    if (request.url.host in ourHosts) return false
                     // Links to other websites open in the phone's normal browser.
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, request.url))
@@ -108,6 +125,16 @@ class MainActivity : ComponentActivity() {
             }
 
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (isDebuggable) {
+                        Log.d(
+                            "WebConsole",
+                            "${message.messageLevel()} ${message.sourceId()}:${message.lineNumber()} ${message.message()}",
+                        )
+                    }
+                    return true
+                }
+
                 override fun onShowFileChooser(
                     view: WebView,
                     callback: ValueCallback<Array<Uri>>,
@@ -163,8 +190,28 @@ class MainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl("${LocalAssetServer.ORIGIN}/manage")
+            webView.loadUrl(startUrl(intent, ourHosts) ?: "${ttsuServer.origin}/manage")
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val ourHosts = setOf(LocalAssetServer.TTSU_HOST, LocalAssetServer.YOMITAN_HOST)
+        startUrl(intent, ourHosts)?.let { webView.loadUrl(it) }
+    }
+
+    /** Optional start page (only our own local pages), e.g. Yomitan's settings. */
+    private fun startUrl(intent: Intent?, ourHosts: Set<String>): String? {
+        val url = intent?.getStringExtra(EXTRA_URL) ?: return null
+        return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in ourHosts } }
+    }
+
+    private fun readAsset(path: String): String =
+        assets.open(path).bufferedReader().use { it.readText() }
+
+    companion object {
+        private const val TAG = "AnimeApp"
+        const val EXTRA_URL = "dev.animeapp.URL"
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

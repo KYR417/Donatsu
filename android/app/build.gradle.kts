@@ -78,8 +78,45 @@ val copyTtsu = tasks.register<CopyTtsuTask>("copyTtsu") {
     licenseFile.set(ttsuRoot.file("LICENSE"))
 }
 
+/**
+ * Copies our Yomitan build (../yomitan/builds/yomitan-firefox-android, made with
+ * patches/yomitan-animeapp.patch applied) into the app's assets under "yomitan/".
+ * Rebuild Yomitan first (node dev/bin/build.js --target firefox-android).
+ */
+abstract class CopyYomitanTask @Inject constructor(
+    private val fs: FileSystemOperations
+) : DefaultTask() {
+    @get:InputDirectory
+    abstract val extBuild: DirectoryProperty
+
+    @get:InputFile
+    abstract val licenseFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(extBuild) {
+                exclude("**/*.map") // debugging aids only
+            }
+            from(licenseFile) { rename { "YOMITAN_LICENSE.txt" } } // GPL-3.0
+            into(outputDir.dir("yomitan"))
+        }
+    }
+}
+
+val yomitanRoot = rootProject.layout.projectDirectory.dir("../yomitan")
+
+val copyYomitan = tasks.register<CopyYomitanTask>("copyYomitan") {
+    extBuild.set(yomitanRoot.dir("builds/yomitan-firefox-android"))
+    licenseFile.set(yomitanRoot.file("LICENSE"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyTtsu, CopyTtsuTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyYomitan, CopyYomitanTask::outputDir)
     }
 }

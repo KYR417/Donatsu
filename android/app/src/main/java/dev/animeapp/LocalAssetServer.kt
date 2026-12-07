@@ -7,20 +7,30 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 
 /**
- * Serves the bundled ttsu build (assets/ttsu/...) to the WebView as if it were
- * a real website at https://appassets.androidplatform.net/.
+ * Serves files bundled in the APK (assets/<root>/...) to the WebView as if they
+ * came from a real website at https://<host>/.
  *
- * Using a fake https origin (instead of file://) gives ttsu a "secure context",
- * so IndexedDB (where books are stored) works normally. Nothing goes to the
- * internet: every request for this host is answered from the APK.
+ * Using a fake https origin (instead of file://) gives the pages a "secure
+ * context", so IndexedDB (books, dictionaries) works normally. Nothing goes to
+ * the internet: every request for this host is answered from the APK.
+ *
+ * - ttsu:    https://appassets.androidplatform.net/          (assets/ttsu)
+ * - Yomitan: https://yomitan.appassets.androidplatform.net/  (assets/yomitan)
  */
 class LocalAssetServer(
     private val assets: AssetManager,
-    private val root: String = "ttsu",
+    val host: String,
+    private val root: String,
+    /** SvelteKit-style routing: unknown pages are answered by 404.html. */
+    private val spaFallback: Boolean,
+    /** Allow other local origins to load these files (Yomitan's scripts run inside ttsu). */
+    private val allowCrossOrigin: Boolean,
 ) {
+    val origin: String get() = "https://$host"
+
     companion object {
-        const val HOST = "appassets.androidplatform.net"
-        const val ORIGIN = "https://$HOST"
+        const val TTSU_HOST = "appassets.androidplatform.net"
+        const val YOMITAN_HOST = "yomitan.appassets.androidplatform.net"
 
         private val MIME_TYPES = mapOf(
             "html" to "text/html",
@@ -42,13 +52,14 @@ class LocalAssetServer(
             "otf" to "font/otf",
             "wasm" to "application/wasm",
             "txt" to "text/plain",
+            "map" to "application/json",
         )
-        private val TEXT_TYPES = setOf("html", "js", "mjs", "css", "json", "webmanifest", "svg", "txt")
+        private val TEXT_TYPES = setOf("html", "js", "mjs", "css", "json", "webmanifest", "svg", "txt", "map")
     }
 
     /** Returns a response for our own host, or null to let other URLs through. */
     fun handle(url: Uri): WebResourceResponse? {
-        if (url.scheme != "https" || url.host != HOST) return null
+        if (url.scheme != "https" || url.host != host) return null
 
         val path = (url.path ?: "/").trimStart('/')
         if (path.split('/').any { it == ".." }) return notFound()
@@ -66,8 +77,7 @@ class LocalAssetServer(
             open(candidate)?.let { return it }
         }
 
-        // SvelteKit single-page fallback: unknown pages are routed by 404.html.
-        return if (looksLikePage) open("404.html") ?: notFound() else notFound()
+        return if (spaFallback && looksLikePage) open("404.html") ?: notFound() else notFound()
     }
 
     private fun open(relativePath: String): WebResourceResponse? {
@@ -79,11 +89,14 @@ class LocalAssetServer(
         val ext = relativePath.substringAfterLast('.', "").lowercase()
         val mime = MIME_TYPES[ext] ?: "application/octet-stream"
         val encoding = if (ext in TEXT_TYPES) "utf-8" else null
-        return WebResourceResponse(mime, encoding, stream)
+        return WebResourceResponse(mime, encoding, 200, "OK", headers(), stream)
     }
 
+    private fun headers(): Map<String, String> =
+        if (allowCrossOrigin) mapOf("Access-Control-Allow-Origin" to "*") else emptyMap()
+
     private fun notFound() = WebResourceResponse(
-        "text/plain", "utf-8", 404, "Not Found", emptyMap(),
+        "text/plain", "utf-8", 404, "Not Found", headers(),
         ByteArrayInputStream(ByteArray(0)),
     )
 }

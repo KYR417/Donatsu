@@ -1,0 +1,26 @@
+diff --git a/ext/js/application.js b/ext/js/application.js
+index e9536fd1..c4b4086d 100644
+--- a/ext/js/application.js
++++ b/ext/js/application.js
+@@ -191,7 +191,7 @@ export class Application extends EventDispatcher {
+      */
+     static async main(waitForDom, mainFunction) {
+         const supportsServiceWorker = 'serviceWorker' in navigator; // Basically, all browsers except Firefox. But it's possible Firefox will support it in the future, so we check in this fashion to be future-proof.
+-        const inExtensionContext = window.location.protocol === new URL(import.meta.url).protocol; // This code runs both in content script as well as in the iframe, so we need to differentiate the situation
++        const inExtensionContext = window.location.origin === new URL(import.meta.url).origin; // AnimeApp: compare origins (both https in a WebView) // This code runs both in content script as well as in the iframe, so we need to differentiate the situation
+         /** @type {MessagePort | null} */
+         // If this is Firefox, we don't have a service worker and can't postMessage,
+         // so we temporarily create a SharedWorker in order to establish a MessageChannel
+diff --git a/ext/js/dictionary/dictionary-importer.js b/ext/js/dictionary/dictionary-importer.js
+index 83b628c8..d5e303c5 100644
+--- a/ext/js/dictionary/dictionary-importer.js
++++ b/ext/js/dictionary/dictionary-importer.js
+@@ -101,6 +101,8 @@ export class DictionaryImporter {
+         this._progressReset();
+ 
+         configure({
++            // AnimeApp: this already runs inside a worker; nested zip workers hang in Android WebView.
++            useWebWorkers: false,
+             workerScripts: {
+                 deflate: ['../../lib/z-worker.js'],
+                 inflate: ['../../lib/z-worker.js'],

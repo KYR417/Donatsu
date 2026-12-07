@@ -8,8 +8,9 @@ nanti ditambah kamus offline, ekspor ke Anki, manga, dan anime dengan subtitle.
 | Folder | Isi |
 |---|---|
 | `android/` | Aplikasi Android (Kotlin + WebView) |
-| `patches/` | Perubahan kita pada ttsu (hanya: menghapus tombol "Report an Issue") |
+| `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue") dan Yomitan (agar jalan di WebView) |
 | `ttsu-reader/` | Salinan kode ttsu dari GitHub (tidak disimpan di repositori ini) |
+| `yomitan/` | Salinan kode Yomitan (kamus popup) dari GitHub (tidak disimpan di repositori ini) |
 
 ## Cara build dari awal
 
@@ -20,6 +21,14 @@ git checkout e7ec1d26   # versi ttsu yang sudah diuji
 git apply ..\patches\ttsu-remove-report-button.patch
 npx pnpm@10 install
 npx pnpm@10 build
+cd ..
+
+git clone https://github.com/yomidevs/yomitan.git yomitan
+cd yomitan
+git checkout dec411cb   # versi Yomitan yang sudah diuji
+git apply ..\patches\yomitan-animeapp.patch
+npm ci
+node dev/bin/build.js --target firefox-android
 cd ..\android
 .\gradlew.bat assembleDebug
 ```
@@ -30,3 +39,7 @@ APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ttsu: BSD-3-Clause, Copyright (c) ッツ Reader Authors. Teks lisensinya ikut di dalam aplikasi
 (`assets/ttsu/TTSU_LICENSE.txt`).
+
+Yomitan: GPL-3.0, Copyright (C) Yomitan Authors. Teks lisensinya ikut di dalam aplikasi
+(`assets/yomitan/YOMITAN_LICENSE.txt`). Karena Yomitan dimasukkan ke dalam aplikasi, APK yang
+dibagikan ke orang lain juga harus memakai GPL-3.0 dan menyertakan kode sumbernya.
