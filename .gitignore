@@ -1,4 +1,4 @@
-# ttsu source is a separate clone; our change to it lives in patches/
+# ttsu and Yomitan sources are separate clones; our changes live in patches/
 ttsu-reader/
 
 # Android build outputs
@@ -9,3 +9,4 @@ android/local.properties
 android/.idea/
 android/*.iml
 android/.kotlin/
+yomitan/
