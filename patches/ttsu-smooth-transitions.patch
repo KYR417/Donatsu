@@ -1,66 +1,103 @@
 diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
-index 2816c3fb..2528c16b 100644
+index 2816c3fb..92de165c 100644
 --- a/apps/web/src/app.scss
 +++ b/apps/web/src/app.scss
-@@ -217,3 +217,46 @@
+@@ -217,3 +217,81 @@
      url('$lib/assets/fonts/ShipporiMincho-Bold.woff2') format('woff2'),
      url('$lib/assets/fonts/ShipporiMincho-Bold.woff') format('woff');
  }
 +
 +// AnimeApp: page change animation (see onNavigate in routes/+layout.svelte).
-+@keyframes animeapp-page-out {
++// Forward (e.g. opening a book): new page rises from below. Back (e.g. closing a book): it comes down from above.
++@keyframes animeapp-page-out-up {
 +  to {
 +    opacity: 0;
 +    transform: translateY(-12px);
 +  }
 +}
 +
-+@keyframes animeapp-page-in {
++@keyframes animeapp-page-in-from-below {
 +  from {
 +    opacity: 0;
 +    transform: translateY(16px);
 +  }
 +}
 +
-+::view-transition-old(root) {
-+  animation: 160ms ease-in both animeapp-page-out;
-+}
-+
-+::view-transition-new(root) {
-+  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both animeapp-page-in;
-+}
-+
-+@keyframes animeapp-tab-in {
-+  from {
++@keyframes animeapp-page-out-down {
++  to {
 +    opacity: 0;
-+    transform: translateY(10px);
++    transform: translateY(12px);
 +  }
 +}
 +
-+// Settings tabs: replays each time the tab content changes.
-+.animeapp-tab-in {
-+  animation: 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards animeapp-tab-in;
++@keyframes animeapp-page-in-from-above {
++  from {
++    opacity: 0;
++    transform: translateY(-16px);
++  }
++}
++
++::view-transition-old(root) {
++  animation: 160ms ease-in both animeapp-page-out-up;
++}
++
++::view-transition-new(root) {
++  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both animeapp-page-in-from-below;
++}
++
++:root[data-animeapp-nav='back']::view-transition-old(root) {
++  animation-name: animeapp-page-out-down;
++}
++
++:root[data-animeapp-nav='back']::view-transition-new(root) {
++  animation-name: animeapp-page-in-from-above;
++}
++
++// Settings tabs: a tab further right slides in from the right, a tab further left from the left.
++@keyframes animeapp-tab-in-from-right {
++  from {
++    opacity: 0;
++    transform: translateX(32px);
++  }
++}
++
++@keyframes animeapp-tab-in-from-left {
++  from {
++    opacity: 0;
++    transform: translateX(-32px);
++  }
++}
++
++.animeapp-tab-from-right {
++  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards animeapp-tab-in-from-right;
++}
++
++.animeapp-tab-from-left {
++  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards animeapp-tab-in-from-left;
 +}
 +
 +@media (prefers-reduced-motion: reduce) {
 +  ::view-transition-old(root),
 +  ::view-transition-new(root),
-+  .animeapp-tab-in {
++  .animeapp-tab-from-right,
++  .animeapp-tab-from-left {
 +    animation: none;
 +  }
 +}
 diff --git a/apps/web/src/routes/+layout.svelte b/apps/web/src/routes/+layout.svelte
-index 1652ad63..9c359416 100644
+index 1652ad63..370aecc0 100644
 --- a/apps/web/src/routes/+layout.svelte
 +++ b/apps/web/src/routes/+layout.svelte
-@@ -1,5 +1,6 @@
+@@ -1,13 +1,15 @@
  <script lang="ts">
    import { browser } from '$app/environment';
 +  import { onNavigate } from '$app/navigation';
    import { page } from '$app/stores';
    import DomainHint from '$lib/components/domain-hint.svelte';
-   import { basePath, clearConsoleOnReload } from '$lib/data/env';
-@@ -8,6 +9,7 @@
+-  import { basePath, clearConsoleOnReload } from '$lib/data/env';
++  import { basePath, clearConsoleOnReload, pagePath } from '$lib/data/env';
+   import { dialogManager, type Dialog } from '$lib/data/dialog-manager';
+   import { userFontsCacheName, type UserFont } from '$lib/data/fonts';
    import { fontFamilyGroupOne$, isOnline$, userFonts$ } from '$lib/data/store';
    import { dummyFn, isMobile, isMobile$ } from '$lib/functions/utils';
    import { MetaTags } from 'svelte-meta-tags';
@@ -68,29 +105,44 @@ index 1652ad63..9c359416 100644
    import '../app.scss';
  
    let path = '';
-@@ -82,6 +84,21 @@
+@@ -82,6 +84,36 @@
    });
  
    page.subscribe((p) => (path = p.url.pathname));
 +
 +  // AnimeApp: smooth animation when moving between pages (library, settings, reader...).
 +  // Uses the browser's View Transitions; older browsers just switch instantly as before.
++  // Going deeper (library → book → settings) slides up; going back (e.g. closing a book) slides down.
++  const pageDepth: Record<string, number> = { '': 0, manage: 0, b: 1, settings: 2, statistics: 2, auth: 2 };
++
++  function depthOf(url: URL | undefined) {
++    const segment = url?.pathname.slice(pagePath.length).split('/').filter(Boolean).pop() ?? '';
++    return pageDepth[segment] ?? 1;
++  }
++
 +  onNavigate((navigation) => {
 +    if (!document.startViewTransition) return;
 +    if (navigation.from?.url.pathname === navigation.to?.url.pathname) return;
 +    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 +
++    const fromDepth = depthOf(navigation.from?.url);
++    const toDepth = depthOf(navigation.to?.url);
++    const back = toDepth < fromDepth || (toDepth === fromDepth && (navigation.delta ?? 0) < 0);
++    const root = document.documentElement;
++    root.dataset.animeappNav = back ? 'back' : 'forward';
++
 +    return new Promise((resolve) => {
-+      document.startViewTransition(async () => {
++      const transition = document.startViewTransition(async () => {
 +        resolve();
 +        await navigation.complete;
 +      });
++      transition.finished.finally(() => delete root.dataset.animeappNav);
 +    });
 +  });
  </script>
  
  <svelte:window bind:online={$isOnline$} />
-@@ -105,7 +122,11 @@
+@@ -105,7 +137,11 @@
  <slot />
  
  {#if dialogs.length > 0}

@@ -739,7 +739,7 @@ index 00000000..fa82c53d
 +  return typeof window === 'undefined' ? undefined : (window as any).animeappYomitan;
 +}
 diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
-index c9bfebd2..b367f9e4 100644
+index c9bfebd2..0596d991 100644
 --- a/apps/web/src/routes/settings/+page.svelte
 +++ b/apps/web/src/routes/settings/+page.svelte
 @@ -82,6 +82,10 @@
@@ -753,29 +753,39 @@ index c9bfebd2..b367f9e4 100644
      storage.persisted().then(setPersistentStorage);
  
      setStorageQuota();
-@@ -93,6 +97,17 @@
+@@ -93,6 +97,25 @@
  
    let storageQuota = '';
  
-+  // AnimeApp: replay a short slide-in animation whenever the settings tab changes.
++  // AnimeApp: slide the settings in from the side of the chosen tab
++  // (e.g. Reader → Data slides in from the right, Data → Reader from the left).
++  const tabOrder = ['Reader', 'Data', 'Statistics', 'Dictionary'];
 +  let tabContent: HTMLElement | undefined;
++  let previousTab = '';
 +  $: replayTabAnimation(tabContent, activeSettings);
 +
-+  function replayTabAnimation(element: HTMLElement | undefined, _tab: string) {
++  function replayTabAnimation(element: HTMLElement | undefined, tab: string) {
 +    if (!element) return;
-+    element.classList.remove('animeapp-tab-in');
++    const from = tabOrder.indexOf(previousTab);
++    previousTab = tab;
++    if (from < 0) return; // first tab shown: no slide
++    const className =
++      tabOrder.indexOf(tab) >= from ? 'animeapp-tab-from-right' : 'animeapp-tab-from-left';
++    element.classList.remove('animeapp-tab-from-right', 'animeapp-tab-from-left');
 +    void element.offsetWidth; // restart the CSS animation
-+    element.classList.add('animeapp-tab-in');
++    element.classList.add(className);
 +  }
 +
    afterNavigate((navigation) => {
      const { from } = navigation;
      if (!from) return;
-@@ -145,7 +160,7 @@
+@@ -144,8 +167,8 @@
+   <SettingsHeader leavePageLink={prevPage} bind:activeSettings />
  </div>
  
- <div class="{pxScreen} h-full pt-16 xl:pt-14">
+-<div class="{pxScreen} h-full pt-16 xl:pt-14">
 -  <div class="max-w-5xl">
++<div class="{pxScreen} h-full pt-16 xl:pt-14" style:overflow-x="clip">
 +  <div class="max-w-5xl" bind:this={tabContent}>
      <SettingsContent
        {activeSettings}
