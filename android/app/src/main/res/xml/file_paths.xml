@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Temporary media files (pictures/sounds from dictionaries) shared with AnkiDroid. -->
+<paths>
+    <cache-path name="anki-media" path="anki-media/" />
+</paths>

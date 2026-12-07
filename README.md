@@ -8,7 +8,7 @@ nanti ditambah kamus offline, ekspor ke Anki, manga, dan anime dengan subtitle.
 | Folder | Isi |
 |---|---|
 | `android/` | Aplikasi Android (Kotlin + WebView) |
-| `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue", tab "Dictionary" di Settings) dan Yomitan (agar jalan di WebView) |
+| `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue", tab "Dictionary" di Settings) dan Yomitan (agar jalan di WebView dan tersambung ke AnkiDroid) |
 | `ttsu-reader/` | Salinan kode ttsu dari GitHub (tidak disimpan di repositori ini) |
 | `yomitan/` | Salinan kode Yomitan (kamus popup) dari GitHub (tidak disimpan di repositori ini) |
 
@@ -35,6 +35,14 @@ cd ..\android
 ```
 
 APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Kartu Anki
+
+Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
+AnkiDroid harus terpasang di HP. Nyalakan di ttsu: Settings → Dictionary → Add to AnkiDroid.
+Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
+jenis kartu "AnimeApp Japanese" (Word, Reading, Furigana, Meaning, Sentence, Audio).
+Kolom Audio dibiarkan kosong karena audio butuh internet.
 
 ## Lisensi
 

@@ -11,6 +11,43 @@ index e9536fd1..c4b4086d 100644
          /** @type {MessagePort | null} */
          // If this is Firefox, we don't have a service worker and can't postMessage,
          // so we temporarily create a SharedWorker in order to establish a MessageChannel
+diff --git a/ext/js/comm/anki-connect.js b/ext/js/comm/anki-connect.js
+index 48d1016c..f17eb136 100644
+--- a/ext/js/comm/anki-connect.js
++++ b/ext/js/comm/anki-connect.js
+@@ -479,6 +479,32 @@ export class AnkiConnect {
+         /** @type {import('anki').MessageBody} */
+         const body = {action, params, version: this._localVersion};
+         if (this._apiKey !== null) { body.key = this._apiKey; }
++
++        // AnimeApp: talk to AnkiDroid directly through the Android app (no AnkiConnect needed).
++        const animeappAnkiInvoke = /** @type {((body: string) => Promise<string>)|undefined} */ (Reflect.get(globalThis, 'animeappAnkiInvoke'));
++        if (typeof animeappAnkiInvoke === 'function') {
++            /** @type {unknown} */
++            let animeappResult;
++            try {
++                animeappResult = parseJson(await animeappAnkiInvoke(JSON.stringify(body)));
++            } catch (e) {
++                const error = new ExtensionError('Anki connection failure');
++                error.data = {action, params, originalError: e};
++                throw error;
++            }
++            if (typeof animeappResult === 'object' && animeappResult !== null && !Array.isArray(animeappResult)) {
++                const apiError = /** @type {import('core').SerializableObject} */ (animeappResult).error;
++                if (typeof apiError !== 'undefined' && apiError !== null) {
++                    // eslint-disable-next-line @typescript-eslint/no-base-to-string
++                    const error = new ExtensionError(`Anki error: ${apiError}`);
++                    // eslint-disable-next-line @typescript-eslint/no-base-to-string
++                    error.data = {action, params, apiError: `${apiError}`};
++                    throw error;
++                }
++            }
++            return animeappResult;
++        }
++
+         let response;
+         try {
+             if (this._server === null) { throw new Error('Server URL is null'); }
 diff --git a/ext/js/dictionary/dictionary-importer.js b/ext/js/dictionary/dictionary-importer.js
 index 83b628c8..d5e303c5 100644
 --- a/ext/js/dictionary/dictionary-importer.js

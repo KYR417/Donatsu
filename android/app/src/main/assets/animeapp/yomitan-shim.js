@@ -781,6 +781,44 @@
   }
 
   // ---------------------------------------------------------------------------
+  // AnkiDroid: Yomitan's AnkiConnect client calls this instead of the
+  // AnkiConnect server (patches/yomitan-animeapp.patch). The Android app
+  // injects `AnimeAppAnki` (a WebMessageListener) into our own pages only.
+  // ---------------------------------------------------------------------------
+  const ankiRequests = new Map();
+  let nextAnkiRequestId = 1;
+  let ankiChannel = null;
+  /** @param {string} bodyJson AnkiConnect request body. @returns {Promise<string>} response JSON */
+  function animeappAnkiInvoke(bodyJson) {
+    return new Promise((resolve, reject) => {
+      const channel = window.AnimeAppAnki;
+      if (!channel) { reject(new Error('AnkiDroid connection is not available')); return; }
+      if (ankiChannel !== channel) {
+        ankiChannel = channel;
+        channel.addEventListener('message', (event) => {
+          const { id, response } = JSON.parse(event.data);
+          const done = ankiRequests.get(id);
+          ankiRequests.delete(id);
+          if (done) done(response);
+        });
+      }
+      const id = nextAnkiRequestId++;
+      ankiRequests.set(id, resolve);
+      channel.postMessage(JSON.stringify({ id, body: bodyJson }));
+    });
+  }
+  Object.defineProperty(window, 'animeappAnkiInvoke', { value: animeappAnkiInvoke, configurable: true });
+
+  /** Promise-style helper for our own UI: returns the result or throws the error. */
+  async function animeappAnki(action, params) {
+    const result = JSON.parse(await animeappAnkiInvoke(JSON.stringify({ action, params: params || {}, version: 2 })));
+    if (result && typeof result === 'object' && !Array.isArray(result) && 'error' in result && result.error !== null) {
+      throw new Error(String(result.error));
+    }
+    return result;
+  }
+
+  // ---------------------------------------------------------------------------
   // ttsu page: start Yomitan's content script once the page is ready.
   // ---------------------------------------------------------------------------
   if (!isYomitanOrigin) {
@@ -823,6 +861,8 @@
         importDictionary: (archive, details, onProgress) => dictTask({ op: 'import', archive, details }, onProgress),
         deleteDictionary: (title, onProgress) => dictTask({ op: 'delete', title }, onProgress),
         openFullSettings: () => navigateTop(extensionUrl('settings.html')),
+        /** Calls AnkiDroid with an AnkiConnect-style action, e.g. anki('deckNames'). */
+        anki: animeappAnki,
       }),
     });
   }

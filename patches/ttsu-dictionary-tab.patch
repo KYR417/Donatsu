@@ -1,3 +1,237 @@
+diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
+new file mode 100644
+index 00000000..7d4ddff0
+--- /dev/null
++++ b/apps/web/src/lib/components/settings/settings-anki.svelte
+@@ -0,0 +1,228 @@
++<script lang="ts">
++  import { faSpinner } from '@fortawesome/free-solid-svg-icons';
++  import { onMount } from 'svelte';
++  import Fa from 'svelte-fa';
++  import { optionsForToggle } from '$lib/components/button-toggle-group/toggle-option';
++  import Ripple from '$lib/components/ripple.svelte';
++  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
++  import { getAnimeAppYomitan, type AnimeAppYomitan } from '$lib/data/animeapp-yomitan';
++
++  // AnimeApp: "Add to AnkiDroid" settings. Cards are added by Yomitan's "+" button,
++  // straight into AnkiDroid (no AnkiConnect needed).
++
++  const yomitan = getAnimeAppYomitan() as AnimeAppYomitan;
++  const source = `animeapp-ttsu-anki-${Math.random().toString(36).slice(2)}`;
++
++  let ready = false;
++  let busy = false;
++  let errorText = '';
++  let ankiInstalled = true;
++
++  let profileIndex = 0;
++  let cardFormatIndex = -1;
++  let enabled = false;
++  let deck = '';
++  let model = '';
++  let deckNames: string[] = [];
++  let modelNames: string[] = [];
++
++  onMount(() => {
++    load().catch(showError);
++  });
++
++  async function load() {
++    const full = await yomitan.api('optionsGetFull');
++    profileIndex = full.profileCurrent;
++    const anki = full.profiles[profileIndex].options.anki;
++    cardFormatIndex = (anki.cardFormats as { type: string }[]).findIndex((f) => f.type === 'term');
++    const cardFormat = cardFormatIndex >= 0 ? anki.cardFormats[cardFormatIndex] : null;
++    enabled = anki.enable;
++    deck = cardFormat?.deck ?? '';
++    model = cardFormat?.model ?? '';
++
++    const status = await yomitan.anki('animeappStatus');
++    ankiInstalled = status.installed;
++    if (enabled && ankiInstalled) {
++      await loadAnkiLists();
++    }
++    ready = true;
++  }
++
++  async function loadAnkiLists() {
++    [deckNames, modelNames] = await Promise.all([
++      yomitan.anki('deckNames'),
++      yomitan.anki('modelNames')
++    ]);
++  }
++
++  async function modify(targets: Record<string, unknown>[]) {
++    const results = await yomitan.api('modifySettings', {
++      targets: targets.map((t) => ({
++        scope: 'global',
++        ...t,
++        path: `profiles[${profileIndex}].options.anki.${t.path}`
++      })),
++      source
++    });
++    const failed = (results as { error?: { message?: string } }[]).find((r) => r && r.error);
++    if (failed) throw new Error(failed.error?.message || 'Failed to save the setting');
++  }
++
++  async function run(task: () => Promise<void>) {
++    if (busy) return;
++    busy = true;
++    errorText = '';
++    try {
++      await task();
++    } catch (error) {
++      showError(error);
++    } finally {
++      busy = false;
++    }
++  }
++
++  function setEnabled(value: boolean) {
++    run(async () => {
++      if (value) {
++        const status = await yomitan.anki('animeappStatus');
++        ankiInstalled = status.installed;
++        if (!ankiInstalled) return;
++        if (!model || !deck) {
++          // First time: create the "AnimeApp" deck and note type in AnkiDroid.
++          const setup = await yomitan.anki('animeappSetup');
++          await chooseCardType(setup.deck, setup.model, setup.fields);
++        }
++        await loadAnkiLists();
++      }
++      await modify([{ action: 'set', path: 'enable', value }]);
++      enabled = value;
++    });
++  }
++
++  function onDeckChange(event: Event) {
++    const value = (event.target as HTMLSelectElement).value;
++    run(async () => {
++      await modify([{ action: 'set', path: `cardFormats[${cardFormatIndex}].deck`, value }]);
++      deck = value;
++    });
++  }
++
++  function onModelChange(event: Event) {
++    const value = (event.target as HTMLSelectElement).value;
++    run(async () => {
++      const fields: string[] = await yomitan.anki('modelFieldNames', { modelName: value });
++      await chooseCardType(deck, value, fields);
++    });
++  }
++
++  /** Points Yomitan's word card at this deck/note type and fills in its fields. */
++  async function chooseCardType(newDeck: string, newModel: string, fieldNames: string[]) {
++    const fields: Record<string, { value: string; overwriteMode: string }> = {};
++    fieldNames.forEach((name, index) => {
++      fields[name] = { value: defaultFieldValue(name, index), overwriteMode: 'coalesce' };
++    });
++    if (cardFormatIndex < 0) {
++      await modify([
++        {
++          action: 'push',
++          path: 'cardFormats',
++          items: [
++            { name: 'Expression', icon: 'big-circle', type: 'term', deck: newDeck, model: newModel, fields }
++          ]
++        }
++      ]);
++      const full = await yomitan.api('optionsGetFull');
++      cardFormatIndex = full.profiles[profileIndex].options.anki.cardFormats.length - 1;
++    } else {
++      await modify([
++        { action: 'set', path: `cardFormats[${cardFormatIndex}].deck`, value: newDeck },
++        { action: 'set', path: `cardFormats[${cardFormatIndex}].model`, value: newModel },
++        { action: 'set', path: `cardFormats[${cardFormatIndex}].fields`, value: fields }
++      ]);
++    }
++    deck = newDeck;
++    model = newModel;
++  }
++
++  /** Same idea as Yomitan's own guess, by field name. Audio stays empty: it needs the internet. */
++  function defaultFieldValue(fieldName: string, index: number): string {
++    const name = fieldName.toLowerCase().replace(/[-_ ]+/g, '');
++    const rules: [string, string[]][] = [
++      ['{furigana-plain}', ['furigana', 'expressionfurigana', 'termfurigana', 'wordfurigana']],
++      ['{expression}', ['expression', 'word', 'term', 'phrase', 'front', 'vocab', 'vocabulary']],
++      ['{reading}', ['reading', 'expressionreading', 'termreading', 'wordreading', 'kana']],
++      ['{glossary}', ['glossary', 'meaning', 'definition', 'back']],
++      ['{sentence}', ['sentence', 'examplesentence', 'context']],
++      ['{dictionary}', ['dictionary', 'dict']],
++      ['{pitch-accents}', ['pitch', 'pitchaccent', 'pitchaccents', 'pitchpattern']]
++    ];
++    for (const [marker, names] of rules) {
++      if (names.includes(name)) return marker;
++    }
++    return index === 0 ? '{expression}' : '';
++  }
++
++  function showError(error: unknown) {
++    errorText = error instanceof Error ? error.message : String(error);
++  }
++
++  const selectClasses =
++    'mt-1 block w-full bg-background-color border-0 border-b-2 border-gray-400/50 px-0.5 focus:ring-0 focus:border-black text-lg';
++</script>
++
++<SettingsItemGroup
++  title="Add to AnkiDroid"
++  tooltip="Shows a + button in the dictionary popup that adds the word as a card in AnkiDroid"
++>
++  <div class="-m-1 flex flex-wrap items-center">
++    {#each optionsForToggle as option}
++      <button
++        class="m-1 rounded-md border-2 border-gray-400 p-2 text-lg"
++        class:border-blue-300={option.id === enabled}
++        class:bg-gray-700={option.id === enabled}
++        class:text-white={option.id === enabled}
++        class:bg-white={option.id !== enabled}
++        class:text-black={option.id !== enabled}
++        disabled={!ready || busy}
++        on:click={() => setEnabled(option.id)}
++      >
++        {option.text}
++        <Ripple />
++      </button>
++    {/each}
++    {#if busy}
++      <Fa icon={faSpinner} spin class="ml-3" />
++    {/if}
++  </div>
++  {#if !ankiInstalled}
++    <p class="mt-2">AnkiDroid is not installed. Install AnkiDroid first, then turn this on.</p>
++  {/if}
++  {#if errorText}
++    <p class="mt-2 whitespace-pre-line text-red-500">{errorText}</p>
++  {/if}
++</SettingsItemGroup>
++{#if enabled && ankiInstalled}
++  <SettingsItemGroup title="Anki deck">
++    <select class={selectClasses} value={deck} disabled={busy} on:change={onDeckChange}>
++      {#if !deckNames.includes(deck)}
++        <option value={deck}>{deck || '—'}</option>
++      {/if}
++      {#each deckNames as name}
++        <option value={name}>{name}</option>
++      {/each}
++    </select>
++  </SettingsItemGroup>
++  <SettingsItemGroup
++    title="Anki note type"
++    tooltip="Fields are filled in automatically by name (Word, Reading, Meaning, Sentence…). Fine-tune them in All Yomitan Settings."
++  >
++    <select class={selectClasses} value={model} disabled={busy} on:change={onModelChange}>
++      {#if !modelNames.includes(model)}
++        <option value={model}>{model || '—'}</option>
++      {/if}
++      {#each modelNames as name}
++        <option value={name}>{name}</option>
++      {/each}
++    </select>
++  </SettingsItemGroup>
++{/if}
 diff --git a/apps/web/src/lib/components/settings/settings-content.svelte b/apps/web/src/lib/components/settings/settings-content.svelte
 index f48d8231..d8e513a2 100644
 --- a/apps/web/src/lib/components/settings/settings-content.svelte
@@ -21,29 +255,10 @@ index f48d8231..d8e513a2 100644
        <div class="flex items-center">
 diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
 new file mode 100644
-index 00000000..ac75e1cd
+index 00000000..449b2cff
 --- /dev/null
 +++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
-@@ -0,0 +1,440 @@
-+<script lang="ts" context="module">
-+  /** Bridge to the bundled Yomitan, provided by the AnimeApp Android app (yomitan-shim.js). */
-+  export interface AnimeAppYomitan {
-+    api(action: string, params?: Record<string, unknown>): Promise<any>;
-+    version: string;
-+    importDictionary(
-+      archive: ArrayBuffer,
-+      details: Record<string, unknown>,
-+      onProgress?: (progress: { index: number; count: number; nextStep?: boolean }) => void
-+    ): Promise<{ summary: any | null; errors: string[] }>;
-+    deleteDictionary(title: string, onProgress?: () => void): Promise<void>;
-+    openFullSettings(): void;
-+  }
-+
-+  export function getAnimeAppYomitan(): AnimeAppYomitan | undefined {
-+    return typeof window === 'undefined' ? undefined : (window as any).animeappYomitan;
-+  }
-+</script>
-+
+@@ -0,0 +1,424 @@
 +<script lang="ts">
 +  import {
 +    faArrowDown,
@@ -64,7 +279,9 @@ index 00000000..ac75e1cd
 +  import Ripple from '$lib/components/ripple.svelte';
 +  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
 +  import { inputClasses } from '$lib/css-classes';
++  import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
 +  import { dialogManager } from '$lib/data/dialog-manager';
++  import SettingsAnki from '$lib/components/settings/settings-anki.svelte';
 +
 +  interface DictionarySettings {
 +    name: string;
@@ -451,6 +668,7 @@ index 00000000..ac75e1cd
 +      bind:value={popupHeight}
 +    />
 +  </SettingsItemGroup>
++  <SettingsAnki />
 +  <SettingsItemGroup
 +    title="All Yomitan settings"
 +    tooltip="Yomitan's own settings page, with every option (Anki, audio, scanning, profiles…)"
@@ -466,7 +684,7 @@ index 00000000..ac75e1cd
 +  </SettingsItemGroup>
 +{/if}
 diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
-index 2ba6c0fc..3a14fc7c 100644
+index 2ba6c0fc..6c283b7d 100644
 --- a/apps/web/src/lib/components/settings/settings-header.svelte
 +++ b/apps/web/src/lib/components/settings/settings-header.svelte
 @@ -1,8 +1,10 @@
@@ -477,7 +695,7 @@ index 2ba6c0fc..3a14fc7c 100644
    import Fa from 'svelte-fa';
    import MergedHeaderIcon from '$lib/components/merged-header-icon/merged-header-icon.svelte';
    import Ripple from '$lib/components/ripple.svelte';
-+  import { getAnimeAppYomitan } from '$lib/components/settings/settings-dictionary.svelte';
++  import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
    import { baseHeaderClasses, pxScreen } from '$lib/css-classes';
  
    export let leavePageLink: string;
@@ -492,6 +710,34 @@ index 2ba6c0fc..3a14fc7c 100644
    ];
  </script>
  
+diff --git a/apps/web/src/lib/data/animeapp-yomitan.ts b/apps/web/src/lib/data/animeapp-yomitan.ts
+new file mode 100644
+index 00000000..fa82c53d
+--- /dev/null
++++ b/apps/web/src/lib/data/animeapp-yomitan.ts
+@@ -0,0 +1,22 @@
++/**
++ * AnimeApp: bridge to the Yomitan dictionary bundled in the AnimeApp Android app.
++ * It is provided by the app (yomitan-shim.js) and is missing in a normal browser.
++ */
++export interface AnimeAppYomitan {
++  /** Calls a Yomitan backend API action, e.g. api('optionsGetFull'). */
++  api(action: string, params?: Record<string, unknown>): Promise<any>;
++  version: string;
++  importDictionary(
++    archive: ArrayBuffer,
++    details: Record<string, unknown>,
++    onProgress?: (progress: { index: number; count: number; nextStep?: boolean }) => void
++  ): Promise<{ summary: any | null; errors: string[] }>;
++  deleteDictionary(title: string, onProgress?: () => void): Promise<void>;
++  openFullSettings(): void;
++  /** AnkiDroid, with AnkiConnect-style actions (e.g. 'deckNames'). */
++  anki(action: string, params?: Record<string, unknown>): Promise<any>;
++}
++
++export function getAnimeAppYomitan(): AnimeAppYomitan | undefined {
++  return typeof window === 'undefined' ? undefined : (window as any).animeappYomitan;
++}
 diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
 index c9bfebd2..d384126a 100644
 --- a/apps/web/src/routes/settings/+page.svelte

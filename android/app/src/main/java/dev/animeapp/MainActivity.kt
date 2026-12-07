@@ -25,6 +25,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import org.json.JSONObject
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
 
@@ -50,6 +55,37 @@ class MainActivity : ComponentActivity() {
             }
             callback.onReceiveValue(uris)
         }
+
+    /** AnkiDroid requests run here, one at a time, off the UI thread. */
+    private val ankiExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val ankiBridge by lazy { AnkiBridge(applicationContext, ::requestAnkiPermissionBlocking) }
+    private var pendingAnkiPermission: CompletableFuture<Boolean>? = null
+
+    /** Android's "Allow AnimeApp to access AnkiDroid?" dialog. */
+    private val askAnkiPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pendingAnkiPermission?.complete(granted)
+            pendingAnkiPermission = null
+        }
+
+    /** Called from [ankiExecutor]: shows the permission dialog and waits for the answer. */
+    private fun requestAnkiPermissionBlocking(): Boolean {
+        val answer = CompletableFuture<Boolean>()
+        runOnUiThread {
+            val pending = pendingAnkiPermission
+            if (pending != null) {
+                pending.thenAccept { answer.complete(it) }
+            } else {
+                pendingAnkiPermission = answer
+                askAnkiPermission.launch(AnkiBridge.ANKI_PERMISSION)
+            }
+        }
+        return try {
+            answer.get(5, TimeUnit.MINUTES)
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,6 +131,21 @@ class MainActivity : ComponentActivity() {
                 WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
             } else {
                 Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
+            }
+
+            // Yomitan adds cards to AnkiDroid through this channel (only our own pages can use it).
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.addWebMessageListener(this, "AnimeAppAnki", ourOrigins) { _, message, _, _, replyProxy ->
+                    val request = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        ?: return@addWebMessageListener
+                    val id = request.opt("id")
+                    val body = request.optString("body")
+                    ankiExecutor.execute {
+                        val response = ankiBridge.handle(body)
+                        val reply = JSONObject().put("id", id).put("response", response).toString()
+                        runOnUiThread { replyProxy.postMessage(reply) }
+                    }
+                }
             }
 
             webViewClient = object : WebViewClient() {
@@ -221,6 +272,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        pendingAnkiPermission?.complete(false)
+        ankiExecutor.shutdown()
         webView.destroy()
         super.onDestroy()
     }
