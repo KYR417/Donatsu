@@ -20,6 +20,7 @@ cd ttsu-reader
 git checkout e7ec1d26   # versi ttsu yang sudah diuji
 git apply ..\patches\ttsu-remove-report-button.patch
 git apply ..\patches\ttsu-dictionary-tab.patch   # tab "Dictionary" di Settings ttsu
+git apply ..\patches\ttsu-smooth-transitions.patch   # animasi halus saat pindah halaman
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

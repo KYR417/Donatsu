@@ -739,7 +739,7 @@ index 00000000..fa82c53d
 +  return typeof window === 'undefined' ? undefined : (window as any).animeappYomitan;
 +}
 diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
-index c9bfebd2..d384126a 100644
+index c9bfebd2..b367f9e4 100644
 --- a/apps/web/src/routes/settings/+page.svelte
 +++ b/apps/web/src/routes/settings/+page.svelte
 @@ -82,6 +82,10 @@
@@ -753,3 +753,30 @@ index c9bfebd2..d384126a 100644
      storage.persisted().then(setPersistentStorage);
  
      setStorageQuota();
+@@ -93,6 +97,17 @@
+ 
+   let storageQuota = '';
+ 
++  // AnimeApp: replay a short slide-in animation whenever the settings tab changes.
++  let tabContent: HTMLElement | undefined;
++  $: replayTabAnimation(tabContent, activeSettings);
++
++  function replayTabAnimation(element: HTMLElement | undefined, _tab: string) {
++    if (!element) return;
++    element.classList.remove('animeapp-tab-in');
++    void element.offsetWidth; // restart the CSS animation
++    element.classList.add('animeapp-tab-in');
++  }
++
+   afterNavigate((navigation) => {
+     const { from } = navigation;
+     if (!from) return;
+@@ -145,7 +160,7 @@
+ </div>
+ 
+ <div class="{pxScreen} h-full pt-16 xl:pt-14">
+-  <div class="max-w-5xl">
++  <div class="max-w-5xl" bind:this={tabContent}>
+     <SettingsContent
+       {activeSettings}
+       {storageQuota}
