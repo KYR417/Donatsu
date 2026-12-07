@@ -24,6 +24,9 @@
   window.__animeappYomitanShim = true;
 
   const YOMITAN_ORIGIN = '__ANIMEAPP_YOMITAN_ORIGIN__';
+  const TTSU_ORIGIN = '__ANIMEAPP_TTSU_ORIGIN__';
+  // Yomitan's "Settings" buttons open ttsu's Dictionary tab (it links on to the full Yomitan settings).
+  const SETTINGS_URL = `${TTSU_ORIGIN}/settings?tab=Dictionary`;
   const MANIFEST = __ANIMEAPP_YOMITAN_MANIFEST__;
   const EXTENSION_ID = 'animeapp-yomitan';
   const TAB_ID = 1;
@@ -259,6 +262,10 @@
           from.deliver({ t: 'storageResult', requestId: obj.requestId, result: topTab() });
           break;
         }
+        case 'dictTask': {
+          void dictionaryTask(from, obj);
+          break;
+        }
         default:
           break;
       }
@@ -338,6 +345,30 @@
         if (from) from.deliver({ t: 'storageResult', requestId, result: null });
       } catch (error) {
         if (from) from.deliver({ t: 'storageResult', requestId, error: String(error) });
+      }
+    }
+
+    // --- dictionary import / delete (for the ttsu "Dictionary" settings tab) ---
+    // The dictionary database belongs to the Yomitan origin, so the work runs
+    // here (in the background frame) with Yomitan's own DictionaryWorker.
+    async function dictionaryTask(from, { requestId, op, title, archive, details }) {
+      const onProgress = (...args) => from.deliver({ t: 'dictProgress', requestId, args });
+      try {
+        const { DictionaryWorker } = await import(extensionUrl('js/dictionary/dictionary-worker.js'));
+        const worker = new DictionaryWorker();
+        let result;
+        if (op === 'import') {
+          const { result: summary, errors } = await worker.importDictionary(archive, details, onProgress);
+          result = { summary, errors: errors.map((e) => String(e && e.message ? e.message : e)) };
+        } else if (op === 'delete') {
+          await worker.deleteDictionary(title, onProgress);
+          result = {};
+        } else {
+          throw new Error(`Unknown dictionary task: ${op}`);
+        }
+        from.deliver({ t: 'storageResult', requestId, result });
+      } catch (error) {
+        from.deliver({ t: 'storageResult', requestId, error: String(error && error.message ? error.message : error) });
       }
     }
 
@@ -458,6 +489,7 @@
   let nextRequestId = 1;
   const responseCallbacks = new Map();
   const resultCallbacks = new Map();
+  const progressCallbacks = new Map();
   const openPorts = new Map();
 
   const onMessage = makeEvent(() => sendToHub({ t: 'listening' }));
@@ -530,6 +562,11 @@
             callWithLastError(l, obj.error || null, port);
           }
         }
+        break;
+      }
+      case 'dictProgress': {
+        const cb = progressCallbacks.get(obj.requestId);
+        if (cb) { try { cb(...obj.args); } catch (e) { console.error(e); } }
         break;
       }
       case 'insertCSS': {
@@ -637,7 +674,7 @@
       sendMessage: (msg, cb) => sendMessage(undefined, undefined, msg, cb),
       connect: (info) => connect(undefined, undefined, info && info.name),
       connectNative: () => { throw new Error('Native messaging is not available in AnimeApp'); },
-      openOptionsPage: (cb) => { navigateTop(extensionUrl('settings.html')); if (cb) asyncCall(cb); },
+      openOptionsPage: (cb) => { navigateTop(SETTINGS_URL); if (cb) asyncCall(cb); },
       onMessage,
       onConnect,
       onInstalled: noopEvent(),
@@ -660,7 +697,8 @@
       create: (props, cb) => {
         const url = props && props.url;
         // Yomitan opens its welcome page on first install; skip that, keep the reader open.
-        if (url && !/\/welcome\.html/.test(url)) navigateTop(url);
+        if (url && /\/settings\.html$/.test(url)) navigateTop(SETTINGS_URL);
+        else if (url && !/\/welcome\.html/.test(url)) navigateTop(url);
         return callbackOrPromise(cb, (resolve) => resolve({ id: TAB_ID, url }));
       },
       update: (_id, props, cb) => {
@@ -754,5 +792,38 @@
     };
     if (document.readyState === 'complete') whenConnected();
     else window.addEventListener('load', whenConnected, { once: true });
+
+    // Small API for ttsu's "Dictionary" settings tab (patches/ttsu-*.patch).
+    const dictTask = (task, onProgress) => {
+      const requestId = nextRequestId++;
+      return new Promise((resolve, reject) => {
+        if (onProgress) progressCallbacks.set(requestId, onProgress);
+        resultCallbacks.set(requestId, (error, result) => {
+          progressCallbacks.delete(requestId);
+          if (error) reject(new Error(error)); else resolve(result);
+        });
+        sendToHub({ t: 'dictTask', requestId, ...task });
+      });
+    };
+    Object.defineProperty(window, 'animeappYomitan', {
+      value: Object.freeze({
+        /** Calls a Yomitan backend API action, e.g. api('optionsGetFull'). */
+        api: (action, params) => new Promise((resolve, reject) => {
+          sendMessage(undefined, undefined, { action, params }, (response) => {
+            const error = runtimeState.lastError;
+            if (error) { reject(new Error(error.message)); return; }
+            if (response && typeof response === 'object' && 'error' in response) {
+              reject(new Error((response.error && response.error.message) || 'Yomitan error'));
+            } else {
+              resolve(response ? response.result : undefined);
+            }
+          });
+        }),
+        version: MANIFEST.version,
+        importDictionary: (archive, details, onProgress) => dictTask({ op: 'import', archive, details }, onProgress),
+        deleteDictionary: (title, onProgress) => dictTask({ op: 'delete', title }, onProgress),
+        openFullSettings: () => navigateTop(extensionUrl('settings.html')),
+      }),
+    });
   }
 })();

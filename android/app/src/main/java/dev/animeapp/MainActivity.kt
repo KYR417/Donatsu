@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         // Stand-in for the browser-extension system, so Yomitan can run in this WebView.
         val yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
+            .replace("__ANIMEAPP_TTSU_ORIGIN__", ttsuServer.origin)
             .replace("__ANIMEAPP_YOMITAN_MANIFEST__", readAsset("yomitan/manifest.json"))
 
         webView = WebView(this).apply {

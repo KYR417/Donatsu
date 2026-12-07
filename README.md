@@ -8,7 +8,7 @@ nanti ditambah kamus offline, ekspor ke Anki, manga, dan anime dengan subtitle.
 | Folder | Isi |
 |---|---|
 | `android/` | Aplikasi Android (Kotlin + WebView) |
-| `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue") dan Yomitan (agar jalan di WebView) |
+| `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue", tab "Dictionary" di Settings) dan Yomitan (agar jalan di WebView) |
 | `ttsu-reader/` | Salinan kode ttsu dari GitHub (tidak disimpan di repositori ini) |
 | `yomitan/` | Salinan kode Yomitan (kamus popup) dari GitHub (tidak disimpan di repositori ini) |
 
@@ -19,6 +19,7 @@ git clone https://github.com/ttu-ttu/ebook-reader.git ttsu-reader
 cd ttsu-reader
 git checkout e7ec1d26   # versi ttsu yang sudah diuji
 git apply ..\patches\ttsu-remove-report-button.patch
+git apply ..\patches\ttsu-dictionary-tab.patch   # tab "Dictionary" di Settings ttsu
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

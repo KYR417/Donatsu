@@ -1,0 +1,509 @@
+diff --git a/apps/web/src/lib/components/settings/settings-content.svelte b/apps/web/src/lib/components/settings/settings-content.svelte
+index f48d8231..d8e513a2 100644
+--- a/apps/web/src/lib/components/settings/settings-content.svelte
++++ b/apps/web/src/lib/components/settings/settings-content.svelte
+@@ -13,6 +13,7 @@
+   import MessageDialog from '$lib/components/message-dialog.svelte';
+   import Ripple from '$lib/components/ripple.svelte';
+   import SettingsCustomTheme from '$lib/components/settings/settings-custom-theme.svelte';
++  import SettingsDictionary from '$lib/components/settings/settings-dictionary.svelte';
+   import SettingsDimensionPopover from '$lib/components/settings/settings-dimension-popover.svelte';
+   import SettingsFontSelector from '$lib/components/settings/settings-font-selector.svelte';
+   import SettingsReadingGoals from '$lib/components/settings/settings-reading-goals.svelte';
+@@ -945,6 +946,8 @@
+         </SettingsItemGroup>
+       {/if}
+     {/if}
++  {:else if activeSettings === 'Dictionary'}
++    <SettingsDictionary />
+   {:else if activeSettings === 'Data'}
+     <SettingsItemGroup title="Persistent storage" tooltip={persistentStorageTooltip}>
+       <div class="flex items-center">
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+new file mode 100644
+index 00000000..ac75e1cd
+--- /dev/null
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -0,0 +1,440 @@
++<script lang="ts" context="module">
++  /** Bridge to the bundled Yomitan, provided by the AnimeApp Android app (yomitan-shim.js). */
++  export interface AnimeAppYomitan {
++    api(action: string, params?: Record<string, unknown>): Promise<any>;
++    version: string;
++    importDictionary(
++      archive: ArrayBuffer,
++      details: Record<string, unknown>,
++      onProgress?: (progress: { index: number; count: number; nextStep?: boolean }) => void
++    ): Promise<{ summary: any | null; errors: string[] }>;
++    deleteDictionary(title: string, onProgress?: () => void): Promise<void>;
++    openFullSettings(): void;
++  }
++
++  export function getAnimeAppYomitan(): AnimeAppYomitan | undefined {
++    return typeof window === 'undefined' ? undefined : (window as any).animeappYomitan;
++  }
++</script>
++
++<script lang="ts">
++  import {
++    faArrowDown,
++    faArrowUp,
++    faFileArrowUp,
++    faSpinner,
++    faTrash,
++    faUpRightFromSquare
++  } from '@fortawesome/free-solid-svg-icons';
++  import { onMount } from 'svelte';
++  import Fa from 'svelte-fa';
++  import ButtonToggleGroup from '$lib/components/button-toggle-group/button-toggle-group.svelte';
++  import {
++    optionsForToggle,
++    type ToggleOption
++  } from '$lib/components/button-toggle-group/toggle-option';
++  import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
++  import Ripple from '$lib/components/ripple.svelte';
++  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
++  import { inputClasses } from '$lib/css-classes';
++  import { dialogManager } from '$lib/data/dialog-manager';
++
++  interface DictionarySettings {
++    name: string;
++    enabled: boolean;
++    [key: string]: unknown;
++  }
++
++  interface DictionaryInfo {
++    title: string;
++    revision: string;
++    counts?: { terms?: { total: number }; kanji?: { total: number } };
++  }
++
++  const yomitan = getAnimeAppYomitan();
++  const source = `animeapp-ttsu-${Math.random().toString(36).slice(2)}`;
++
++  const optionsForPopupTheme: ToggleOption<string>[] = [
++    { id: 'site', text: 'Match book' },
++    { id: 'light', text: 'Light' },
++    { id: 'dark', text: 'Dark' },
++    { id: 'browser', text: 'System' }
++  ];
++
++  let ready = false;
++  let busyText = '';
++  let errorText = '';
++  let fileInput: HTMLInputElement;
++
++  let profileIndex = 0;
++  let prefixWildcardsSupported = false;
++  let dictionaries: DictionarySettings[] = [];
++  let infoByTitle = new Map<string, DictionaryInfo>();
++
++  let lookupEnabled = true;
++  let popupTheme = 'site';
++  let fontSize = 14;
++  let popupWidth = 400;
++  let popupHeight = 250;
++
++  const lastSaved = new Map<string, unknown>();
++
++  onMount(() => {
++    load().catch(showError);
++  });
++
++  async function load() {
++    if (!yomitan) return;
++    const full = await yomitan.api('optionsGetFull');
++    const installed: DictionaryInfo[] = await yomitan.api('getDictionaryInfo');
++
++    profileIndex = full.profileCurrent;
++    prefixWildcardsSupported = !!full.global?.database?.prefixWildcardsSupported;
++    const options = full.profiles[profileIndex].options;
++
++    infoByTitle = new Map(installed.map((info) => [info.title, info]));
++    const known = (options.dictionaries as DictionarySettings[]).filter((d) =>
++      infoByTitle.has(d.name)
++    );
++    const missing = installed.filter((info) => !known.some((d) => d.name === info.title));
++    dictionaries = [...known, ...missing.map((info) => defaultDictionarySettings(info, false))];
++    if (missing.length > 0) {
++      await setProfileOption('dictionaries', dictionaries);
++    }
++
++    lookupEnabled = options.general.enable;
++    popupTheme = options.general.popupTheme;
++    fontSize = options.general.fontSize;
++    popupWidth = options.general.popupWidth;
++    popupHeight = options.general.popupHeight;
++    for (const [path, value] of [
++      ['general.enable', lookupEnabled],
++      ['general.popupTheme', popupTheme],
++      ['general.popupOuterTheme', options.general.popupOuterTheme],
++      ['general.fontSize', fontSize],
++      ['general.popupWidth', popupWidth],
++      ['general.popupHeight', popupHeight]
++    ] as const) {
++      lastSaved.set(path, value);
++    }
++    ready = true;
++  }
++
++  $: if (ready) saveIfChanged('general.enable', lookupEnabled);
++  $: if (ready) saveIfChanged('general.popupTheme', popupTheme);
++  // The popup's frame (border and shadow) follows the same theme.
++  $: if (ready) saveIfChanged('general.popupOuterTheme', popupTheme);
++  $: if (ready) saveNumber('general.fontSize', fontSize, 6, 64);
++  $: if (ready) saveNumber('general.popupWidth', popupWidth, 100, 2000);
++  $: if (ready) saveNumber('general.popupHeight', popupHeight, 100, 2000);
++
++  function saveNumber(path: string, value: number, min: number, max: number) {
++    if (typeof value !== 'number' || Number.isNaN(value) || value < min || value > max) return;
++    saveIfChanged(path, value);
++  }
++
++  function saveIfChanged(path: string, value: unknown) {
++    if (lastSaved.get(path) === value) return;
++    lastSaved.set(path, value);
++    setProfileOption(path, value).catch(showError);
++  }
++
++  async function modifySettings(targets: Record<string, unknown>[]) {
++    if (!yomitan) return;
++    const results = await yomitan.api('modifySettings', {
++      targets: targets.map((target) => ({ scope: 'global', ...target })),
++      source
++    });
++    const failed = (results as { error?: { message?: string } }[]).find((r) => r && r.error);
++    if (failed) throw new Error(failed.error?.message || 'Failed to save the setting');
++  }
++
++  function setProfileOption(path: string, value: unknown) {
++    return modifySettings([
++      { action: 'set', path: `profiles[${profileIndex}].options.${path}`, value }
++    ]);
++  }
++
++  function defaultDictionarySettings(
++    info: { title: string; styles?: string },
++    enabled: boolean
++  ): DictionarySettings {
++    return {
++      name: info.title,
++      alias: info.title,
++      enabled,
++      allowSecondarySearches: false,
++      definitionsCollapsible: 'not-collapsible',
++      partsOfSpeechFilter: true,
++      useDeinflections: true,
++      styles: info.styles ?? ''
++    };
++  }
++
++  async function toggleDictionary(index: number, enabled: boolean) {
++    dictionaries[index] = { ...dictionaries[index], enabled };
++    dictionaries = dictionaries;
++    await setProfileOption(`dictionaries[${index}].enabled`, enabled).catch(showError);
++  }
++
++  async function moveDictionary(index: number, offset: number) {
++    const target = index + offset;
++    if (target < 0 || target >= dictionaries.length) return;
++    const list = [...dictionaries];
++    [list[index], list[target]] = [list[target], list[index]];
++    dictionaries = list;
++    await setProfileOption('dictionaries', list).catch(showError);
++  }
++
++  async function confirm(dialogHeader: string, dialogMessage: string, showCancel = true) {
++    const wasCanceled = await new Promise<boolean>((resolver) => {
++      dialogManager.dialogs$.next([
++        {
++          component: ConfirmDialog,
++          props: {
++            dialogHeader,
++            dialogMessage,
++            contentStyles: 'white-space: pre-line;',
++            showCancel,
++            resolver
++          },
++          disableCloseOnClick: true
++        }
++      ]);
++    });
++    return !wasCanceled;
++  }
++
++  async function deleteDictionary(title: string) {
++    if (!yomitan) return;
++    if (!(await confirm('Delete Dictionary', `"${title}" will be removed from this device.`))) {
++      return;
++    }
++    errorText = '';
++    busyText = `Deleting ${title}…`;
++    try {
++      await yomitan.deleteDictionary(title);
++      await yomitan.api('triggerDatabaseUpdated', { type: 'dictionary', cause: 'delete' });
++      const full = await yomitan.api('optionsGetFull');
++      const targets: Record<string, unknown>[] = [];
++      full.profiles.forEach((profile: any, i: number) => {
++        const list = profile.options.dictionaries as DictionarySettings[];
++        targets.push({
++          action: 'set',
++          path: `profiles[${i}].options.dictionaries`,
++          value: list.filter((d) => d.name !== title)
++        });
++        if (profile.options.general.mainDictionary === title) {
++          targets.push({ action: 'set', path: `profiles[${i}].options.general.mainDictionary`, value: '' });
++        }
++      });
++      await modifySettings(targets);
++      await load();
++    } catch (error) {
++      showError(error);
++    } finally {
++      busyText = '';
++    }
++  }
++
++  async function importFiles(files: FileList | null) {
++    if (!yomitan || !files || files.length === 0) return;
++    errorText = '';
++    const errors: string[] = [];
++    try {
++      for (const file of Array.from(files)) {
++        busyText = `Importing ${file.name}…`;
++        const archive = await file.arrayBuffer();
++        const { summary, errors: importErrors } = await yomitan.importDictionary(
++          archive,
++          { prefixWildcardsSupported, yomitanVersion: yomitan.version },
++          ({ index, count }) => {
++            const percent = count > 0 ? Math.floor((index / count) * 100) : 0;
++            busyText = `Importing ${file.name}… ${percent}%`;
++          }
++        );
++        errors.push(...importErrors.map((e) => `${file.name}: ${e}`));
++        if (!summary) continue;
++
++        const full = await yomitan.api('optionsGetFull');
++        const targets: Record<string, unknown>[] = [];
++        full.profiles.forEach((profile: any, i: number) => {
++          targets.push({
++            action: 'push',
++            path: `profiles[${i}].options.dictionaries`,
++            items: [defaultDictionarySettings(summary, i === profileIndex)]
++          });
++          if (summary.sequenced && profile.options.general.mainDictionary === '') {
++            targets.push({
++              action: 'set',
++              path: `profiles[${i}].options.general.mainDictionary`,
++              value: summary.title
++            });
++          }
++        });
++        await modifySettings(targets);
++        await yomitan.api('triggerDatabaseUpdated', { type: 'dictionary', cause: 'import' });
++      }
++      await load();
++    } catch (error) {
++      errors.push(error instanceof Error ? error.message : String(error));
++    } finally {
++      busyText = '';
++      fileInput.value = '';
++    }
++    if (errors.length > 0) {
++      errorText = errors.join('\n');
++    }
++  }
++
++  function showError(error: unknown) {
++    errorText = error instanceof Error ? error.message : String(error);
++  }
++
++  function countText(info: DictionaryInfo | undefined) {
++    if (!info) return '';
++    const terms = info.counts?.terms?.total ?? 0;
++    const kanji = info.counts?.kanji?.total ?? 0;
++    const parts = [];
++    if (terms) parts.push(`${terms.toLocaleString()} terms`);
++    if (kanji) parts.push(`${kanji.toLocaleString()} kanji`);
++    parts.push(`rev. ${info.revision}`);
++    return parts.join(' · ');
++  }
++</script>
++
++
++{#if !yomitan}
++  <SettingsItemGroup title="Dictionary">
++    <p>The dictionary is only available inside the AnimeApp Android app.</p>
++  </SettingsItemGroup>
++{:else}
++  <div class="sm:col-span-2 lg:col-span-3">
++    <SettingsItemGroup
++      title="Dictionaries"
++      tooltip="Yomitan dictionaries (.zip files). The first dictionary in the list is shown first."
++    >
++      {#if ready && dictionaries.length === 0}
++        <p class="mb-2">No dictionaries yet. Import a Yomitan dictionary (.zip) to start.</p>
++      {/if}
++      {#each dictionaries as dictionary, index (dictionary.name)}
++        <div class="flex flex-wrap items-center border-b-2 border-gray-400/50 py-2">
++          <div class="mr-2 min-w-0 grow basis-40">
++            <div class="break-words text-lg font-medium">{dictionary.name}</div>
++            <div class="text-sm opacity-60">{countText(infoByTitle.get(dictionary.name))}</div>
++          </div>
++          <div class="flex items-center">
++            {#each optionsForToggle as option}
++              <button
++                class="m-1 rounded-md border-2 border-gray-400 p-2 text-lg"
++                class:border-blue-300={option.id === dictionary.enabled}
++                class:bg-gray-700={option.id === dictionary.enabled}
++                class:text-white={option.id === dictionary.enabled}
++                class:bg-white={option.id !== dictionary.enabled}
++                class:text-black={option.id !== dictionary.enabled}
++                on:click={() => toggleDictionary(index, option.id)}
++              >
++                {option.text}
++                <Ripple />
++              </button>
++            {/each}
++            <button
++              title="Move up"
++              class="p-3 text-lg disabled:opacity-25"
++              disabled={index === 0 || !!busyText}
++              on:click={() => moveDictionary(index, -1)}
++            >
++              <Fa icon={faArrowUp} />
++            </button>
++            <button
++              title="Move down"
++              class="p-3 text-lg disabled:opacity-25"
++              disabled={index === dictionaries.length - 1 || !!busyText}
++              on:click={() => moveDictionary(index, 1)}
++            >
++              <Fa icon={faArrowDown} />
++            </button>
++            <button
++              title="Delete"
++              class="p-3 text-lg disabled:opacity-25"
++              disabled={!!busyText}
++              on:click={() => deleteDictionary(dictionary.name)}
++            >
++              <Fa icon={faTrash} />
++            </button>
++          </div>
++        </div>
++      {/each}
++      <div class="mt-3 flex flex-wrap items-center">
++        <button
++          class="m-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black disabled:opacity-50"
++          disabled={!!busyText}
++          on:click={() => fileInput.click()}
++        >
++          <Fa icon={faFileArrowUp} class="mr-2" />
++          Import Dictionary
++          <Ripple />
++        </button>
++        {#if busyText}
++          <div class="ml-3 flex items-center">
++            <Fa icon={faSpinner} spin class="mr-2" />
++            {busyText}
++          </div>
++        {/if}
++      </div>
++      <input
++        bind:this={fileInput}
++        type="file"
++        accept=".zip,application/zip"
++        multiple
++        hidden
++        on:change={() => importFiles(fileInput.files)}
++      />
++      {#if errorText}
++        <p class="mt-2 whitespace-pre-line text-red-500">{errorText}</p>
++      {/if}
++    </SettingsItemGroup>
++  </div>
++  <SettingsItemGroup title="Look up words" tooltip="Show the dictionary popup when you tap a word">
++    <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={lookupEnabled} />
++  </SettingsItemGroup>
++  <SettingsItemGroup title="Popup theme">
++    <ButtonToggleGroup options={optionsForPopupTheme} bind:selectedOptionId={popupTheme} />
++  </SettingsItemGroup>
++  <SettingsItemGroup title="Popup font size">
++    <input type="number" class={inputClasses} step="1" min="6" max="64" bind:value={fontSize} />
++  </SettingsItemGroup>
++  <SettingsItemGroup title="Popup width" tooltip="In pixels">
++    <input
++      type="number"
++      class={inputClasses}
++      step="10"
++      min="100"
++      max="2000"
++      bind:value={popupWidth}
++    />
++  </SettingsItemGroup>
++  <SettingsItemGroup title="Popup height" tooltip="In pixels">
++    <input
++      type="number"
++      class={inputClasses}
++      step="10"
++      min="100"
++      max="2000"
++      bind:value={popupHeight}
++    />
++  </SettingsItemGroup>
++  <SettingsItemGroup
++    title="All Yomitan settings"
++    tooltip="Yomitan's own settings page, with every option (Anki, audio, scanning, profiles…)"
++  >
++    <button
++      class="m-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black"
++      on:click={() => yomitan?.openFullSettings()}
++    >
++      <Fa icon={faUpRightFromSquare} class="mr-2" />
++      Open
++      <Ripple />
++    </button>
++  </SettingsItemGroup>
++{/if}
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index 2ba6c0fc..3a14fc7c 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -1,8 +1,10 @@
+ <script lang="ts">
+-  import { faBookOpenReader, faClock, faDatabase } from '@fortawesome/free-solid-svg-icons';
++  import { browser } from '$app/environment';
++  import { faBook, faBookOpenReader, faClock, faDatabase } from '@fortawesome/free-solid-svg-icons';
+   import Fa from 'svelte-fa';
+   import MergedHeaderIcon from '$lib/components/merged-header-icon/merged-header-icon.svelte';
+   import Ripple from '$lib/components/ripple.svelte';
++  import { getAnimeAppYomitan } from '$lib/components/settings/settings-dictionary.svelte';
+   import { baseHeaderClasses, pxScreen } from '$lib/css-classes';
+ 
+   export let leavePageLink: string;
+@@ -20,7 +22,9 @@
+     {
+       label: 'Statistics',
+       icon: faClock
+-    }
++    },
++    // AnimeApp: settings of the bundled Yomitan dictionary
++    ...(browser && getAnimeAppYomitan() ? [{ label: 'Dictionary', icon: faBook }] : [])
+   ];
+ </script>
+ 
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index c9bfebd2..d384126a 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -82,6 +82,10 @@
+   let persistentStorageReactive = false;
+ 
+   onMount(() => {
++    // AnimeApp: /settings?tab=Dictionary opens a tab directly (used by the dictionary popup).
++    const tab = new URLSearchParams(window.location.search).get('tab');
++    if (tab) activeSettings = tab;
++
+     storage.persisted().then(setPersistentStorage);
+ 
+     setStorageQuota();
