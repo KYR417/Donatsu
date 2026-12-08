@@ -8,6 +8,9 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -16,6 +19,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -34,6 +38,9 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var pages: FrameLayout
+    private lateinit var playerPage: View
+    private lateinit var bottomNav: BottomNav
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
@@ -155,6 +162,10 @@ class MainActivity : ComponentActivity() {
                 ): WebResourceResponse? =
                     ttsuServer.handle(request.url) ?: yomitanServer.handle(request.url)
 
+                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                    updateBottomNav()
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     // Older WebViews: add the script once the page has loaded.
                     if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
@@ -216,9 +227,19 @@ class MainActivity : ComponentActivity() {
 
         // Keep ttsu's content out from under the status bar / navigation bar.
         // (A WebView ignores its own padding, so the padding goes on a container.)
-        val container = FrameLayout(this).apply {
+        // Main screen: the pages on top, the Player / Reader bar at the bottom.
+        playerPage = BottomNav.playerPlaceholder(this).apply { visibility = View.GONE }
+        pages = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(webView)
+            addView(playerPage)
+        }
+        bottomNav = BottomNav(this, ::showPage)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(bottomNav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
             val bars = insets.getInsets(
@@ -229,10 +250,13 @@ class MainActivity : ComponentActivity() {
         }
 
         setContentView(container)
+        updateBottomNav()
 
-        // The phone's Back button goes back inside ttsu before leaving the app.
+        // The phone's Back button: Player → Reader, then back inside ttsu, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
-            if (webView.canGoBack()) {
+            if (bottomNav.selected == AppPage.PLAYER) {
+                showPage(AppPage.READER)
+            } else if (webView.canGoBack()) {
                 webView.goBack()
             } else {
                 isEnabled = false
@@ -258,12 +282,46 @@ class MainActivity : ComponentActivity() {
         return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in ourHosts } }
     }
 
+    /** The bar shows on the book list and the Player page, not while reading or in Settings. */
+    private fun updateBottomNav() {
+        if (!::bottomNav.isInitialized) return
+        val uri = webView.url?.let(Uri::parse)
+        val path = uri?.path?.trimEnd('/') ?: ""
+        val onBookList = uri == null || (uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty()))
+        bottomNav.view.visibility =
+            if (onBookList || bottomNav.selected == AppPage.PLAYER) View.VISIBLE else View.GONE
+    }
+
+    /** Slides to [page]: Player comes in from the left, Reader from the right. */
+    private fun showPage(page: AppPage) {
+        if (page == bottomNav.selected) return
+        bottomNav.select(page)
+        val (incoming, outgoing) = if (page == AppPage.PLAYER) playerPage to webView else webView to playerPage
+        val width = pages.width.toFloat()
+        val from = if (page == AppPage.PLAYER) -width else width
+        outgoing.animate().cancel()
+        incoming.animate().cancel()
+        incoming.translationX = from
+        incoming.visibility = View.VISIBLE
+        incoming.animate().translationX(0f).setDuration(SLIDE_MS)
+            .setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
+        outgoing.animate().translationX(-from * 0.3f).setDuration(SLIDE_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                outgoing.visibility = View.INVISIBLE
+                outgoing.translationX = 0f
+            }
+            .start()
+        updateBottomNav()
+    }
+
     private fun readAsset(path: String): String =
         assets.open(path).bufferedReader().use { it.readText() }
 
     companion object {
         private const val TAG = "AnimeApp"
         const val EXTRA_URL = "dev.animeapp.URL"
+        private const val SLIDE_MS = 280L
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
