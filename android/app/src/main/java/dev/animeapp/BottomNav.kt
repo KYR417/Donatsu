@@ -76,13 +76,44 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         val BAR_COLOR = Color.rgb(55, 65, 81)
         private val IDLE_COLOR = Color.rgb(156, 163, 175)
 
-        /** The Player page, empty for now. */
+        /** The Player page, empty for now: a top bar with "Local media", and a placeholder. */
         fun playerPlaceholder(context: Context): View {
             val density = context.resources.displayMetrics.density
-            return LinearLayout(context).apply {
+            fun dp(value: Int) = (value * density).toInt()
+
+            val topBar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(BAR_COLOR)
+                elevation = dp(4).toFloat()
+                setPadding(dp(8), 0, dp(8), 0)
+            }
+            val localMedia = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Local media"
+                setPadding(dp(10), 0, dp(14), 0)
+                val ripple = TypedValue()
+                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+                setBackgroundResource(ripple.resourceId)
+                addView(
+                    ImageView(context).apply { setImageResource(R.drawable.ic_local_media) },
+                    LinearLayout.LayoutParams(dp(26), dp(26)),
+                )
+                addView(TextView(context).apply {
+                    text = "Local media"
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setPadding(dp(10), 0, 0, 0)
+                })
+            }
+            topBar.addView(localMedia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+
+            val content = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setBackgroundColor(Color.rgb(17, 24, 39))
                 addView(
                     ImageView(context).apply {
                         setImageResource(R.drawable.ic_nav_player)
@@ -103,6 +134,13 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                     gravity = Gravity.CENTER
                 })
+            }
+
+            return LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.rgb(17, 24, 39))
+                addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+                addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             }
         }
     }
