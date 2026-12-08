@@ -259,10 +259,10 @@ index f48d8231..d8e513a2 100644
        <div class="flex items-center">
 diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
 new file mode 100644
-index 00000000..449b2cff
+index 00000000..84252362
 --- /dev/null
 +++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,482 @@
 +<script lang="ts">
 +  import {
 +    faArrowDown,
@@ -284,6 +284,12 @@ index 00000000..449b2cff
 +  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
 +  import { inputClasses } from '$lib/css-classes';
 +  import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
++  import {
++    findPopupFont,
++    popupFontFamily,
++    popupFonts,
++    withPopupFontCss
++  } from '$lib/data/animeapp-popup-fonts';
 +  import { dialogManager } from '$lib/data/dialog-manager';
 +  import SettingsAnki from '$lib/components/settings/settings-anki.svelte';
 +
@@ -324,6 +330,10 @@ index 00000000..449b2cff
 +  let fontSize = 14;
 +  let popupWidth = 400;
 +  let popupHeight = 250;
++  // Popup font: '' = the device font, a font name from popupFonts, or 'custom' (typed in Yomitan).
++  let popupFontName = '';
++  let customFontFamily = '';
++  let customPopupCss = '';
 +
 +  const lastSaved = new Map<string, unknown>();
 +
@@ -355,6 +365,9 @@ index 00000000..449b2cff
 +    fontSize = options.general.fontSize;
 +    popupWidth = options.general.popupWidth;
 +    popupHeight = options.general.popupHeight;
++    customFontFamily = options.general.fontFamily;
++    customPopupCss = options.general.customPopupCss;
++    popupFontName = findPopupFont(customFontFamily)?.name ?? (customFontFamily ? 'custom' : '');
 +    for (const [path, value] of [
 +      ['general.enable', lookupEnabled],
 +      ['general.popupTheme', popupTheme],
@@ -375,6 +388,24 @@ index 00000000..449b2cff
 +  $: if (ready) saveNumber('general.fontSize', fontSize, 6, 64);
 +  $: if (ready) saveNumber('general.popupWidth', popupWidth, 100, 2000);
 +  $: if (ready) saveNumber('general.popupHeight', popupHeight, 100, 2000);
++
++  function onPopupFontChange(event: Event) {
++    const name = (event.target as HTMLSelectElement).value;
++    if (name === 'custom') return;
++    const font = popupFonts.find((f) => f.name === name);
++    const fontFamily = font ? popupFontFamily(font) : '';
++    const css = withPopupFontCss(customPopupCss, font);
++    popupFontName = name;
++    modifySettings([
++      { action: 'set', path: `profiles[${profileIndex}].options.general.fontFamily`, value: fontFamily },
++      { action: 'set', path: `profiles[${profileIndex}].options.general.customPopupCss`, value: css }
++    ])
++      .then(() => {
++        customFontFamily = fontFamily;
++        customPopupCss = css;
++      })
++      .catch(showError);
++  }
 +
 +  function saveNumber(path: string, value: number, min: number, max: number) {
 +    if (typeof value !== 'number' || Number.isNaN(value) || value < min || value > max) return;
@@ -649,6 +680,33 @@ index 00000000..449b2cff
 +  <SettingsItemGroup title="Popup theme">
 +    <ButtonToggleGroup options={optionsForPopupTheme} bind:selectedOptionId={popupTheme} />
 +  </SettingsItemGroup>
++  <SettingsItemGroup
++    title="Popup font"
++    tooltip="Fonts that come with the app, so they also work on phones and tablets. A font name typed in Yomitan's own settings only works on a PC."
++  >
++    <select
++      class="mt-1 block w-full border-0 border-b-2 border-gray-400/50 bg-background-color px-0.5 text-lg focus:border-black focus:ring-0"
++      value={popupFontName}
++      disabled={!ready}
++      on:change={onPopupFontChange}
++    >
++      <option value="">Device font</option>
++      {#each popupFonts as font (font.name)}
++        <option value={font.name}>{font.name}</option>
++      {/each}
++      {#if popupFontName === 'custom'}
++        <option value="custom">{customFontFamily} (PC only)</option>
++      {/if}
++    </select>
++    <p
++      class="mt-2 text-xl"
++      style:font-family={popupFonts.some((f) => f.name === popupFontName)
++        ? `'${popupFontName}'`
++        : 'inherit'}
++    >
++      言葉を調べる・辞書の文字
++    </p>
++  </SettingsItemGroup>
 +  <SettingsItemGroup title="Popup font size">
 +    <input type="number" class={inputClasses} step="1" min="6" max="64" bind:value={fontSize} />
 +  </SettingsItemGroup>
@@ -714,6 +772,97 @@ index 2ba6c0fc..6c283b7d 100644
    ];
  </script>
  
+diff --git a/apps/web/src/lib/data/animeapp-popup-fonts.ts b/apps/web/src/lib/data/animeapp-popup-fonts.ts
+new file mode 100644
+index 00000000..c23ed3fc
+--- /dev/null
++++ b/apps/web/src/lib/data/animeapp-popup-fonts.ts
+@@ -0,0 +1,85 @@
++/**
++ * AnimeApp: fonts for the Yomitan dictionary popup.
++ *
++ * On phones and tablets a font can't be used just by typing its name (only fonts installed in the
++ * system work, and Android doesn't let apps or browsers use extra installed fonts). So the popup
++ * gets ttsu's own bundled fonts, loaded straight from the app with @font-face.
++ */
++import genei from '$lib/assets/fonts/GeneiKoburi-Regular.woff2?url';
++import kleeOne from '$lib/assets/fonts/KleeOne-Regular.woff2?url';
++import kleeOneSemiBold from '$lib/assets/fonts/KleeOne-SemiBold.woff2?url';
++import kzGothic from '$lib/assets/fonts/KZUDGothic-Regular.woff2?url';
++import kzGothicBold from '$lib/assets/fonts/KZUDGothic-Bold.woff2?url';
++import kzMincho from '$lib/assets/fonts/KZUDMincho-Regular.woff2?url';
++import kzMinchoBold from '$lib/assets/fonts/KZUDMincho-Bold.woff2?url';
++import notoSans from '$lib/assets/fonts/NotoSansJP-Regular.woff2?url';
++import notoSansBold from '$lib/assets/fonts/NotoSansJP-Bold.woff2?url';
++import notoSerif from '$lib/assets/fonts/NotoSerifJP-Regular.woff2?url';
++import notoSerifBold from '$lib/assets/fonts/NotoSerifJP-Bold.woff2?url';
++import shippori from '$lib/assets/fonts/ShipporiMincho-Regular.woff2?url';
++import shipporiBold from '$lib/assets/fonts/ShipporiMincho-Bold.woff2?url';
++
++export interface PopupFont {
++  /** Name shown in ttsu (also the name ttsu itself uses, so it can be previewed). */
++  name: string;
++  generic: 'serif' | 'sans-serif';
++  regular: string;
++  bold?: string;
++}
++
++export const popupFonts: PopupFont[] = [
++  { name: 'Noto Sans JP', generic: 'sans-serif', regular: notoSans, bold: notoSansBold },
++  { name: 'Noto Serif JP', generic: 'serif', regular: notoSerif, bold: notoSerifBold },
++  { name: 'KZ UDGothic', generic: 'sans-serif', regular: kzGothic, bold: kzGothicBold },
++  { name: 'KZ UDMincho', generic: 'serif', regular: kzMincho, bold: kzMinchoBold },
++  { name: 'Klee One', generic: 'serif', regular: kleeOne, bold: kleeOneSemiBold },
++  { name: 'Shippori Mincho', generic: 'serif', regular: shippori, bold: shipporiBold },
++  { name: 'Genei Koburi Mincho v5', generic: 'serif', regular: genei }
++];
++
++const CSS_START = '/* AnimeApp popup font: start (managed by ttsu Settings → Dictionary) */';
++const CSS_END = '/* AnimeApp popup font: end */';
++
++/** Family name used inside the popup; prefixed so it never mixes with a system font. */
++function popupFamily(font: PopupFont) {
++  return `AnimeApp ${font.name}`;
++}
++
++/** Value for Yomitan's general.fontFamily. */
++export function popupFontFamily(font: PopupFont) {
++  return `'${popupFamily(font)}', ${font.generic}`;
++}
++
++/** Finds which of our fonts a general.fontFamily value points to. */
++export function findPopupFont(fontFamily: string): PopupFont | undefined {
++  return popupFonts.find((font) => fontFamily === popupFontFamily(font));
++}
++
++function absolute(url: string) {
++  return new URL(url, window.location.origin).href;
++}
++
++function fontFaceCss(font: PopupFont) {
++  const face = (url: string, weight: string) =>
++    `@font-face { font-family: '${popupFamily(font)}'; font-weight: ${weight}; ` +
++    `font-display: swap; src: url('${absolute(url)}') format('woff2'); }`;
++  const faces = [face(font.regular, font.bold ? '400' : '100 900')];
++  if (font.bold) faces.push(face(font.bold, '700'));
++  return faces.join('\n');
++}
++
++/** Removes our block from the popup CSS, keeping anything the user wrote. */
++export function withoutPopupFontCss(customCss: string) {
++  const start = customCss.indexOf(CSS_START);
++  const end = customCss.indexOf(CSS_END);
++  if (start < 0 || end < start) return customCss;
++  return (customCss.slice(0, start) + customCss.slice(end + CSS_END.length)).trim();
++}
++
++/** Puts the @font-face rules for `font` into the popup CSS (or only removes them when undefined). */
++export function withPopupFontCss(customCss: string, font: PopupFont | undefined) {
++  const rest = withoutPopupFontCss(customCss);
++  if (!font) return rest;
++  const block = `${CSS_START}\n${fontFaceCss(font)}\n${CSS_END}`;
++  return rest ? `${block}\n${rest}` : block;
++}
 diff --git a/apps/web/src/lib/data/animeapp-yomitan.ts b/apps/web/src/lib/data/animeapp-yomitan.ts
 new file mode 100644
 index 00000000..fa82c53d

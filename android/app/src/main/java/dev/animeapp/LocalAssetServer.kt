@@ -54,6 +54,7 @@ class LocalAssetServer(
             "txt" to "text/plain",
             "map" to "application/json",
         )
+        private val FONT_TYPES = setOf("woff", "woff2", "ttf", "otf")
         private val TEXT_TYPES = setOf("html", "js", "mjs", "css", "json", "webmanifest", "svg", "txt", "map")
     }
 
@@ -89,11 +90,12 @@ class LocalAssetServer(
         val ext = relativePath.substringAfterLast('.', "").lowercase()
         val mime = MIME_TYPES[ext] ?: "application/octet-stream"
         val encoding = if (ext in TEXT_TYPES) "utf-8" else null
-        return WebResourceResponse(mime, encoding, 200, "OK", headers(), stream)
+        return WebResourceResponse(mime, encoding, 200, "OK", headers(ext), stream)
     }
 
-    private fun headers(): Map<String, String> =
-        if (allowCrossOrigin) mapOf("Access-Control-Allow-Origin" to "*") else emptyMap()
+    // Fonts may always be shared: the dictionary popup (another origin) uses ttsu's fonts.
+    private fun headers(ext: String = ""): Map<String, String> =
+        if (allowCrossOrigin || ext in FONT_TYPES) mapOf("Access-Control-Allow-Origin" to "*") else emptyMap()
 
     private fun notFound() = WebResourceResponse(
         "text/plain", "utf-8", 404, "Not Found", headers(),
