@@ -1,9 +1,9 @@
 diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
 new file mode 100644
-index 00000000..7d4ddff0
+index 00000000..6010c0b3
 --- /dev/null
 +++ b/apps/web/src/lib/components/settings/settings-anki.svelte
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,232 @@
 +<script lang="ts">
 +  import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 +  import { onMount } from 'svelte';
@@ -17,6 +17,7 @@ index 00000000..7d4ddff0
 +  // straight into AnkiDroid (no AnkiConnect needed).
 +
 +  const yomitan = getAnimeAppYomitan() as AnimeAppYomitan;
++  const ANIMEAPP_MODEL = 'AnimeApp Japanese';
 +  const source = `animeapp-ttsu-anki-${Math.random().toString(36).slice(2)}`;
 +
 +  let ready = false;
@@ -97,6 +98,9 @@ index 00000000..7d4ddff0
 +          // First time: create the "AnimeApp" deck and note type in AnkiDroid.
 +          const setup = await yomitan.anki('animeappSetup');
 +          await chooseCardType(setup.deck, setup.model, setup.fields);
++        } else if (model === ANIMEAPP_MODEL) {
++          // Refreshes the card style of our note type.
++          await yomitan.anki('animeappSetup');
 +        }
 +        await loadAnkiLists();
 +      }
@@ -157,7 +161,7 @@ index 00000000..7d4ddff0
 +      ['{furigana-plain}', ['furigana', 'expressionfurigana', 'termfurigana', 'wordfurigana']],
 +      ['{expression}', ['expression', 'word', 'term', 'phrase', 'front', 'vocab', 'vocabulary']],
 +      ['{reading}', ['reading', 'expressionreading', 'termreading', 'wordreading', 'kana']],
-+      ['{glossary}', ['glossary', 'meaning', 'definition', 'back']],
++      ['{glossary-no-dictionary}', ['glossary', 'meaning', 'definition', 'back']],
 +      ['{sentence}', ['sentence', 'examplesentence', 'context']],
 +      ['{dictionary}', ['dictionary', 'dict']],
 +      ['{pitch-accents}', ['pitch', 'pitchaccent', 'pitchaccents', 'pitchpattern']]

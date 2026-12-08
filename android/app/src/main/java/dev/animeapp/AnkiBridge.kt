@@ -35,7 +35,12 @@ class AnkiBridge(
     fun handle(requestJson: String): String = try {
         val request = JSONObject(requestJson)
         val result = invoke(request.getString("action"), request.optJSONObject("params") ?: JSONObject())
-        JSONObject.wrap(result)?.toString() ?: "null"
+        when (val wrapped = JSONObject.wrap(result)) {
+            null -> "null"
+            // A bare string (e.g. the file name from storeMediaFile) must be sent as JSON text.
+            is String -> JSONObject.quote(wrapped)
+            else -> wrapped.toString()
+        }
     } catch (e: Exception) {
         JSONObject().put("result", JSONObject.NULL).put("error", e.message ?: e.toString()).toString()
     }
@@ -165,6 +170,11 @@ class AnkiBridge(
             }
             resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
             modelByName(DEFAULT_MODEL)
+        }
+        // Keep the card style of an older AnimeApp note type up to date.
+        runCatching {
+            val css = ContentValues().apply { put("css", CARD_CSS) }
+            resolver.update(Uri.withAppendedPath(MODELS_URI, model.id.toString()), css, null, null)
         }
         return JSONObject()
             .put("deck", DEFAULT_DECK)
@@ -379,6 +389,13 @@ class AnkiBridge(
             ".reading { font-size: 22px; color: #555; }\n" +
             ".meaning { text-align: left; margin-top: 12px; }\n" +
             ".sentence { text-align: left; margin-top: 16px; color: #444; font-size: 18px; }\n" +
-            ".nightMode .reading, .nightMode .sentence { color: #bbb; }"
+            ".nightMode .reading, .nightMode .sentence { color: #bbb; }\n" +
+            // Dictionary entries repeat the word at the top and end with long lists of related
+            // words (e.g. 明鏡国語辞典). The card already shows the word, so keep only the meaning.
+            ".meaning [data-sc-class~=\"head\"], .meaning [data-sc-class~=\"ruigo-items\"] { display: none; }\n" +
+            ".meaning ol { padding-left: 1.2em; }\n" +
+            // "Gaiji" are dictionary symbols drawn as small pictures (e.g. the 注意 mark): one letter big.
+            ".meaning [data-sc-class~=\"gaiji\"] > a > span { font-size: inherit !important; " +
+            "width: 1.1em !important; vertical-align: -0.15em !important; }"
     }
 }
