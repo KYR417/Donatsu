@@ -45,6 +45,15 @@ Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" 
 jenis kartu "AnimeApp Japanese" (Word, Reading, Furigana, Meaning, Sentence, Audio).
 Kolom Audio dibiarkan kosong karena audio butuh internet.
 
+## Anime
+
+Di halaman daftar buku, geser ke kiri untuk membuka halaman **Anime**: browser kecil untuk
+situs anime pilihan sendiri (butuh internet). Tombol **CC** memuat subtitle Jepang
+(.srt / .vtt / .ass) dari HP; subtitle muncul di atas video, juga saat layar penuh, dan
+mengikuti waktu video (juga video di dalam iframe). Tombol − / + menggeser waktunya 0,5 detik.
+Subtitle bisa digeser ke atas/bawah. Tombol Back: keluar layar penuh → mundur di situs → kembali ke Novel.
+Kodenya: `AnimePage.kt`, `Subtitles.kt`, `assets/animeapp/video-time.js`.
+
 ## Lisensi
 
 ttsu: BSD-3-Clause, Copyright (c) ッツ Reader Authors. Teks lisensinya ikut di dalam aplikasi
