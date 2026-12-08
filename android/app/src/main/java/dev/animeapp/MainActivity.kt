@@ -3,6 +3,7 @@ package dev.animeapp
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
@@ -101,7 +102,7 @@ class MainActivity : ComponentActivity() {
     // Our local "websites" (files inside the APK). Filled in onCreate.
     private lateinit var ttsuServer: LocalAssetServer
     private lateinit var yomitanServer: LocalAssetServer
-    private lateinit var asbplayerServer: LocalAssetServer
+    private lateinit var playerServer: LocalAssetServer
     private lateinit var ourHosts: Set<String>
     private lateinit var ourOrigins: Set<String>
     private lateinit var downloadsScript: String
@@ -132,18 +133,17 @@ class MainActivity : ComponentActivity() {
         yomitanServer = LocalAssetServer(
             assets, LocalAssetServer.YOMITAN_HOST, "yomitan", spaFallback = false, allowCrossOrigin = true,
         )
-        asbplayerServer = LocalAssetServer(
-            assets, LocalAssetServer.ASBPLAYER_HOST, "asbplayer", spaFallback = false, allowCrossOrigin = false,
+        playerServer = LocalAssetServer(
+            assets, LocalAssetServer.PLAYER_HOST, "player", spaFallback = false, allowCrossOrigin = false,
         )
-        ourHosts = setOf(ttsuServer.host, yomitanServer.host, asbplayerServer.host)
-        ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin, asbplayerServer.origin)
+        ourHosts = setOf(ttsuServer.host, yomitanServer.host, playerServer.host)
+        ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin, playerServer.origin)
 
         downloadsScript = readAsset("animeapp/downloads.js")
         // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
         yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
             .replace("__ANIMEAPP_TTSU_ORIGIN__", ttsuServer.origin)
-            .replace("__ANIMEAPP_ASBPLAYER_ORIGIN__", asbplayerServer.origin)
             .replace("__ANIMEAPP_YOMITAN_MANIFEST__", readAsset("yomitan/manifest.json"))
         hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (!hasStartScripts) Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
         // Export / backup files from ttsu are saved through this bridge.
         webView.addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
 
-        // The Player page: asbplayer (video + subtitles), with the same dictionary popup.
+        // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
         playerWebView.setBackgroundColor(Color.rgb(17, 24, 39))
         playerPage = BottomNav.playerPage(this, playerWebView, onLocalMedia = ::openLocalMedia)
@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         updateBottomNav()
 
-        // The phone's Back button: leave fullscreen; on the Player go back in asbplayer, then to
+        // The phone's Back button: leave fullscreen; on the Player go back in the player, then to
         // Reader; in Reader go back inside ttsu, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
             when {
@@ -211,11 +211,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(startUrl(intent) ?: "${ttsuServer.origin}/manage")
         }
-        playerWebView.loadUrl("${asbplayerServer.origin}/")
+        playerWebView.loadUrl("${playerServer.origin}/")
     }
 
     /**
-     * A WebView for our own local pages (ttsu, asbplayer): files come from the APK, Yomitan's
+     * A WebView for our own local pages (ttsu, the Player): files come from the APK, Yomitan's
      * popup works, cards go to AnkiDroid, and links to other websites open in the browser.
      */
     @SuppressLint("SetJavaScriptEnabled")
@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
             ): WebResourceResponse? =
                 ttsuServer.handle(request.url)
                     ?: yomitanServer.handle(request.url)
-                    ?: asbplayerServer.handle(request.url)
+                    ?: playerServer.handle(request.url)
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 onHistoryChanged?.invoke()
@@ -316,7 +316,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Fullscreen video (asbplayer's fullscreen button, or a video's own).
+            // Fullscreen video (the Player's fullscreen button, or a video's own).
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                 if (fullscreenView != null) {
                     callback.onCustomViewHidden()
@@ -329,6 +329,10 @@ class MainActivity : ComponentActivity() {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     hide(WindowInsetsCompat.Type.systemBars())
+                }
+                // The Player watches films sideways; WebView ignores screen.orientation.lock().
+                if (bottomNav.selected == AppPage.PLAYER) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 }
             }
 
@@ -346,12 +350,13 @@ class MainActivity : ComponentActivity() {
         fullscreenLayer.removeView(shown)
         fullscreenLayer.visibility = View.GONE
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         callback?.onCustomViewHidden()
     }
 
-    /** "Local media" in the Player's top bar: back to asbplayer's start screen to pick files. */
+    /** "Local media" in the Player's top bar: back to the player's start screen to pick files. */
     private fun openLocalMedia() {
-        playerWebView.loadUrl("${asbplayerServer.origin}/")
+        playerWebView.loadUrl("${playerServer.origin}/")
     }
 
     override fun onNewIntent(intent: Intent) {

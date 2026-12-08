@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Player</title>
+    <link rel="stylesheet" href="player.css" />
+    <script type="module" src="player.js"></script>
+  </head>
+  <body>
+    <!-- Start screen: pick a video (and its subtitle file). -->
+    <main id="start" class="start">
+      <div class="start-icon" data-icon="film"></div>
+      <h1>Pilih media untuk diputar</h1>
+      <p>Pilih file video beserta subtitle-nya (.srt, .vtt, atau .ass).<br />Bisa dipilih sekaligus.</p>
+      <label class="button primary">
+        <span data-icon="folderOpen"></span>
+        <span>Pilih media</span>
+        <input id="media-input" type="file" multiple hidden />
+      </label>
+    </main>
+
+    <!-- Player: video on the left (landscape) or top (portrait), subtitle panel beside/below. -->
+    <div id="player" class="player" hidden>
+      <section id="stage" class="stage">
+        <video id="video" playsinline preload="auto"></video>
+        <div id="subtitle" class="subtitle-overlay"></div>
+
+        <div class="overlay-top controls-layer">
+          <span id="media-name" class="media-name"></span>
+          <label class="icon-button" title="Ganti subtitle">
+            <span data-icon="folderOpen"></span>
+            <input id="subtitle-input" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
+          </label>
+          <button id="panel-button" class="icon-button" title="Panel subtitle" data-icon="list"></button>
+        </div>
+
+        <div class="overlay-bottom controls-layer">
+          <input id="seek" class="seek" type="range" min="0" max="1000" value="0" step="1" />
+          <div class="control-row">
+            <button id="play-button" class="icon-button big" title="Putar / jeda" data-icon="play"></button>
+            <button id="prev-button" class="icon-button" title="Baris sebelumnya" data-icon="backwardStep"></button>
+            <button id="next-button" class="icon-button" title="Baris berikutnya" data-icon="forwardStep"></button>
+            <span id="time" class="time">0:00 / 0:00</span>
+            <span class="spacer"></span>
+            <button id="speed-button" class="text-button" title="Kecepatan">1x</button>
+            <button id="cc-button" class="icon-button" title="Tampilkan subtitle" data-icon="closedCaptioning"></button>
+            <button id="mine-button" class="icon-button" title="Buat kartu dari baris ini" data-icon="squarePlus"></button>
+            <button id="fullscreen-button" class="icon-button" title="Layar penuh" data-icon="expand"></button>
+          </div>
+        </div>
+      </section>
+
+      <aside id="panel" class="panel">
+        <nav class="tabs">
+          <button class="tab active" data-tab="lines"><span data-icon="list"></span>Subtitle</button>
+          <button class="tab" data-tab="adjust"><span data-icon="sliders"></span>Atur</button>
+        </nav>
+
+        <div id="tab-lines" class="tab-page">
+          <div class="search">
+            <span data-icon="magnifyingGlass"></span>
+            <input id="search" type="search" placeholder="Cari subtitle" />
+          </div>
+          <ol id="lines" class="lines"></ol>
+          <div id="no-subtitles" class="empty" hidden>
+            <p>Belum ada subtitle.</p>
+            <label class="button">
+              <span data-icon="folderOpen"></span>
+              <span>Pilih subtitle</span>
+              <input id="subtitle-input-2" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div id="tab-adjust" class="tab-page" hidden>
+          <section class="setting">
+            <h2>Waktu subtitle</h2>
+            <p class="hint">Geser kalau subtitle muncul terlalu cepat atau terlambat.</p>
+            <div class="toggle-row">
+              <button class="toggle" data-offset="-500">−0,5 dtk</button>
+              <button class="toggle" data-offset="-100">−0,1 dtk</button>
+              <button class="toggle" data-offset="100">+0,1 dtk</button>
+              <button class="toggle" data-offset="500">+0,5 dtk</button>
+            </div>
+            <p class="value">Geser: <span id="offset-value">0,0 dtk</span> <button id="offset-reset" class="link-button">Reset</button></p>
+          </section>
+          <section class="setting">
+            <h2>Ukuran subtitle</h2>
+            <div class="toggle-row" id="size-options">
+              <button class="toggle" data-size="s">Kecil</button>
+              <button class="toggle" data-size="m">Sedang</button>
+              <button class="toggle" data-size="l">Besar</button>
+            </div>
+          </section>
+          <section class="setting">
+            <h2>Kecepatan</h2>
+            <div class="toggle-row" id="speed-options">
+              <button class="toggle" data-speed="0.75">0,75x</button>
+              <button class="toggle" data-speed="1">1x</button>
+              <button class="toggle" data-speed="1.25">1,25x</button>
+              <button class="toggle" data-speed="1.5">1,5x</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Card-making sheet (mining). -->
+    <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+      <div class="sheet" role="dialog" aria-labelledby="sheet-title">
+        <div class="sheet-header">
+          <h2 id="sheet-title">Buat kartu Anki</h2>
+          <button id="sheet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+        </div>
+        <p id="sheet-line" class="sheet-line"></p>
+        <div id="sheet-choices" class="sheet-choices"></div>
+        <p id="sheet-status" class="sheet-status" hidden></p>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+  </body>
+</html>

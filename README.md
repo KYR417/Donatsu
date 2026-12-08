@@ -11,7 +11,6 @@ nanti ditambah kamus offline, ekspor ke Anki, manga, dan anime dengan subtitle.
 | `patches/` | Perubahan kita pada ttsu (menghapus tombol "Report an Issue", tab "Dictionary" di Settings) dan Yomitan (agar jalan di WebView dan tersambung ke AnkiDroid) |
 | `ttsu-reader/` | Salinan kode ttsu dari GitHub (tidak disimpan di repositori ini) |
 | `yomitan/` | Salinan kode Yomitan (kamus popup) dari GitHub (tidak disimpan di repositori ini) |
-| `asbplayer/` | Salinan kode asbplayer (pemutar video + subtitle) dari GitHub (tidak disimpan di repositori ini) |
 
 ## Cara build dari awal
 
@@ -38,38 +37,27 @@ cd ..\android
 
 APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-### asbplayer (pemutar video di halaman Player)
+## Player (halaman video)
 
-asbplayer (AGPL-3.0) butuh Node **24.22.1** dan pnpm **11.27.0**. Node 24 portable ada di
-`C:\dev\tools\node-v24.22.1-win-x64` (tidak dipasang ke Windows). pnpm dijalankan dari luar
-folder asbplayer karena npx menolak berjalan di dalamnya.
+Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
+`android/app/src/main/assets/player/`. Tampilannya mengikuti ttsu (warna abu-abu, ikon Font Awesome).
 
-```powershell
-git clone https://github.com/asbplayer/asbplayer.git asbplayer
-cd asbplayer
-git checkout f66b0e6   # versi asbplayer yang sudah diuji
-git apply ..\patches\asbplayer-animeapp.patch   # build di Windows + pengaturan kartu AnimeApp
-$env:Path = "C:\dev\tools\node-v24.22.1-win-x64;" + $env:Path
-cd C:\dev\tools
-npx pnpm@11.27.0 --dir C:\dev\AnimeApp\asbplayer install --frozen-lockfile
-cd C:\dev\AnimeApp\asbplayer\client
-.\node_modules\.bin\vite build --mode animeapp   # bukan "production": tanpa analytics online
-```
-
-Hasilnya di `asbplayer/client/dist`. Build aplikasi Android menyalin folder ini ke dalam APK, jadi
-build asbplayer dulu sebelum build aplikasi.
-
-Di aplikasi, kamus Yomitan bekerja pada subtitle di atas video, dan tombol kartu asbplayer
-mengirim kartu (kalimat, audio, gambar adegan) ke AnkiDroid lewat jembatan yang sama dengan
-Reader (`yomitan-shim.js`), tanpa AnkiConnect.
+- Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus.
+- Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
+  dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, ukuran huruf, kecepatan.
+- Ketuk kata di subtitle: video berhenti dan popup kamus Yomitan muncul.
+- Tombol "+" pada baris: lengkapi kartu terakhir di AnkiDroid dengan gambar adegan dan suara
+  baris itu, atau buat kartu kalimat baru. Gambar dan suara diambil dari video di HP (offline).
+- Layar penuh otomatis memutar layar ke posisi miring.
 
 ## Kartu Anki
 
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
 AnkiDroid harus terpasang di HP. Nyalakan di ttsu: Settings → Dictionary → Add to AnkiDroid.
 Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
-jenis kartu "AnimeApp Japanese" (Word, Reading, Furigana, Meaning, Sentence, Audio).
-Kolom Audio dibiarkan kosong karena audio butuh internet.
+jenis kartu "AnimeApp Japanese" (Word, Reading, Furigana, Meaning, Sentence, Picture, Audio).
+Dari Reader, kolom Picture dan Audio kosong (audio kamus butuh internet). Dari Player, keduanya
+bisa diisi gambar adegan dan suara dari video.
 
 ## Lisensi
 
@@ -79,3 +67,5 @@ ttsu: BSD-3-Clause, Copyright (c) ッツ Reader Authors. Teks lisensinya ikut di
 Yomitan: GPL-3.0, Copyright (C) Yomitan Authors. Teks lisensinya ikut di dalam aplikasi
 (`assets/yomitan/YOMITAN_LICENSE.txt`). Karena Yomitan dimasukkan ke dalam aplikasi, APK yang
 dibagikan ke orang lain juga harus memakai GPL-3.0 dan menyertakan kode sumbernya.
+
+Ikon Player: Font Awesome Free 7, CC BY 4.0 (https://fontawesome.com/license/free).

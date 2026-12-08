@@ -114,47 +114,9 @@ val copyYomitan = tasks.register<CopyYomitanTask>("copyYomitan") {
     licenseFile.set(yomitanRoot.file("LICENSE"))
 }
 
-/**
- * Copies the asbplayer web player (../asbplayer/client/dist, built with
- * `vite build --mode animeapp`) into the app's assets under "asbplayer/".
- */
-abstract class CopyAsbplayerTask @Inject constructor(
-    private val fs: FileSystemOperations
-) : DefaultTask() {
-    @get:InputDirectory
-    abstract val webBuild: DirectoryProperty
-
-    @get:InputFile
-    abstract val licenseFile: RegularFileProperty
-
-    @get:OutputDirectory
-    abstract val outputDir: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        fs.sync {
-            from(webBuild) {
-                exclude("**/*.map") // debugging aids only
-                // Offline-app files for the website; everything is already inside the APK.
-                exclude("sw.js", "workbox-*.js", "firefox-extension-updates.json")
-            }
-            from(licenseFile) { rename { "ASBPLAYER_LICENSE.txt" } } // AGPL-3.0
-            into(outputDir.dir("asbplayer"))
-        }
-    }
-}
-
-val asbplayerRoot = rootProject.layout.projectDirectory.dir("../asbplayer")
-
-val copyAsbplayer = tasks.register<CopyAsbplayerTask>("copyAsbplayer") {
-    webBuild.set(asbplayerRoot.dir("client/dist"))
-    licenseFile.set(asbplayerRoot.file("LICENSE"))
-}
-
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyTtsu, CopyTtsuTask::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(copyYomitan, CopyYomitanTask::outputDir)
-        variant.sources.assets?.addGeneratedSourceDirectory(copyAsbplayer, CopyAsbplayerTask::outputDir)
     }
 }
