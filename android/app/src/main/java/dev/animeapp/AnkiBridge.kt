@@ -78,6 +78,7 @@ class AnkiBridge(
             "sync" -> JSONObject.NULL
             "multi" -> multi(params.getJSONArray("actions"))
             "animeappSetup" -> setUpAnimeAppNoteType()
+            "animeappSetCardFont" -> setCardFont(params)
             else -> throw IllegalArgumentException("unsupported action")
         }
     }
@@ -158,7 +159,7 @@ class AnkiBridge(
                 put("name", DEFAULT_MODEL)
                 put("field_names", DEFAULT_FIELDS.joinToString(FIELD_SEPARATOR))
                 put("num_cards", 1)
-                put("css", CARD_CSS)
+                put("css", cardCss())
                 put("sort_field_index", 0)
             }
             val modelUri = resolver.insert(MODELS_URI, values)
@@ -173,7 +174,7 @@ class AnkiBridge(
         }
         // Keep the card style of an older AnimeApp note type up to date.
         runCatching {
-            val css = ContentValues().apply { put("css", CARD_CSS) }
+            val css = ContentValues().apply { put("css", cardCss()) }
             resolver.update(Uri.withAppendedPath(MODELS_URI, model.id.toString()), css, null, null)
         }
         return JSONObject()
@@ -313,6 +314,57 @@ class AnkiBridge(
         }
     }
 
+    // --- card font -----------------------------------------------------------
+
+    private val prefs by lazy { context.getSharedPreferences("animeapp_anki", Context.MODE_PRIVATE) }
+
+    /** Our card style plus the chosen card font (if any). */
+    private fun cardCss(): String {
+        val fontCss = prefs.getString(PREF_CARD_FONT_CSS, "").orEmpty()
+        return if (fontCss.isEmpty()) CARD_CSS else "$CARD_CSS\n$fontCss"
+    }
+
+    /**
+     * Uses a font from the app on AnimeApp cards. The font files are stored once in AnkiDroid's
+     * media (names starting with "_" so Anki's "Check media" keeps them; they sync along).
+     * params: name, generic, faces: [{key, weight, data?}]. An empty name goes back to the
+     * default font. Returns {missing: [keys]} when some files must be sent with their data.
+     */
+    private fun setCardFont(params: JSONObject): JSONObject {
+        val name = params.optString("name")
+        val css = StringBuilder()
+        if (name.isNotEmpty()) {
+            val generic = params.optString("generic", "sans-serif")
+            val faces = params.optJSONArray("faces") ?: JSONArray()
+            val missing = JSONArray()
+            for (i in 0 until faces.length()) {
+                val face = faces.getJSONObject(i)
+                val key = face.getString("key").replace(Regex("[^A-Za-z0-9_-]"), "_")
+                val prefKey = PREF_FONT_FILE + key
+                var stored = prefs.getString(prefKey, null)
+                if (face.has("data")) {
+                    stored = storeMediaFile("_animeapp_font_$key.woff2", face.getString("data"))
+                    prefs.edit().putString(prefKey, stored).apply()
+                }
+                if (stored == null) {
+                    missing.put(face.getString("key"))
+                    continue
+                }
+                val weight = face.getString("weight")
+                css.append("@font-face { font-family: '$name'; font-weight: $weight; ")
+                    .append("src: url('$stored') format('woff2'); }\n")
+            }
+            if (missing.length() > 0) return JSONObject().put("missing", missing)
+            css.append(".card { font-family: '$name', $generic; }")
+        }
+        prefs.edit().putString(PREF_CARD_FONT_CSS, css.toString()).apply()
+        models().firstOrNull { it.name == DEFAULT_MODEL }?.let { model ->
+            val values = ContentValues().apply { put("css", cardCss()) }
+            resolver.update(Uri.withAppendedPath(MODELS_URI, model.id.toString()), values, null, null)
+        }
+        return JSONObject().put("missing", JSONArray())
+    }
+
     // --- misc ---------------------------------------------------------------
 
     private fun multi(actions: JSONArray): JSONArray = mapArray(actions) { item ->
@@ -372,6 +424,8 @@ class AnkiBridge(
         )
 
         // The ready-made note type created by "animeappSetup".
+        private const val PREF_CARD_FONT_CSS = "card_font_css"
+        private const val PREF_FONT_FILE = "font_file_"
         const val DEFAULT_DECK = "AnimeApp"
         const val DEFAULT_MODEL = "AnimeApp Japanese"
         private val DEFAULT_FIELDS = listOf("Word", "Reading", "Furigana", "Meaning", "Sentence", "Audio")

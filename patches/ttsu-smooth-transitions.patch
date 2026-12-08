@@ -85,13 +85,17 @@ index 2816c3fb..92de165c 100644
 +  }
 +}
 diff --git a/apps/web/src/routes/+layout.svelte b/apps/web/src/routes/+layout.svelte
-index 1652ad63..370aecc0 100644
+index 1652ad63..9353a0e2 100644
 --- a/apps/web/src/routes/+layout.svelte
 +++ b/apps/web/src/routes/+layout.svelte
-@@ -1,13 +1,15 @@
+@@ -1,13 +1,19 @@
  <script lang="ts">
    import { browser } from '$app/environment';
 +  import { onNavigate } from '$app/navigation';
++  import { onMount } from 'svelte';
++  import { applyCardFont } from '$lib/data/animeapp-card-font';
++  import { ensurePopupFontCss } from '$lib/data/animeapp-popup-fonts';
++  import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
    import { page } from '$app/stores';
    import DomainHint from '$lib/components/domain-hint.svelte';
 -  import { basePath, clearConsoleOnReload } from '$lib/data/env';
@@ -105,7 +109,7 @@ index 1652ad63..370aecc0 100644
    import '../app.scss';
  
    let path = '';
-@@ -82,6 +84,36 @@
+@@ -82,6 +88,46 @@
    });
  
    page.subscribe((p) => (path = p.url.pathname));
@@ -119,6 +123,16 @@ index 1652ad63..370aecc0 100644
 +    const segment = url?.pathname.slice(pagePath.length).split('/').filter(Boolean).pop() ?? '';
 +    return pageDepth[segment] ?? 1;
 +  }
++
++  onMount(() => {
++    // AnimeApp: the bundled font files get new names in every build, so point the
++    // dictionary popup (and AnimeApp Anki cards) at the current ones.
++    const yomitan = getAnimeAppYomitan();
++    if (!yomitan) return;
++    ensurePopupFontCss(yomitan)
++      .then(() => applyCardFont(yomitan))
++      .catch(() => {});
++  });
 +
 +  onNavigate((navigation) => {
 +    if (!document.startViewTransition) return;
@@ -142,7 +156,7 @@ index 1652ad63..370aecc0 100644
  </script>
  
  <svelte:window bind:online={$isOnline$} />
-@@ -105,7 +137,11 @@
+@@ -105,7 +151,11 @@
  <slot />
  
  {#if dialogs.length > 0}
