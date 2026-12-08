@@ -7,12 +7,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.util.Log
-import android.view.GestureDetector
-import android.view.MotionEvent
-import android.view.View
-import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -39,20 +34,6 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
-    private lateinit var novelContainer: FrameLayout
-    private lateinit var animePage: AnimePage
-
-    /** Picks a subtitle file (.srt / .ass) for the Anime page. */
-    private val pickSubtitle =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@registerForActivityResult
-            val bytes = runCatching {
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull() ?: return@registerForActivityResult
-            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "subtitle"
-            animePage.loadSubtitle(name, bytes)
-        }
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
@@ -235,52 +216,28 @@ class MainActivity : ComponentActivity() {
 
         // Keep ttsu's content out from under the status bar / navigation bar.
         // (A WebView ignores its own padding, so the padding goes on a container.)
-        novelContainer = FrameLayout(this).apply {
+        val container = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(webView)
         }
-
-        // Swipe left on the library page (the book list) to go to the Anime page.
-        animePage = AnimePage(this, pickSubtitle = { pickSubtitle.launch(arrayOf("*/*")) }, goToNovels = ::showNovels)
-        animePage.view.visibility = View.GONE
-        val swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                val start = e1 ?: return false
-                val dx = e2.x - start.x
-                val dy = e2.y - start.y
-                val farEnough = dx < -80 * resources.displayMetrics.density
-                if (farEnough && Math.abs(dx) > 2 * Math.abs(dy) && isOnLibraryPage()) {
-                    showAnime()
-                    return true
-                }
-                return false
-            }
-        })
-        webView.setOnTouchListener { _, event ->
-            swipe.onTouchEvent(event)
-            false
+        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
         }
 
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            addView(novelContainer)
-            addView(animePage.view)
-            addView(animePage.fullscreenLayer)
-        }
-        keepClearOfSystemBars(root, novelContainer, animePage.view)
-        setContentView(root)
+        setContentView(container)
 
-        // The phone's Back button goes back inside the current page before leaving the app.
+        // The phone's Back button goes back inside ttsu before leaving the app.
         onBackPressedDispatcher.addCallback(this) {
-            when {
-                animePage.isShown && animePage.handleBack() -> Unit
-                animePage.isShown -> showNovels()
-                webView.canGoBack() -> webView.goBack()
-                else -> {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
-                }
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
             }
         }
 
@@ -301,58 +258,12 @@ class MainActivity : ComponentActivity() {
         return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in ourHosts } }
     }
 
-    /** Pads the pages (not the fullscreen video) clear of the status / navigation bars. */
-    private fun keepClearOfSystemBars(root: View, vararg pages: View) {
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            pages.forEach { it.setPadding(bars.left, bars.top, bars.right, bars.bottom) }
-            WindowInsetsCompat.CONSUMED
-        }
-    }
-
-    /** ttsu's library page (where the books are listed). */
-    private fun isOnLibraryPage(): Boolean {
-        val uri = Uri.parse(webView.url ?: return false)
-        val path = uri.path?.trimEnd('/') ?: ""
-        return uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty())
-    }
-
-    private fun showAnime() {
-        if (animePage.isShown) return
-        val width = novelContainer.width.toFloat()
-        animePage.view.translationX = width
-        animePage.view.visibility = View.VISIBLE
-        animePage.view.animate().translationX(0f).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
-        novelContainer.animate().translationX(-width * 0.3f).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction { novelContainer.visibility = View.INVISIBLE }
-            .start()
-        animePage.onShown()
-    }
-
-    private fun showNovels() {
-        if (!animePage.isShown) return
-        animePage.onHidden()
-        val width = novelContainer.width.toFloat()
-        novelContainer.visibility = View.VISIBLE
-        novelContainer.animate().translationX(0f).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
-        animePage.view.animate().translationX(width).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction { animePage.view.visibility = View.GONE }
-            .start()
-    }
-
     private fun readAsset(path: String): String =
         assets.open(path).bufferedReader().use { it.readText() }
 
     companion object {
         private const val TAG = "AnimeApp"
         const val EXTRA_URL = "dev.animeapp.URL"
-        private const val SLIDE_MS = 280L
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -360,18 +271,7 @@ class MainActivity : ComponentActivity() {
         webView.saveState(outState)
     }
 
-    override fun onPause() {
-        super.onPause()
-        animePage.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        animePage.onResume()
-    }
-
     override fun onDestroy() {
-        animePage.destroy()
         pendingAnkiPermission?.complete(false)
         ankiExecutor.shutdown()
         webView.destroy()

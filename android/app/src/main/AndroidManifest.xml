@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The Anime page opens the user's anime website. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-
     <!-- Add cards to AnkiDroid directly (the user is asked the first time). -->
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
