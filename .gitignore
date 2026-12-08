@@ -1,5 +1,6 @@
 # ttsu and Yomitan sources are separate clones; our changes live in patches/
 ttsu-reader/
+asbplayer/
 
 # Android build outputs
 android/.gradle/
