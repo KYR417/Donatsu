@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -172,15 +173,25 @@ class AnkiBridge(
             resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
             modelByName(DEFAULT_MODEL)
         }
+        val modelUri = Uri.withAppendedPath(MODELS_URI, model.id.toString())
         // Keep the card style of an older AnimeApp note type up to date.
         runCatching {
             val css = ContentValues().apply { put("css", cardCss()) }
-            resolver.update(Uri.withAppendedPath(MODELS_URI, model.id.toString()), css, null, null)
+            resolver.update(modelUri, css, null, null)
         }
+        // Older AnimeApp note types have no Picture field: add it and show it on the card.
+        if ("Picture" !in model.fields) {
+            runCatching {
+                resolver.insert(Uri.withAppendedPath(modelUri, "fields"), ContentValues().apply { put("field_name", "Picture") })
+                val template = ContentValues().apply { put("answer_format", CARD_BACK) }
+                resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
+            }.onFailure { Log.w("AnkiBridge", "could not add the Picture field", it) }
+        }
+        val fields = models().firstOrNull { it.id == model.id }?.fields ?: model.fields
         return JSONObject()
             .put("deck", DEFAULT_DECK)
             .put("model", model.name)
-            .put("fields", JSONArray(model.fields))
+            .put("fields", JSONArray(fields))
     }
 
     // --- notes --------------------------------------------------------------
@@ -428,7 +439,7 @@ class AnkiBridge(
         private const val PREF_FONT_FILE = "font_file_"
         const val DEFAULT_DECK = "AnimeApp"
         const val DEFAULT_MODEL = "AnimeApp Japanese"
-        private val DEFAULT_FIELDS = listOf("Word", "Reading", "Furigana", "Meaning", "Sentence", "Audio")
+        private val DEFAULT_FIELDS = listOf("Word", "Reading", "Furigana", "Meaning", "Sentence", "Picture", "Audio")
         private const val CARD_FRONT = "<div class=\"word\">{{Word}}</div>"
         private const val CARD_BACK =
             "{{#Furigana}}<div class=\"word\">{{furigana:Furigana}}</div>{{/Furigana}}\n" +
@@ -436,6 +447,8 @@ class AnkiBridge(
             "<hr id=\"answer\">\n" +
             "<div class=\"meaning\">{{Meaning}}</div>\n" +
             "{{#Sentence}}<div class=\"sentence\">{{Sentence}}</div>{{/Sentence}}\n" +
+            // Picture: a still from the video (cards made in the Player).
+            "{{#Picture}}<div class=\"picture\">{{Picture}}</div>{{/Picture}}\n" +
             "{{Audio}}"
         private const val CARD_CSS = ".card { font-family: sans-serif; font-size: 20px; text-align: center; " +
             "color: black; background-color: white; }\n" +
@@ -444,6 +457,8 @@ class AnkiBridge(
             ".meaning { text-align: left; margin-top: 12px; }\n" +
             ".sentence { text-align: left; margin-top: 16px; color: #444; font-size: 18px; }\n" +
             ".nightMode .reading, .nightMode .sentence { color: #bbb; }\n" +
+            ".picture { margin-top: 16px; }\n" +
+            ".picture img { max-width: 100%; height: auto; border-radius: 6px; }\n" +
             // Dictionary entries repeat the word at the top and end with long lists of related
             // words (e.g. 明鏡国語辞典). The card already shows the word, so keep only the meaning.
             ".meaning [data-sc-class~=\"head\"], .meaning [data-sc-class~=\"ruigo-items\"] { display: none; }\n" +

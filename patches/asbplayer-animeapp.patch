@@ -1,0 +1,53 @@
+diff --git a/client/ffmpeg-build.ts b/client/ffmpeg-build.ts
+index 4dac72a..d5b9a55 100644
+--- a/client/ffmpeg-build.ts
++++ b/client/ffmpeg-build.ts
+@@ -61,6 +61,6 @@ export const createFfmpegBuildConfig = async ({
+     return {
+         define: runtimeDefines(metadata),
+         // Vite treats *.gz as Content-Encoding: gzip; .tgz preserves the archive bytes for hashing.
+-        copyTargets: [{ src: archivePath, dest: 'ffmpeg', rename: 'runtime.tgz' }],
++        copyTargets: [{ src: archivePath.replace(/\\/g, '/'), dest: 'ffmpeg', rename: 'runtime.tgz' }],
+     };
+ };
+diff --git a/common/settings/settings-provider.ts b/common/settings/settings-provider.ts
+index 12d3e1a..37873ef 100755
+--- a/common/settings/settings-provider.ts
++++ b/common/settings/settings-provider.ts
+@@ -55,13 +55,14 @@ export const defaultSettings: AsbplayerSettings = {
+     ankiConnectUrl: `http://${project.services.ankiConnect.host}:${project.services.ankiConnect.port}`,
+     ankiConnectApiKey: '',
+     ankiRefreshBrowserAfterUpdate: false,
+-    deck: '',
+-    noteType: '',
+-    sentenceField: '',
+-    definitionField: '',
+-    audioField: '',
+-    imageField: '',
+-    wordField: '',
++    // AnimeApp: AnkiDroid's AnimeApp deck and note type (made by the app's Anki settings).
++    deck: 'AnimeApp',
++    noteType: 'AnimeApp Japanese',
++    sentenceField: 'Sentence',
++    definitionField: 'Meaning',
++    audioField: 'Audio',
++    imageField: 'Picture',
++    wordField: 'Word',
+     sourceField: '',
+     urlField: '',
+     track1Field: '',
+diff --git a/common/src/jpeg-file-media-fragment-data.ts b/common/src/jpeg-file-media-fragment-data.ts
+index 2ff345f..27646b1 100644
+--- a/common/src/jpeg-file-media-fragment-data.ts
++++ b/common/src/jpeg-file-media-fragment-data.ts
+@@ -204,7 +204,9 @@ export class JpegFileMediaFragmentData implements MediaFragmentData {
+             video.addEventListener('seeked', onSeeked, { once: true });
+             video.addEventListener('error', onVideoError, { once: true });
+ 
+-            if (Number.isFinite(video.duration)) {
++            // AnimeApp: some files (e.g. recorded WebM) have no known duration; once the metadata
++            // is loaded they can still be seeked, and 'loadedmetadata' will not fire again.
++            if (Number.isFinite(video.duration) || video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+                 video.currentTime = calculateCurrentTime();
+             } else {
+                 video.addEventListener('loadedmetadata', onLoadedMetadata, { once: true });

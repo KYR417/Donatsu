@@ -38,7 +38,7 @@ cd ..\android
 
 APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-### asbplayer (pemutar video, belum masuk ke aplikasi)
+### asbplayer (pemutar video di halaman Player)
 
 asbplayer (AGPL-3.0) butuh Node **24.22.1** dan pnpm **11.27.0**. Node 24 portable ada di
 `C:\dev\tools\node-v24.22.1-win-x64` (tidak dipasang ke Windows). pnpm dijalankan dari luar
@@ -48,7 +48,7 @@ folder asbplayer karena npx menolak berjalan di dalamnya.
 git clone https://github.com/asbplayer/asbplayer.git asbplayer
 cd asbplayer
 git checkout f66b0e6   # versi asbplayer yang sudah diuji
-git apply ..\patches\asbplayer-windows-build.patch   # perbaikan build di Windows
+git apply ..\patches\asbplayer-animeapp.patch   # build di Windows + pengaturan kartu AnimeApp
 $env:Path = "C:\dev\tools\node-v24.22.1-win-x64;" + $env:Path
 cd C:\dev\tools
 npx pnpm@11.27.0 --dir C:\dev\AnimeApp\asbplayer install --frozen-lockfile
@@ -56,7 +56,12 @@ cd C:\dev\AnimeApp\asbplayer\client
 .\node_modules\.bin\vite build --mode animeapp   # bukan "production": tanpa analytics online
 ```
 
-Hasilnya di `asbplayer/client/dist`.
+Hasilnya di `asbplayer/client/dist`. Build aplikasi Android menyalin folder ini ke dalam APK, jadi
+build asbplayer dulu sebelum build aplikasi.
+
+Di aplikasi, kamus Yomitan bekerja pada subtitle di atas video, dan tombol kartu asbplayer
+mengirim kartu (kalimat, audio, gambar adegan) ke AnkiDroid lewat jembatan yang sama dengan
+Reader (`yomitan-shim.js`), tanpa AnkiConnect.
 
 ## Kartu Anki
 

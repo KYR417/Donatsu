@@ -36,8 +36,116 @@
   const isTop = window === window.top;
   const isBackground = isYomitanOrigin && location.pathname === '/background.html';
 
-  // Only the top ttsu frame gets Yomitan's content script.
-  if (!isYomitanOrigin && !isTop) return;
+  // ---------------------------------------------------------------------------
+  // AnkiDroid: Yomitan's AnkiConnect client calls this instead of the
+  // AnkiConnect server (patches/yomitan-animeapp.patch). The Android app
+  // injects `AnimeAppAnki` (a WebMessageListener) into our own pages only.
+  // ---------------------------------------------------------------------------
+  const ankiRequests = new Map();
+  let nextAnkiRequestId = 1;
+  let ankiChannel = null;
+  /** @param {string} bodyJson AnkiConnect request body. @returns {Promise<string>} response JSON */
+  function animeappAnkiInvoke(bodyJson) {
+    return new Promise((resolve, reject) => {
+      const channel = window.AnimeAppAnki;
+      if (!channel) { reject(new Error('AnkiDroid connection is not available')); return; }
+      if (ankiChannel !== channel) {
+        ankiChannel = channel;
+        channel.addEventListener('message', (event) => {
+          const { id, response } = JSON.parse(event.data);
+          const done = ankiRequests.get(id);
+          ankiRequests.delete(id);
+          if (done) done(response);
+        });
+      }
+      const id = nextAnkiRequestId++;
+      ankiRequests.set(id, resolve);
+      channel.postMessage(JSON.stringify({ id, body: bodyJson }));
+    });
+  }
+  Object.defineProperty(window, 'animeappAnkiInvoke', { value: animeappAnkiInvoke, configurable: true });
+
+  // ---------------------------------------------------------------------------
+  // asbplayer: its Anki export talks to AnkiConnect (http://127.0.0.1:8765) with
+  // fetch(). Answer those calls with AnkiDroid instead, in AnkiConnect's
+  // version-6 format ({result, error}).
+  // ---------------------------------------------------------------------------
+  const ASBPLAYER_ORIGIN = '__ANIMEAPP_ASBPLAYER_ORIGIN__';
+  const isAsbplayer = location.origin === ASBPLAYER_ORIGIN;
+  if (isAsbplayer) {
+    const isAnkiConnectUrl = (url) => /^https?:\/\/(127\.0\.0\.1|localhost):8765\/?$/.test(url);
+    const bridge = async (action, params) => {
+      const raw = JSON.parse(await animeappAnkiInvoke(JSON.stringify({ action, params: params || {}, version: 2 })));
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'error' in raw && raw.error !== null) {
+        throw new Error(String(raw.error));
+      }
+      return raw;
+    };
+    // AnkiConnect lets addNote carry media ({filename, data, fields}); AnkiDroid's bridge needs
+    // the files stored first, then a [sound:...] or <img> reference in the field.
+    const storeInlineMedia = async (note) => {
+      for (const kind of ['audio', 'video', 'picture']) {
+        const items = note[kind] ? (Array.isArray(note[kind]) ? note[kind] : [note[kind]]) : [];
+        delete note[kind];
+        for (const item of items) {
+          if (!item || !item.data || !item.filename) continue;
+          const name = await bridge('storeMediaFile', { filename: item.filename, data: item.data });
+          const ref = kind === 'picture' ? `<img src="${name}">` : `[sound:${name}]`;
+          for (const field of item.fields || []) {
+            if (!field) continue;
+            const old = note.fields[field];
+            note.fields[field] = old ? `${old}${ref}` : ref;
+          }
+        }
+      }
+      return note;
+    };
+    const runAction = async (action, params) => {
+      switch (action) {
+        case 'requestPermission':
+          return { permission: 'granted', requireApiKey: false, version: 6 };
+        case 'addNote':
+        case 'guiAddCards': {
+          const note = await storeInlineMedia(params.note);
+          // A card made in the Player without a looked-up word becomes a sentence card:
+          // the note type's first field (Word) must not be empty.
+          if (note.modelName === 'AnimeApp Japanese' && !note.fields.Word && note.fields.Sentence) {
+            note.fields.Word = note.fields.Sentence;
+          }
+          return bridge('addNote', { note });
+        }
+        case 'addTags':
+          return null; // the bridge cannot change tags of existing notes; skip quietly
+        case 'areSuspended':
+          return (params.cards || []).map(() => false);
+        case 'cardsModTime':
+        case 'notesModTime':
+          return [];
+        default:
+          return bridge(action, params);
+      }
+    };
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      if (!isAnkiConnectUrl(url)) return originalFetch(input, init);
+      let reply;
+      try {
+        const body = JSON.parse((init && init.body) || '{}');
+        reply = { result: await runAction(body.action, body.params || {}), error: null };
+      } catch (error) {
+        reply = { result: null, error: (error && error.message) || String(error) };
+      }
+      return new Response(JSON.stringify(reply), { headers: { 'Content-Type': 'application/json' } });
+    };
+  }
+
+  // asbplayer shows the video and its subtitles in an inner frame (/?video=...): Yomitan runs
+  // there (not on asbplayer's outer page). On other pages only the top frame gets Yomitan.
+  const isAsbplayerVideo = isAsbplayer && new URLSearchParams(location.search).has('video');
+  if (!isYomitanOrigin && (isAsbplayer ? !isAsbplayerVideo : !isTop)) return;
+  // The frame where Yomitan works counts as the tab's main frame (frameId 0).
+  const isMainFrame = isTop || isAsbplayerVideo;
 
   const log = (...args) => console.log('[yomitan-shim]', ...args);
   const asyncCall = (fn) => setTimeout(fn, 0);
@@ -393,7 +501,7 @@
 
   const frameInfo = () => ({
     url: location.href,
-    isTop,
+    isTop: isMainFrame,
     isBackground,
     isExtensionPage: isYomitanOrigin,
   });
@@ -688,7 +796,7 @@
       connect: (tabId, info) => connect(tabId, info && info.frameId, info && info.name),
       get: (_id, cb) => hubCall({ t: 'tabGet' }, cb),
       getCurrent: (cb) => {
-        if (!isTop || isBackground) return callbackOrPromise(cb, (resolve) => resolve(undefined));
+        if (!isMainFrame || isBackground) return callbackOrPromise(cb, (resolve) => resolve(undefined));
         return hubCall({ t: 'tabGet' }, cb);
       },
       query: (_q, cb) => callbackOrPromise(cb, (resolve, reject) => {
@@ -780,34 +888,6 @@
     };
   }
 
-  // ---------------------------------------------------------------------------
-  // AnkiDroid: Yomitan's AnkiConnect client calls this instead of the
-  // AnkiConnect server (patches/yomitan-animeapp.patch). The Android app
-  // injects `AnimeAppAnki` (a WebMessageListener) into our own pages only.
-  // ---------------------------------------------------------------------------
-  const ankiRequests = new Map();
-  let nextAnkiRequestId = 1;
-  let ankiChannel = null;
-  /** @param {string} bodyJson AnkiConnect request body. @returns {Promise<string>} response JSON */
-  function animeappAnkiInvoke(bodyJson) {
-    return new Promise((resolve, reject) => {
-      const channel = window.AnimeAppAnki;
-      if (!channel) { reject(new Error('AnkiDroid connection is not available')); return; }
-      if (ankiChannel !== channel) {
-        ankiChannel = channel;
-        channel.addEventListener('message', (event) => {
-          const { id, response } = JSON.parse(event.data);
-          const done = ankiRequests.get(id);
-          ankiRequests.delete(id);
-          if (done) done(response);
-        });
-      }
-      const id = nextAnkiRequestId++;
-      ankiRequests.set(id, resolve);
-      channel.postMessage(JSON.stringify({ id, body: bodyJson }));
-    });
-  }
-  Object.defineProperty(window, 'animeappAnkiInvoke', { value: animeappAnkiInvoke, configurable: true });
 
   /** Promise-style helper for our own UI: returns the result or throws the error. */
   async function animeappAnki(action, params) {

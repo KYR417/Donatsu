@@ -26,6 +26,8 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var pages: FrameLayout
     private lateinit var playerPage: View
+    private lateinit var playerWebView: WebView
     private lateinit var bottomNav: BottomNav
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
 
@@ -94,6 +97,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+
+    // Our local "websites" (files inside the APK). Filled in onCreate.
+    private lateinit var ttsuServer: LocalAssetServer
+    private lateinit var yomitanServer: LocalAssetServer
+    private lateinit var asbplayerServer: LocalAssetServer
+    private lateinit var ourHosts: Set<String>
+    private lateinit var ourOrigins: Set<String>
+    private lateinit var downloadsScript: String
+    private lateinit var yomitanShim: String
+    private var hasStartScripts = false
+    private var isDebuggable = false
+
+    /** Covers the whole screen while a video is in fullscreen. */
+    private lateinit var fullscreenLayer: FrameLayout
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,132 +123,42 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
 
-        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(isDebuggable)
 
-        val ttsuServer = LocalAssetServer(
+        ttsuServer = LocalAssetServer(
             assets, LocalAssetServer.TTSU_HOST, "ttsu", spaFallback = true, allowCrossOrigin = false,
         )
-        val yomitanServer = LocalAssetServer(
+        yomitanServer = LocalAssetServer(
             assets, LocalAssetServer.YOMITAN_HOST, "yomitan", spaFallback = false, allowCrossOrigin = true,
         )
-        val ourHosts = setOf(ttsuServer.host, yomitanServer.host)
-        val ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin)
+        asbplayerServer = LocalAssetServer(
+            assets, LocalAssetServer.ASBPLAYER_HOST, "asbplayer", spaFallback = false, allowCrossOrigin = false,
+        )
+        ourHosts = setOf(ttsuServer.host, yomitanServer.host, asbplayerServer.host)
+        ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin, asbplayerServer.origin)
 
-        val downloadsScript = readAsset("animeapp/downloads.js")
-        // Stand-in for the browser-extension system, so Yomitan can run in this WebView.
-        val yomitanShim = readAsset("animeapp/yomitan-shim.js")
+        downloadsScript = readAsset("animeapp/downloads.js")
+        // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
+        yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
             .replace("__ANIMEAPP_TTSU_ORIGIN__", ttsuServer.origin)
+            .replace("__ANIMEAPP_ASBPLAYER_ORIGIN__", asbplayerServer.origin)
             .replace("__ANIMEAPP_YOMITAN_MANIFEST__", readAsset("yomitan/manifest.json"))
+        hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        if (!hasStartScripts) Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
 
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.mediaPlaybackRequiresUserGesture = false
+        webView = createLocalWebView(onHistoryChanged = ::updateBottomNav)
+        // Export / backup files from ttsu are saved through this bridge.
+        webView.addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
 
-            // Export / backup files from ttsu are saved through this bridge.
-            addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
+        // The Player page: asbplayer (video + subtitles), with the same dictionary popup.
+        playerWebView = createLocalWebView(onHistoryChanged = null)
+        playerWebView.setBackgroundColor(Color.rgb(17, 24, 39))
+        playerPage = BottomNav.playerPage(this, playerWebView, onLocalMedia = ::openLocalMedia)
+            .apply { visibility = View.GONE }
 
-            val hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-            if (hasStartScripts) {
-                WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
-                // Must run before any Yomitan code, in every frame of both origins.
-                WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
-            } else {
-                Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
-            }
-
-            // Yomitan adds cards to AnkiDroid through this channel (only our own pages can use it).
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                WebViewCompat.addWebMessageListener(this, "AnimeAppAnki", ourOrigins) { _, message, _, _, replyProxy ->
-                    val request = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
-                        ?: return@addWebMessageListener
-                    val id = request.opt("id")
-                    val body = request.optString("body")
-                    ankiExecutor.execute {
-                        val response = ankiBridge.handle(body)
-                        val reply = JSONObject().put("id", id).put("response", response).toString()
-                        runOnUiThread { replyProxy.postMessage(reply) }
-                    }
-                }
-            }
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest,
-                ): WebResourceResponse? =
-                    ttsuServer.handle(request.url) ?: yomitanServer.handle(request.url)
-
-                override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-                    updateBottomNav()
-                }
-
-                override fun onPageFinished(view: WebView, url: String) {
-                    // Older WebViews: add the script once the page has loaded.
-                    if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
-                        view.evaluateJavascript(downloadsScript, null)
-                    }
-                }
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest,
-                ): Boolean {
-                    if (request.url.host in ourHosts) return false
-                    // Links to other websites open in the phone's normal browser.
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                    } catch (_: ActivityNotFoundException) {
-                    }
-                    return true
-                }
-            }
-
-            webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    if (isDebuggable) {
-                        Log.d(
-                            "WebConsole",
-                            "${message.messageLevel()} ${message.sourceId()}:${message.lineNumber()} ${message.message()}",
-                        )
-                    }
-                    return true
-                }
-
-                override fun onShowFileChooser(
-                    view: WebView,
-                    callback: ValueCallback<Array<Uri>>,
-                    params: FileChooserParams,
-                ): Boolean {
-                    pendingFileCallback?.onReceiveValue(null)
-                    pendingFileCallback = callback
-
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "*/*"
-                        putExtra(
-                            Intent.EXTRA_ALLOW_MULTIPLE,
-                            params.mode == FileChooserParams.MODE_OPEN_MULTIPLE,
-                        )
-                    }
-                    return try {
-                        pickFiles.launch(intent)
-                        true
-                    } catch (_: ActivityNotFoundException) {
-                        pendingFileCallback = null
-                        false
-                    }
-                }
-            }
-        }
-
-        // Keep ttsu's content out from under the status bar / navigation bar.
-        // (A WebView ignores its own padding, so the padding goes on a container.)
         // Main screen: the pages on top, the Player / Reader bar at the bottom.
-        playerPage = BottomNav.playerPlaceholder(this).apply { visibility = View.GONE }
         pages = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(webView)
@@ -241,6 +171,8 @@ class MainActivity : ComponentActivity() {
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(bottomNav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        // Keep the pages out from under the status bar / navigation bar.
+        // (A WebView ignores its own padding, so the padding goes on a container.)
         ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -248,38 +180,190 @@ class MainActivity : ComponentActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        fullscreenLayer = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+        }
+        val root = FrameLayout(this).apply {
+            addView(container)
+            addView(fullscreenLayer)
+        }
 
-        setContentView(container)
+        setContentView(root)
         updateBottomNav()
 
-        // The phone's Back button: Player → Reader, then back inside ttsu, then leave the app.
+        // The phone's Back button: leave fullscreen; on the Player go back in asbplayer, then to
+        // Reader; in Reader go back inside ttsu, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
-            if (bottomNav.selected == AppPage.PLAYER) {
-                showPage(AppPage.READER)
-            } else if (webView.canGoBack()) {
-                webView.goBack()
-            } else {
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+            when {
+                fullscreenView != null -> leaveFullscreen()
+                bottomNav.selected == AppPage.PLAYER && playerWebView.canGoBack() -> playerWebView.goBack()
+                bottomNav.selected == AppPage.PLAYER -> showPage(AppPage.READER)
+                webView.canGoBack() -> webView.goBack()
+                else -> {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
             }
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl(startUrl(intent, ourHosts) ?: "${ttsuServer.origin}/manage")
+            webView.loadUrl(startUrl(intent) ?: "${ttsuServer.origin}/manage")
         }
+        playerWebView.loadUrl("${asbplayerServer.origin}/")
+    }
+
+    /**
+     * A WebView for our own local pages (ttsu, asbplayer): files come from the APK, Yomitan's
+     * popup works, cards go to AnkiDroid, and links to other websites open in the browser.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createLocalWebView(onHistoryChanged: (() -> Unit)?): WebView = WebView(this).apply {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.allowFileAccess = false
+        settings.mediaPlaybackRequiresUserGesture = false
+
+        if (hasStartScripts) {
+            WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
+            // Must run before any Yomitan code, in every frame of our origins.
+            WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
+        }
+
+        // Yomitan adds cards to AnkiDroid through this channel (only our own pages can use it).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(this, "AnimeAppAnki", ourOrigins) { _, message, _, _, replyProxy ->
+                val request = message.data?.let { runCatching { JSONObject(it) }.getOrNull() }
+                    ?: return@addWebMessageListener
+                val id = request.opt("id")
+                val body = request.optString("body")
+                ankiExecutor.execute {
+                    val response = ankiBridge.handle(body)
+                    val reply = JSONObject().put("id", id).put("response", response).toString()
+                    runOnUiThread { replyProxy.postMessage(reply) }
+                }
+            }
+        }
+
+        webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? =
+                ttsuServer.handle(request.url)
+                    ?: yomitanServer.handle(request.url)
+                    ?: asbplayerServer.handle(request.url)
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                onHistoryChanged?.invoke()
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                // Older WebViews: add the script once the page has loaded.
+                if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
+                    view.evaluateJavascript(downloadsScript, null)
+                }
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+            ): Boolean {
+                if (request.url.host in ourHosts) return false
+                // Links to other websites open in the phone's normal browser.
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                } catch (_: ActivityNotFoundException) {
+                }
+                return true
+            }
+        }
+
+        webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (isDebuggable) {
+                    Log.d(
+                        "WebConsole",
+                        "${message.messageLevel()} ${message.sourceId()}:${message.lineNumber()} ${message.message()}",
+                    )
+                }
+                return true
+            }
+
+            override fun onShowFileChooser(
+                view: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams,
+            ): Boolean {
+                pendingFileCallback?.onReceiveValue(null)
+                pendingFileCallback = callback
+
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(
+                        Intent.EXTRA_ALLOW_MULTIPLE,
+                        params.mode == FileChooserParams.MODE_OPEN_MULTIPLE,
+                    )
+                }
+                return try {
+                    pickFiles.launch(intent)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    pendingFileCallback = null
+                    false
+                }
+            }
+
+            // Fullscreen video (asbplayer's fullscreen button, or a video's own).
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                if (fullscreenView != null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                fullscreenView = view
+                fullscreenCallback = callback
+                fullscreenLayer.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                fullscreenLayer.visibility = View.VISIBLE
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+
+            override fun onHideCustomView() {
+                leaveFullscreen()
+            }
+        }
+    }
+
+    private fun leaveFullscreen() {
+        val shown = fullscreenView ?: return
+        val callback = fullscreenCallback
+        fullscreenView = null
+        fullscreenCallback = null
+        fullscreenLayer.removeView(shown)
+        fullscreenLayer.visibility = View.GONE
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        callback?.onCustomViewHidden()
+    }
+
+    /** "Local media" in the Player's top bar: back to asbplayer's start screen to pick files. */
+    private fun openLocalMedia() {
+        playerWebView.loadUrl("${asbplayerServer.origin}/")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val ourHosts = setOf(LocalAssetServer.TTSU_HOST, LocalAssetServer.YOMITAN_HOST)
-        startUrl(intent, ourHosts)?.let { webView.loadUrl(it) }
+        startUrl(intent)?.let { webView.loadUrl(it) }
     }
 
     /** Optional start page (only our own local pages), e.g. Yomitan's settings. */
-    private fun startUrl(intent: Intent?, ourHosts: Set<String>): String? {
+    private fun startUrl(intent: Intent?): String? {
         val url = intent?.getStringExtra(EXTRA_URL) ?: return null
-        return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in ourHosts } }
+        val hosts = setOf(LocalAssetServer.TTSU_HOST, LocalAssetServer.YOMITAN_HOST)
+        return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in hosts } }
     }
 
     /** The bar shows on the book list and the Player page, not while reading or in Settings. */
@@ -333,6 +417,7 @@ class MainActivity : ComponentActivity() {
         pendingAnkiPermission?.complete(false)
         ankiExecutor.shutdown()
         webView.destroy()
+        playerWebView.destroy()
         super.onDestroy()
     }
 }

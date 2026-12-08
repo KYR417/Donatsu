@@ -76,8 +76,8 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         val BAR_COLOR = Color.rgb(55, 65, 81)
         private val IDLE_COLOR = Color.rgb(156, 163, 175)
 
-        /** The Player page, empty for now: a top bar with "Local media", and a placeholder. */
-        fun playerPlaceholder(context: Context): View {
+        /** The Player page: a top bar with "Local media", and asbplayer ([content]) below. */
+        fun playerPage(context: Context, content: View, onLocalMedia: () -> Unit): View {
             val density = context.resources.displayMetrics.density
             fun dp(value: Int) = (value * density).toInt()
 
@@ -110,31 +110,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                 })
             }
             topBar.addView(localMedia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
-
-            val content = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                addView(
-                    ImageView(context).apply {
-                        setImageResource(R.drawable.ic_nav_player)
-                        imageTintList = ColorStateList.valueOf(IDLE_COLOR)
-                    },
-                    LinearLayout.LayoutParams((72 * density).toInt(), (72 * density).toInt()),
-                )
-                addView(TextView(context).apply {
-                    text = "Player"
-                    setTextColor(Color.WHITE)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                    gravity = Gravity.CENTER
-                    setPadding(0, (12 * density).toInt(), 0, (4 * density).toInt())
-                })
-                addView(TextView(context).apply {
-                    text = "Coming soon"
-                    setTextColor(IDLE_COLOR)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-                    gravity = Gravity.CENTER
-                })
-            }
+            localMedia.setOnClickListener { onLocalMedia() }
 
             return LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL

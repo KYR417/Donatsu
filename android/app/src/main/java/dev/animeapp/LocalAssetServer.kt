@@ -16,6 +16,7 @@ import java.io.IOException
  *
  * - ttsu:    https://appassets.androidplatform.net/          (assets/ttsu)
  * - Yomitan: https://yomitan.appassets.androidplatform.net/  (assets/yomitan)
+ * - asbplayer: https://asbplayer.appassets.androidplatform.net/  (assets/asbplayer)
  */
 class LocalAssetServer(
     private val assets: AssetManager,
@@ -31,6 +32,7 @@ class LocalAssetServer(
     companion object {
         const val TTSU_HOST = "appassets.androidplatform.net"
         const val YOMITAN_HOST = "yomitan.appassets.androidplatform.net"
+        const val ASBPLAYER_HOST = "asbplayer.appassets.androidplatform.net"
 
         private val MIME_TYPES = mapOf(
             "html" to "text/html",
