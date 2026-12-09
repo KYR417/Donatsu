@@ -2,6 +2,7 @@
 // injects yomitan-shim.js into this page), and Anki cards with the scene's picture and audio.
 import { icon } from './icons.js';
 import { cuesAt, formatTime, lastCueStartingBefore, parseSubtitles, readSubtitleText } from './subtitles.js';
+import { alignCues, referenceActivity, videoHasSubtitleTrack } from './sync.js';
 import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -18,13 +19,16 @@ const settingsKey = 'animeapp.player.settings';
 const state = {
   videoUrl: null,
   videoName: '',
+  videoFile: null,
+  syncSourceNote: '',
   cues: [],
+  originalCues: null, // the cues as loaded, while a sync is applied
   shown: [], // indexes of the cues on screen
   offsetMs: 0,
   userScrolledAt: 0,
 };
 
-const settings = { size: 'm', speed: 1, subtitles: true, panel: true, ...loadSettings() };
+const settings = { size: 'm', speed: 1, subtitles: true, panel: true, syncMode: 'auto', ...loadSettings() };
 
 function loadSettings() {
   try {
@@ -64,6 +68,9 @@ function loadVideo(file) {
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
   state.videoUrl = URL.createObjectURL(file);
   state.videoName = file.name.replace(/\.[^.]+$/, '');
+  state.videoFile = file;
+  cancelSync();
+  void describeSyncSource();
   $('#media-name').textContent = file.name;
   document.title = file.name;
   video.src = state.videoUrl;
@@ -77,6 +84,10 @@ async function loadSubtitles(file) {
   try {
     const cues = parseSubtitles(await readSubtitleText(file), file.name);
     if (cues.length === 0) throw new Error('empty');
+    cancelSync();
+    state.originalCues = null;
+    $('#sync-undo').hidden = true;
+    setSyncStatus('');
     setCues(cues);
     toast(`Subtitle dimuat: ${cues.length} baris`);
   } catch (_) {
@@ -355,6 +366,112 @@ for (const b of document.querySelectorAll('[data-offset]')) {
   b.addEventListener('click', () => applyOffset(state.offsetMs + Number(b.dataset.offset)));
 }
 $('#offset-reset').addEventListener('click', () => applyOffset(0));
+
+// ---------------------------------------------------------------------------
+// Automatic sync (sync.js): align the lines to the video's own subtitle track or its audio
+// ---------------------------------------------------------------------------
+
+let syncAbort = null;
+const SYNC_HINTS = {
+  auto: 'Pakai subtitle bawaan video kalau ada, kalau tidak pakai suara.',
+  subtitle: 'Cocokkan dengan subtitle bawaan video (bahasa apa saja). Paling tepat.',
+  audio: 'Cocokkan dengan suara orang bicara di video. Lebih lama, kurang tepat saat ada lagu.',
+};
+
+function applySyncMode(mode) {
+  settings.syncMode = SYNC_HINTS[mode] ? mode : 'auto';
+  for (const b of document.querySelectorAll('[data-sync-mode]')) b.classList.toggle('selected', b.dataset.syncMode === settings.syncMode);
+  $('#sync-hint').textContent = SYNC_HINTS[settings.syncMode] + (state.syncSourceNote ? ` ${state.syncSourceNote}` : '');
+  saveSettings();
+}
+for (const b of document.querySelectorAll('[data-sync-mode]')) b.addEventListener('click', () => applySyncMode(b.dataset.syncMode));
+
+async function describeSyncSource() {
+  const file = state.videoFile;
+  state.syncSourceNote = '';
+  try {
+    const has = await videoHasSubtitleTrack(file);
+    if (file !== state.videoFile) return;
+    state.syncSourceNote = has ? 'Video ini punya subtitle bawaan.' : 'Video ini tidak punya subtitle bawaan.';
+  } catch (_) {
+    // not readable: the sync will say why
+  }
+  applySyncMode(settings.syncMode);
+}
+
+function setSyncStatus(text) {
+  const status = $('#sync-status');
+  status.hidden = !text;
+  status.textContent = text || '';
+}
+
+function cancelSync() {
+  syncAbort?.abort();
+  syncAbort = null;
+  body.classList.remove('syncing');
+  $('#sync-run').disabled = false;
+  $('#sync-quick').disabled = false;
+}
+
+async function runSync() {
+  if (syncAbort) return;
+  if (!state.videoFile) return toast('Buka videonya dulu.', true);
+  if (state.cues.length === 0) return toast('Buka subtitle dulu.', true);
+  const original = state.originalCues || state.cues;
+  const controller = new AbortController();
+  syncAbort = controller;
+  body.classList.add('syncing');
+  $('#sync-run').disabled = true;
+  $('#sync-quick').disabled = true;
+  setSyncStatus('Menyiapkan…');
+  toast('Menyinkronkan subtitle…');
+  try {
+    const reference = await referenceActivity(state.videoFile, settings.syncMode, {
+      signal: controller.signal,
+      onProgress: (fraction, label) => setSyncStatus(`${label}… ${Math.round(fraction * 100)}%`),
+    });
+    if (controller.signal.aborted) return;
+    setSyncStatus('Mencocokkan baris…');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const result = alignCues(original, reference.activity);
+    const changed = result.blocks.some((b) => b.shiftMs !== 0);
+    state.originalCues = original;
+    applyOffset(0);
+    setCues(result.cues);
+    $('#sync-undo').hidden = !changed;
+    const source = reference.source === 'subtitle' ? 'subtitle bawaan video' : 'suara video';
+    setSyncStatus(changed
+      ? `Patokan: ${source}. ${describeBlocks(result.blocks, original)}`
+      : `Patokan: ${source}. Subtitle sudah pas, tidak ada yang digeser.`);
+    toast(changed ? 'Sinkron subtitle berhasil!' : 'Subtitle sudah pas dengan video.');
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    setSyncStatus(error.message || 'Sinkron gagal.');
+    toast(error.message || 'Sinkron gagal.', true);
+  } finally {
+    if (syncAbort === controller) cancelSync();
+  }
+}
+
+function describeBlocks(blocks, cues) {
+  const seconds = (ms) => `${ms > 0 ? '+' : '−'}${(Math.abs(ms) / 1000).toFixed(1).replace('.', ',')} dtk`;
+  if (blocks.length === 1) return `Semua baris digeser ${seconds(blocks[0].shiftMs)}.`;
+  const moved = blocks.filter((b) => b.shiftMs !== 0);
+  const parts = moved.map((b) => `baris ${formatTime(cues[b.from].start / 1000)}–${formatTime(cues[b.to].end / 1000)} digeser ${seconds(b.shiftMs)}`);
+  const text = parts.join('; ');
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}${moved.length < blocks.length ? '; baris lain sudah pas' : ''}.`;
+}
+
+$('#sync-run').addEventListener('click', () => void runSync());
+$('#sync-quick').addEventListener('click', () => void runSync());
+$('#sync-undo').addEventListener('click', () => {
+  if (!state.originalCues) return;
+  setCues(state.originalCues);
+  state.originalCues = null;
+  $('#sync-undo').hidden = true;
+  setSyncStatus('Waktu asli subtitle dikembalikan.');
+});
+applySyncMode(settings.syncMode);
 
 // Fullscreen: the whole page (so the dictionary popup stays visible), landscape on phones.
 $('#fullscreen-button').addEventListener('click', async () => {

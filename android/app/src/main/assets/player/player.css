@@ -404,3 +404,24 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
   .mine-body { flex-direction: column; }
   .mine-picture { flex-basis: auto; }
 }
+
+/* ---- Subtitle sync ---------------------------------------------------------- */
+.sync-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sync-actions .link-button { margin-left: 0; }
+.sync-quick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: -6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gray-500);
+  font-size: 13px;
+  color: var(--gray-200);
+}
+.sync-quick:active { background: var(--gray-700); }
+.sync-quick:disabled { opacity: 0.5; }
+body.syncing .sync-quick .icon,
+body.syncing #sync-run .icon { animation: sync-spin 1s linear infinite; }
+@keyframes sync-spin { to { transform: rotate(360deg); } }

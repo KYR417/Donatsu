@@ -65,6 +65,7 @@
           <div class="search">
             <span data-icon="magnifyingGlass"></span>
             <input id="search" type="search" placeholder="Cari subtitle" />
+            <button id="sync-quick" class="sync-quick" title="Sinkronkan subtitle dengan video"><span data-icon="rotateRight"></span><span>Sinkron</span></button>
           </div>
           <ol id="lines" class="lines"></ol>
           <div id="no-subtitles" class="empty" hidden>
@@ -78,6 +79,20 @@
         </div>
 
         <div id="tab-adjust" class="tab-page" hidden>
+          <section class="setting">
+            <h2>Sinkron otomatis</h2>
+            <p class="hint" id="sync-hint"></p>
+            <div class="toggle-row" id="sync-modes">
+              <button class="toggle" data-sync-mode="auto">Otomatis</button>
+              <button class="toggle" data-sync-mode="subtitle">Subtitle video</button>
+              <button class="toggle" data-sync-mode="audio">Suara</button>
+            </div>
+            <div class="sync-actions">
+              <button id="sync-run" class="button primary"><span data-icon="rotateRight"></span><span>Sinkronkan</span></button>
+              <button id="sync-undo" class="link-button" hidden>Kembalikan waktu asli</button>
+            </div>
+            <p class="value" id="sync-status" hidden></p>
+          </section>
           <section class="setting">
             <h2>Waktu subtitle</h2>
             <p class="hint">Geser kalau subtitle muncul terlalu cepat atau terlambat.</p>

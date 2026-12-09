@@ -46,6 +46,13 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, ukuran huruf, kecepatan.
+- **Sinkron otomatis** (tombol "Sinkron" di samping kotak cari, atau tab Atur), seperti Entei:
+  - *Subtitle video*: cocokkan dengan subtitle bawaan di dalam file MKV (bahasa apa saja, lagu
+    pembuka/penutup diabaikan). Paling tepat; bisa menggeser bagian episode yang berbeda
+    dengan jumlah berbeda (mis. bagian pembuka saja).
+  - *Suara*: cocokkan dengan suara di video (dibaca di HP dengan WebCodecs). Bagus untuk
+    selisih yang sama di seluruh episode; kurang tepat kalau orang bicara di atas lagu.
+  - *Otomatis*: subtitle video kalau ada, kalau tidak suara. "Kembalikan waktu asli" membatalkan.
 - Ketuk kata di subtitle: video berhenti dan popup kamus Yomitan muncul.
 - Tombol **Tambang** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
   baris di daftar): jeda di adegan yang kamu mau, lalu ketuk. Muncul pratinjau ala Entei:
