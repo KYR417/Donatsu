@@ -1,0 +1,132 @@
+// Watch history: what was watched, where you stopped, and its subtitle, kept in IndexedDB.
+// The video itself stays where it is on the phone: the app (MediaLibrary.kt) keeps a lasting
+// permission to read it, and plays it from /media?u=<uri>.
+
+const bridge = () => window.AnimeAppMedia;
+const DB_NAME = 'animeapp-player';
+const STORE = 'history';
+const MAX_ENTRIES = 60;
+
+export const hasLibrary = () => Boolean(bridge());
+
+let dbPromise = null;
+function db() {
+  dbPromise ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return dbPromise;
+}
+
+async function run(mode, action) {
+  const database = await db();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(STORE, mode);
+    const request = action(tx.objectStore(STORE));
+    tx.oncomplete = () => resolve(request?.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** All entries, most recently watched first. */
+export async function listHistory() {
+  const all = (await run('readonly', (store) => store.getAll())) || [];
+  return all.sort((a, b) => b.watchedAt - a.watchedAt);
+}
+
+export const getEntry = (id) => run('readonly', (store) => store.get(id));
+
+export async function saveEntry(entry) {
+  await run('readwrite', (store) => store.put(entry));
+}
+
+/** Merges `changes` into the stored entry (if it still exists). */
+export async function updateEntry(id, changes) {
+  const entry = await getEntry(id);
+  if (!entry) return null;
+  Object.assign(entry, changes);
+  await saveEntry(entry);
+  return entry;
+}
+
+export async function removeEntry(id) {
+  const entry = await getEntry(id);
+  await run('readwrite', (store) => store.delete(id));
+  if (entry?.uri) bridge()?.forget(entry.uri);
+}
+
+/** Drops the oldest entries beyond MAX_ENTRIES. */
+export async function trimHistory() {
+  const all = await listHistory();
+  for (const old of all.slice(MAX_ENTRIES)) await removeEntry(old.id);
+}
+
+/** The phone's address (uri) of a file the picker just returned, if the app knows it. */
+export function pickedUri(file) {
+  try {
+    const picked = JSON.parse(bridge()?.lastPicked() || '[]');
+    const same = picked.filter((p) => p.name === file.name);
+    const match = same.find((p) => p.size === file.size) || (same.length === 1 ? same[0] : null);
+    return match?.uri || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export const isAvailable = (uri) => {
+  try {
+    return Boolean(bridge()?.isAvailable(uri));
+  } catch (_) {
+    return false;
+  }
+};
+
+export const mediaUrl = (uri) => `/media?u=${encodeURIComponent(uri)}`;
+
+/**
+ * A stand-in for File for a video in the history: name, size, slice() and arrayBuffer()
+ * read byte ranges from /media (used by the subtitle sync).
+ */
+export class StoredFile {
+  constructor({ uri, name, size, type = '' }) {
+    this.url = mediaUrl(uri);
+    this.name = name;
+    this.size = size;
+    this.type = type;
+  }
+  slice(start, end) {
+    const url = this.url;
+    const last = Math.min(end ?? this.size, this.size) - 1;
+    return {
+      arrayBuffer: async () => {
+        if (last < start) return new ArrayBuffer(0);
+        const response = await fetch(url, { headers: { Range: `bytes=${start}-${last}` } });
+        if (!response.ok) throw new Error('Video tidak bisa dibaca.');
+        return response.arrayBuffer();
+      },
+    };
+  }
+  async arrayBuffer() {
+    const response = await fetch(this.url);
+    if (!response.ok) throw new Error('Video tidak bisa dibaca.');
+    return response.arrayBuffer();
+  }
+}
+
+/** Small JPEG of the frame on screen, for the history list. */
+export function thumbnail(video) {
+  if (!video.videoWidth) return null;
+  const width = 320;
+  const height = Math.round((video.videoHeight / video.videoWidth) * width);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  try {
+    canvas.getContext('2d').drawImage(video, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', 0.7);
+  } catch (_) {
+    return null;
+  }
+}

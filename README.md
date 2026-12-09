@@ -43,6 +43,11 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 `android/app/src/main/assets/player/`. Tampilannya mengikuti ttsu (warna abu-abu, ikon Font Awesome).
 
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
+- **Riwayat tontonan** di layar awal Player: video yang pernah dibuka bisa ditonton lagi tanpa
+  memilih file ulang, juga setelah aplikasi ditutup. Lanjut dari posisi terakhir, subtitle,
+  hasil sinkron, dan geseran waktu ikut tersimpan. Videonya tidak disalin: aplikasi menyimpan
+  izin baca dari Android (`MediaLibrary.kt`) dan memutarnya dari `/media?u=…` (bisa loncat ke
+  mana saja). Tombol × hanya menghapus dari riwayat, bukan file-nya.
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf

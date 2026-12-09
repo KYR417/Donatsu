@@ -3,6 +3,20 @@
 import { icon } from './icons.js';
 import { cuesAt, formatTime, lastCueStartingBefore, parseSubtitles, readSubtitleText } from './subtitles.js';
 import { alignCues, referenceActivity, videoHasSubtitleTrack } from './sync.js';
+import {
+  getEntry,
+  hasLibrary,
+  isAvailable,
+  listHistory,
+  mediaUrl,
+  pickedUri,
+  removeEntry,
+  saveEntry,
+  StoredFile,
+  thumbnail,
+  trimHistory,
+  updateEntry,
+} from './library.js';
 import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -20,6 +34,7 @@ const state = {
   videoUrl: null,
   videoName: '',
   videoFile: null,
+  historyId: null, // the watch-history entry of the open video (its uri), if any
   syncSourceNote: '',
   cues: [],
   originalCues: null, // the cues as loaded, while a sync is applied
@@ -58,17 +73,25 @@ async function openFiles(fileList) {
   const files = [...fileList];
   const subtitleFile = files.find((f) => SUBTITLE_EXTENSIONS.test(f.name));
   const videoFile = files.find((f) => f !== subtitleFile && !SUBTITLE_EXTENSIONS.test(f.name));
-  if (videoFile) loadVideo(videoFile);
+  let restored = false;
+  if (videoFile) {
+    loadVideo(videoFile);
+    restored = await rememberVideo(videoFile, !subtitleFile);
+  }
   if (subtitleFile) await loadSubtitles(subtitleFile);
-  else if (videoFile) setCues([]);
+  else if (videoFile && !restored) setCues([]);
   if (!videoFile && !state.videoUrl) toast('Pilih juga file videonya.', true);
 }
 
-function loadVideo(file) {
-  if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
-  state.videoUrl = URL.createObjectURL(file);
+/** `url`: play from there (history) instead of from the File. */
+function loadVideo(file, url = null) {
+  saveProgress(true);
+  if (state.videoUrl?.startsWith('blob:')) URL.revokeObjectURL(state.videoUrl);
+  state.videoUrl = url || URL.createObjectURL(file);
   state.videoName = file.name.replace(/\.[^.]+$/, '');
   state.videoFile = file;
+  state.historyId = null;
+  applyOffset(0);
   cancelSync();
   void describeSyncSource();
   $('#media-name').textContent = file.name;
@@ -82,8 +105,10 @@ function loadVideo(file) {
 
 async function loadSubtitles(file) {
   try {
-    const cues = parseSubtitles(await readSubtitleText(file), file.name);
+    const text = await readSubtitleText(file);
+    const cues = parseSubtitles(text, file.name);
     if (cues.length === 0) throw new Error('empty');
+    if (state.historyId) void updateEntry(state.historyId, { subtitle: { name: file.name, text }, syncedCues: null });
     cancelSync();
     state.originalCues = null;
     $('#sync-undo').hidden = true;
@@ -93,6 +118,172 @@ async function loadSubtitles(file) {
   } catch (_) {
     toast('File subtitle tidak bisa dibaca.', true);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Watch history (library.js): open again later without picking the files again
+// ---------------------------------------------------------------------------
+
+/** Adds the picked video to the history. Returns true if its saved subtitle was restored. */
+async function rememberVideo(file, restoreSubtitle) {
+  const uri = hasLibrary() ? pickedUri(file) : null;
+  if (!uri) return false;
+  const existing = await getEntry(uri);
+  const entry = existing || { id: uri, uri, position: 0, duration: 0, subtitle: null, syncedCues: null, offsetMs: 0, thumbnail: null };
+  Object.assign(entry, { name: file.name, size: file.size, type: file.type, watchedAt: Date.now() });
+  await saveEntry(entry);
+  state.historyId = uri;
+  void trimHistory();
+  if (!existing) return false;
+  resumeAt(entry);
+  if (restoreSubtitle && entry.subtitle) {
+    applySavedSubtitle(entry);
+    return true;
+  }
+  return false;
+}
+
+async function openFromHistory(id) {
+  const entry = await getEntry(id);
+  if (!entry) return;
+  if (!isAvailable(entry.uri)) {
+    toast('Video ini tidak ditemukan lagi (dipindah atau dihapus). Pilih ulang filenya.', true);
+    return;
+  }
+  loadVideo(new StoredFile(entry), mediaUrl(entry.uri));
+  state.historyId = entry.id;
+  entry.watchedAt = Date.now();
+  await saveEntry(entry);
+  if (entry.subtitle) applySavedSubtitle(entry);
+  else setCues([]);
+  resumeAt(entry);
+}
+
+function applySavedSubtitle(entry) {
+  const cues = parseSubtitles(entry.subtitle.text, entry.subtitle.name);
+  cancelSync();
+  if (entry.syncedCues?.length) {
+    state.originalCues = cues;
+    setCues(entry.syncedCues);
+    $('#sync-undo').hidden = false;
+    setSyncStatus('Hasil sinkron sebelumnya dipakai.');
+  } else {
+    state.originalCues = null;
+    $('#sync-undo').hidden = true;
+    setSyncStatus('');
+    setCues(cues);
+  }
+  applyOffset(entry.offsetMs || 0);
+}
+
+/** Continues where you stopped (unless near the start or the end). */
+function resumeAt(entry) {
+  const at = entry.position || 0;
+  if (at < 5 || (entry.duration && at > entry.duration - 10)) return;
+  const seek = () => {
+    video.currentTime = at;
+    toast(`Lanjut dari ${formatTime(at)}`);
+  };
+  if (video.readyState >= 1) seek();
+  else video.addEventListener('loadedmetadata', seek, { once: true });
+}
+
+let lastProgressSave = 0;
+function saveProgress(withPicture = false) {
+  const id = state.historyId;
+  if (!id || !video.duration || !Number.isFinite(video.duration)) return;
+  lastProgressSave = Date.now();
+  const changes = { position: video.currentTime, duration: video.duration, watchedAt: Date.now() };
+  if (withPicture) {
+    const picture = thumbnail(video);
+    if (picture) changes.thumbnail = picture;
+  }
+  void updateEntry(id, changes);
+}
+video.addEventListener('timeupdate', () => {
+  if (Date.now() - lastProgressSave > 5000) saveProgress();
+});
+video.addEventListener('pause', () => saveProgress(true));
+video.addEventListener('seeked', () => {
+  if (video.paused) saveProgress(true);
+});
+video.addEventListener('loadeddata', () => setTimeout(() => saveProgress(true), 800));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveProgress(true);
+});
+window.addEventListener('pagehide', () => saveProgress(true));
+
+function timeAgo(ms) {
+  const minutes = Math.floor((Date.now() - ms) / 60000);
+  if (minutes < 1) return 'baru saja';
+  if (minutes < 60) return `${minutes} menit lalu`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'kemarin' : `${days} hari lalu`;
+}
+
+async function renderHistory() {
+  const section = $('#history');
+  if (!hasLibrary()) return;
+  const entries = await listHistory().catch(() => []);
+  section.hidden = entries.length === 0;
+  body.classList.toggle('has-history', entries.length > 0);
+  $('#history-list').replaceChildren(
+    ...entries.map((entry) => {
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const open = document.createElement('button');
+      open.className = 'history-open';
+      open.title = 'Tonton lagi';
+      const picture = document.createElement('div');
+      picture.className = 'history-picture';
+      if (entry.thumbnail) {
+        const img = document.createElement('img');
+        img.src = entry.thumbnail;
+        img.alt = '';
+        picture.append(img);
+      } else {
+        picture.append(icon('film'));
+      }
+      const done = entry.duration ? Math.min(1, entry.position / entry.duration) : 0;
+      const bar = document.createElement('div');
+      bar.className = 'history-progress';
+      bar.style.setProperty('--done', `${Math.round(done * 100)}%`);
+      picture.append(bar);
+
+      const info = document.createElement('div');
+      info.className = 'history-info';
+      const name = document.createElement('div');
+      name.className = 'history-name';
+      name.textContent = entry.name;
+      const detail = document.createElement('div');
+      detail.className = 'history-detail';
+      const finished = entry.duration && entry.position > entry.duration - 10;
+      const where = entry.duration ? (finished ? 'Selesai' : `${formatTime(entry.position)} / ${formatTime(entry.duration)}`) : 'Belum diputar';
+      detail.textContent = `${where} · ${timeAgo(entry.watchedAt)}`;
+      const sub = document.createElement('div');
+      sub.className = 'history-detail';
+      sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' (sudah disinkron)' : ''}` : 'Tanpa subtitle';
+      info.append(name, detail, sub);
+      open.append(picture, info);
+      open.addEventListener('click', () => void openFromHistory(entry.id));
+
+      const remove = document.createElement('button');
+      remove.className = 'icon-button history-remove';
+      remove.title = 'Hapus dari riwayat (file videonya tidak dihapus)';
+      remove.append(icon('xmark'));
+      remove.addEventListener('click', async () => {
+        await removeEntry(entry.id);
+        toast('Dihapus dari riwayat. File videonya tetap ada.');
+        void renderHistory();
+      });
+
+      li.append(open, remove);
+      return li;
+    }),
+  );
 }
 
 for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input-2')]) {
@@ -376,7 +567,9 @@ function applySubtitleBackground(kind) {
 for (const b of document.querySelectorAll('[data-subtitle-bg]')) b.addEventListener('click', () => applySubtitleBackground(b.dataset.subtitleBg));
 
 function applyOffset(ms) {
+  const changed = Math.round(ms) !== state.offsetMs;
   state.offsetMs = Math.round(ms);
+  if (changed && state.historyId) void updateEntry(state.historyId, { offsetMs: state.offsetMs });
   const seconds = (state.offsetMs / 1000).toFixed(1).replace('.', ',');
   $('#offset-value').textContent = `${state.offsetMs > 0 ? '+' : ''}${seconds} dtk`;
   updateSubtitles(true);
@@ -457,6 +650,7 @@ async function runSync() {
     state.originalCues = original;
     applyOffset(0);
     setCues(result.cues);
+    if (state.historyId) void updateEntry(state.historyId, { syncedCues: changed ? result.cues : null });
     $('#sync-undo').hidden = !changed;
     const source = reference.source === 'subtitle' ? 'subtitle bawaan video' : 'suara video';
     setSyncStatus(changed
@@ -487,6 +681,7 @@ $('#sync-undo').addEventListener('click', () => {
   if (!state.originalCues) return;
   setCues(state.originalCues);
   state.originalCues = null;
+  if (state.historyId) void updateEntry(state.historyId, { syncedCues: null });
   $('#sync-undo').hidden = true;
   setSyncStatus('Waktu asli subtitle dikembalikan.');
 });
@@ -808,3 +1003,4 @@ applyPanel(settings.panel);
 applySize(settings.size);
 applySubtitleBackground(settings.subtitleBg);
 applyOffset(0);
+void renderHistory();

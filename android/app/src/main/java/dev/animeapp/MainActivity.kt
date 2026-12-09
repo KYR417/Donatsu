@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var playerWebView: WebView
     private lateinit var bottomNav: BottomNav
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    /** True while the picker is open for the Player (its videos go into the watch history). */
+    private var pickingForPlayer = false
+    private val mediaLibrary by lazy { MediaLibrary(applicationContext) }
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
     private val pickFiles =
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 null
             }
+            if (pickingForPlayer) mediaLibrary.onPicked(uris)
             callback.onReceiveValue(uris)
         }
 
@@ -155,6 +159,8 @@ class MainActivity : ComponentActivity() {
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
         playerWebView.setBackgroundColor(Color.rgb(17, 24, 39))
+        // Watch history: videos stay playable after the app was closed (see MediaLibrary).
+        playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
         playerPage = BottomNav.playerPage(this, playerWebView, onLocalMedia = ::openLocalMedia)
             .apply { visibility = View.GONE }
 
@@ -253,6 +259,7 @@ class MainActivity : ComponentActivity() {
             ): WebResourceResponse? =
                 ttsuServer.handle(request.url)
                     ?: yomitanServer.handle(request.url)
+                    ?: (if (isPlayer(view)) mediaLibrary.handle(request.url, request) else null)
                     ?: playerServer.handle(request.url)
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -298,6 +305,7 @@ class MainActivity : ComponentActivity() {
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = callback
+                pickingForPlayer = isPlayer(view)
 
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
@@ -341,6 +349,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun isPlayer(view: WebView) = ::playerWebView.isInitialized && view === playerWebView
 
     private fun leaveFullscreen() {
         val shown = fullscreenView ?: return
