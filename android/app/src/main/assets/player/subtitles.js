@@ -15,11 +15,22 @@ export async function readSubtitleText(file) {
 export function parseSubtitles(text, fileName) {
   text = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const isAss = /\.(ass|ssa)$/i.test(fileName) || /^\s*\[Script Info\]/i.test(text);
-  const cues = isAss ? parseAss(text) : parseSrtOrVtt(text);
+  let cues = (isAss ? parseAss(text) : parseSrtOrVtt(text)).filter((cue) => cue.text.trim() !== '' && cue.end > cue.start);
+  // Files with two languages (e.g. "….ja-en.ass") or with many English signs: keep the Japanese lines.
+  const japanese = cues.filter((cue) => JAPANESE.test(cue.text));
+  if (japanese.length < cues.length && (japanese.length >= 20 || japanese.length >= cues.length / 2)) cues = japanese;
+  const seen = new Set();
   return cues
-    .filter((cue) => cue.text.trim() !== '' && cue.end > cue.start)
+    .filter((cue) => {
+      const key = `${cue.start}|${cue.end}|${cue.text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .sort((a, b) => a.start - b.start || a.end - b.end);
 }
+
+const JAPANESE = /[぀-ヿ㐀-鿿]/; // kana and kanji
 
 // 00:01:02,345 / 01:02.345 / 0:01:02.34
 function parseTime(value) {

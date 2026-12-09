@@ -25,6 +25,10 @@
       <section id="stage" class="stage">
         <video id="video" playsinline preload="auto"></video>
         <div id="subtitle" class="subtitle-overlay"></div>
+        <!-- Mine the scene on screen (shown while a line is on screen and the controls are). -->
+        <button id="stage-mine" class="stage-mine scan-disable" title="Buat kartu Anki dari adegan ini">
+          <span data-icon="squarePlus"></span><span>Tambang</span>
+        </button>
 
         <div class="overlay-top controls-layer">
           <span id="media-name" class="media-name"></span>
@@ -106,19 +110,49 @@
       </aside>
     </div>
 
-    <!-- Card-making sheet (mining). -->
-    <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+    <!-- Card-making sheet (mining): preview of the picture, sentence and audio, then where to save.
+         "scan-disable": no dictionary lookups when tapping in it. -->
+    <div id="sheet-backdrop" class="sheet-backdrop scan-disable" hidden>
       <div class="sheet" role="dialog" aria-labelledby="sheet-title">
         <div class="sheet-header">
-          <h2 id="sheet-title">Buat kartu Anki</h2>
+          <h2 id="sheet-title">Tambang adegan</h2>
           <button id="sheet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
         </div>
-        <p id="sheet-line" class="sheet-line"></p>
+        <div class="mine-body">
+          <figure class="mine-picture">
+            <img id="mine-picture" alt="Gambar adegan" hidden />
+            <span id="mine-picture-status">Mengambil gambar…</span>
+          </figure>
+          <div class="mine-fields">
+            <label class="mine-label" for="mine-sentence">Kalimat</label>
+            <textarea id="mine-sentence" rows="2" placeholder="Kalimat"></textarea>
+            <div class="mine-label">Rentang suara</div>
+            <div class="mine-range">
+              <button class="mini-button" data-range="prev" title="Ikutkan baris sebelumnya">+ Sebelum</button>
+              <span class="range-edge">
+                <button class="mini-button" data-range="start-" title="Mulai lebih awal">−</button>
+                <span id="mine-start" class="range-time">0:00.0</span>
+                <button class="mini-button" data-range="start+" title="Mulai lebih lambat">+</button>
+              </span>
+              <span class="range-dash">–</span>
+              <span class="range-edge">
+                <button class="mini-button" data-range="end-" title="Selesai lebih awal">−</button>
+                <span id="mine-end" class="range-time">0:00.0</span>
+                <button class="mini-button" data-range="end+" title="Selesai lebih lambat">+</button>
+              </span>
+              <button class="mini-button" data-range="next" title="Ikutkan baris sesudahnya">+ Sesudah</button>
+            </div>
+            <div class="mine-audio">
+              <button id="mine-play" class="mini-button" disabled><span data-icon="play"></span> Dengar</button>
+              <span id="mine-audio-status"></span>
+            </div>
+          </div>
+        </div>
         <div id="sheet-choices" class="sheet-choices"></div>
         <p id="sheet-status" class="sheet-status" hidden></p>
       </div>
     </div>
 
-    <div id="toast" class="toast" hidden></div>
+    <div id="toast" class="toast scan-disable" hidden></div>
   </body>
 </html>

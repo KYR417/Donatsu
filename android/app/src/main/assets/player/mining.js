@@ -132,7 +132,7 @@ function resample(chunks, fromRate, toRate) {
  * Plays [start, end] of a hidden copy of the video into Web Audio (not the speakers) and
  * records it. Takes as long as the line itself. `audioContext` must be made during the tap.
  */
-async function recordAudio(video, audioContext, start, end, onProgress) {
+async function recordAudio(video, audioContext, start, end, onProgress, signal) {
   const source = audioContext.createMediaElementSource(video);
   const recorder = audioContext.createScriptProcessor(4096, 2, 1);
   const chunks = [];
@@ -160,7 +160,7 @@ async function recordAudio(video, audioContext, start, end, onProgress) {
     await new Promise((resolve) => {
       const tick = () => {
         onProgress?.(Math.min(1, (video.currentTime - start) / (end - start)));
-        if (video.currentTime >= end || video.ended || video.paused) resolve();
+        if (video.currentTime >= end || video.ended || video.paused || signal?.aborted) resolve();
         else setTimeout(tick, 30);
       };
       tick();
@@ -171,23 +171,13 @@ async function recordAudio(video, audioContext, start, end, onProgress) {
     source.disconnect();
     recorder.disconnect();
   }
+  if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
   if (chunks.length === 0) throw new Error('Suara tidak terekam.');
   return encodeWav(resample(chunks, audioContext.sampleRate, AUDIO_RATE), AUDIO_RATE);
 }
 
-/**
- * Picture + audio for a line. The picture is the frame on screen if the video is at that
- * line, otherwise the middle of the line.
- */
-export async function captureLine({ mainVideo, src, startMs, endMs, audioContext, onStep }) {
-  const start = Math.max(0, startMs / 1000);
-  const end = endMs / 1000;
-  let picture = null;
-  const now = mainVideo.currentTime;
-  if (now >= start && now <= end && mainVideo.readyState >= 2) {
-    picture = await frameToJpeg(mainVideo);
-  }
-
+/** Runs `use` with a hidden copy of the video (so the one on screen is not disturbed). */
+async function withCopy(src, use) {
   const copy = document.createElement('video');
   copy.preload = 'auto';
   copy.playsInline = true;
@@ -197,23 +187,36 @@ export async function captureLine({ mainVideo, src, startMs, endMs, audioContext
     const loaded = once(copy, 'loadedmetadata');
     copy.src = src;
     await loaded;
-    if (!picture) {
-      onStep?.('picture');
-      copy.currentTime = (start + end) / 2;
-      await once(copy, 'seeked');
-      picture = await frameToJpeg(copy);
-    }
-    onStep?.('audio', 0);
-    const clipEnd = Number.isFinite(copy.duration) ? Math.min(copy.duration, end + AUDIO_PAD_AFTER) : end + AUDIO_PAD_AFTER;
-    const audio = await recordAudio(copy, audioContext, Math.max(0, start - AUDIO_PAD_BEFORE), clipEnd, (p) =>
-      onStep?.('audio', p),
-    );
-    return { picture, audio };
+    return await use(copy);
   } finally {
     copy.removeAttribute('src');
     copy.load();
     copy.remove();
   }
+}
+
+/**
+ * The scene's picture: the frame on screen if the video is paused inside the line (the scene
+ * the user chose), otherwise the middle of the line.
+ */
+export async function capturePicture({ mainVideo, src, startMs, endMs }) {
+  const now = mainVideo.currentTime * 1000;
+  if (now >= startMs - 500 && now <= endMs + 500 && mainVideo.readyState >= 2) return frameToJpeg(mainVideo);
+  return withCopy(src, async (copy) => {
+    copy.currentTime = (startMs + endMs) / 2000;
+    await once(copy, 'seeked');
+    return frameToJpeg(copy);
+  });
+}
+
+/** WAV audio of [startMs, endMs] (with a little padding). Takes as long as the clip itself. */
+export async function recordClip({ src, startMs, endMs, audioContext, onProgress, signal }) {
+  return withCopy(src, (copy) => {
+    const end = endMs / 1000 + AUDIO_PAD_AFTER;
+    const clipEnd = Number.isFinite(copy.duration) ? Math.min(copy.duration, end) : end;
+    const clipStart = Math.max(0, startMs / 1000 - AUDIO_PAD_BEFORE);
+    return recordAudio(copy, audioContext, clipStart, clipEnd, onProgress, signal);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -232,15 +235,11 @@ function blobToBase64(blob) {
 async function storeMedia({ picture, audio }, baseName) {
   const stamp = Date.now();
   const safe = baseName.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'video';
-  const pictureName = await anki('storeMediaFile', {
-    filename: `animeapp_${safe}_${stamp}.jpg`,
-    data: await blobToBase64(picture),
-  });
-  const audioName = await anki('storeMediaFile', {
-    filename: `animeapp_${safe}_${stamp}.wav`,
-    data: await blobToBase64(audio),
-  });
-  return { img: `<img src="${pictureName}">`, sound: `[sound:${audioName}]` };
+  const store = async (blob, extension) =>
+    blob ? anki('storeMediaFile', { filename: `animeapp_${safe}_${stamp}.${extension}`, data: await blobToBase64(blob) }) : null;
+  const pictureName = await store(picture, 'jpg');
+  const audioName = await store(audio, 'wav');
+  return { img: pictureName ? `<img src="${pictureName}">` : '', sound: audioName ? `[sound:${audioName}]` : '' };
 }
 
 /** Adds the picture, the line's audio (and the sentence, if empty) to an existing card. */
@@ -252,12 +251,24 @@ export async function completeNote(note, media, sentence, baseName) {
   const stored = await storeMedia(media, baseName);
   const value = (name) => note.info.fields[name]?.value || '';
   const updates = {};
-  if (fields.picture) updates[fields.picture] = stored.img;
-  if (fields.audio) {
+  if (fields.picture && stored.img) updates[fields.picture] = stored.img;
+  if (fields.audio && stored.sound) {
     const old = value(fields.audio);
     updates[fields.audio] = old.includes('[sound:') ? `${old}${stored.sound}` : stored.sound;
   }
-  if (fields.sentence && !stripHtml(value(fields.sentence))) updates[fields.sentence] = sentence;
+  if (fields.sentence) {
+    const old = value(fields.sentence);
+    const oldText = stripHtml(old).replace(/\s+/g, '');
+    const newText = stripHtml(sentence).replace(/\s+/g, '');
+    if (!oldText) {
+      updates[fields.sentence] = sentence;
+    } else if (newText.includes(oldText) && newText.length > oldText.length) {
+      // The dictionary saw only part of the line (it stops at a line break): use the whole
+      // sentence, with the looked-up word still in bold.
+      const word = /<b>([^<]+)<\/b>/.exec(old)?.[1];
+      updates[fields.sentence] = word ? sentence.replace(word, `<b>${word}</b>`) : sentence;
+    }
+  }
   await anki('updateNoteFields', { note: { id: note.id, fields: updates } });
 }
 

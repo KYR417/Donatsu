@@ -42,12 +42,20 @@ APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 `android/app/src/main/assets/player/`. Tampilannya mengikuti ttsu (warna abu-abu, ikon Font Awesome).
 
-- Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus.
+- Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
+  Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, ukuran huruf, kecepatan.
 - Ketuk kata di subtitle: video berhenti dan popup kamus Yomitan muncul.
-- Tombol "+" pada baris: lengkapi kartu terakhir di AnkiDroid dengan gambar adegan dan suara
-  baris itu, atau buat kartu kalimat baru. Gambar dan suara diambil dari video di HP (offline).
+- Tombol **Tambang** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
+  baris di daftar): jeda di adegan yang kamu mau, lalu ketuk. Muncul pratinjau ala Entei:
+  gambar adegan (frame di layar), kalimat yang bisa diedit, rentang suara (geser ±0,25 dtk atau
+  ikutkan baris sebelum/sesudah, lalu dengar dulu). Setelah itu pilih "Lengkapi kartu terakhir"
+  (kartu yang baru dibuat dari popup kamus) atau "Buat kartu kalimat baru".
+  Gambar dan suara diambil dari video di HP (offline).
+- Cara mining yang disarankan: ketuk kata di subtitle → "+" di popup kamus → Tambang →
+  "Lengkapi kartu terakhir". Kalimat di kartu memakai baris subtitle lengkap, kata yang dicari
+  tetap ditebalkan.
 - Layar penuh otomatis memutar layar ke posisi miring.
 
 ## Kartu Anki

@@ -118,6 +118,28 @@ body.fullscreen.size-s { --subtitle-size: 24px; }
 body.fullscreen { --subtitle-size: 32px; }
 body.fullscreen.size-l { --subtitle-size: 42px; }
 
+/* "Tambang" button: top right of the video (away from the subtitle), while a line is on screen. */
+.stage-mine {
+  position: absolute;
+  right: 10px;
+  top: 62px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  background: rgba(17, 24, 39, 0.78);
+  border: 2px solid var(--blue-300);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.stage-mine:active { background: var(--gray-700); }
+body:not(.controls-visible) .stage-mine,
+body:not(.has-line) .stage-mine { opacity: 0; pointer-events: none; }
+
 /* ---- Controls over the video ---------------------------------------------- */
 .controls-layer { position: absolute; left: 0; right: 0; transition: opacity 0.2s; }
 body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; }
@@ -264,15 +286,59 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 }
 .sheet-header { display: flex; align-items: center; justify-content: space-between; }
 .sheet-header h2 { margin: 0; font-size: 18px; font-weight: 500; }
-.sheet-line {
-  margin: 6px 0 12px;
-  padding: 8px 12px;
+.sheet { width: min(760px, 100%); color-scheme: light; }
+.mine-body { display: flex; gap: 14px; margin: 8px 0 12px; }
+.mine-picture {
+  flex: 0 0 42%;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
-  background: var(--gray-100);
-  font-size: 17px;
-  line-height: 1.5;
-  white-space: pre-wrap;
+  background: #000;
+  color: var(--gray-400);
+  font-size: 13px;
+  overflow: hidden;
 }
+.mine-picture img { width: 100%; height: 100%; object-fit: contain; }
+.mine-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mine-label { font-size: 12px; font-weight: 600; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.04em; }
+.mine-fields textarea {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 2px solid var(--gray-300);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--gray-900);
+  background: #fff;
+  resize: vertical;
+}
+.mine-fields textarea:focus { outline: 0; border-color: var(--gray-600); }
+.mine-range, .mine-audio { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.range-edge { display: inline-flex; align-items: center; gap: 2px; }
+.range-time { min-width: 52px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.range-dash { color: var(--gray-500); }
+.mini-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  justify-content: center;
+  border-radius: 6px;
+  border: 2px solid var(--gray-300);
+  font-size: 14px;
+  color: var(--gray-800);
+}
+.mini-button:active { background: var(--gray-100); }
+.mini-button:disabled { opacity: 0.45; }
+#mine-audio-status { font-size: 13px; color: var(--gray-600); }
+.choice:disabled { opacity: 0.5; }
 .sheet-choices { display: flex; flex-direction: column; gap: 10px; }
 .choice {
   display: block;
@@ -308,7 +374,33 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 /* Short screens (phone held sideways): both choices side by side. */
 @media (max-height: 520px) {
   .sheet { padding: 8px 16px 14px; }
-  .sheet-line { margin: 4px 0 8px; padding: 6px 12px; font-size: 16px; }
+  .mine-body { margin: 4px 0 8px; }
+  .mine-picture { flex-basis: 34%; }
+  .choice { padding: 8px 12px; }
+}
+/* Very short (landscape, app bars visible): the sheet fills the page, labels hidden. */
+@media (max-height: 360px) {
+  .sheet-backdrop { align-items: stretch; }
+  .sheet { max-height: 100%; border-radius: 0; padding: 4px 12px 8px; }
+  .sheet-header h2 { font-size: 15px; }
+  .sheet-header .icon-button { width: 34px; height: 34px; }
+  .mine-body { gap: 10px; margin: 0 0 6px; }
+  .mine-picture { flex-basis: 30%; align-self: flex-start; }
+  .mine-label { display: none; }
+  .mine-fields textarea { font-size: 15px; padding: 4px 8px; }
+  .mine-range, .mine-audio { gap: 4px; margin-bottom: 2px; }
+  .mini-button { height: 30px; min-width: 30px; padding: 0 8px; font-size: 13px; }
+  .range-time { min-width: 46px; font-size: 13px; }
+  .choice { padding: 6px 10px; }
+  .choice strong { font-size: 14px; }
+  .choice span { display: none; }
+  .sheet-status { margin-top: 6px; font-size: 13px; }
   .sheet-choices { flex-direction: row; }
   .choice { flex: 1; }
+}
+
+/* Narrow screens (phone held upright): picture above the fields. */
+@media (max-width: 560px) {
+  .mine-body { flex-direction: column; }
+  .mine-picture { flex-basis: auto; }
 }

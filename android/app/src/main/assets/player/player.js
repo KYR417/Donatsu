@@ -2,7 +2,7 @@
 // injects yomitan-shim.js into this page), and Anki cards with the scene's picture and audio.
 import { icon } from './icons.js';
 import { cuesAt, formatTime, lastCueStartingBefore, parseSubtitles, readSubtitleText } from './subtitles.js';
-import { addSentenceNote, captureLine, completeNote, hasAnkiBridge, lastAddedNote } from './mining.js';
+import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -133,6 +133,7 @@ function setCues(cues) {
   $('#no-subtitles').hidden = cues.length > 0;
   $('#search').value = '';
   updateSubtitles(true);
+  updateMineButton();
 }
 
 const cueStart = (cue) => cue.start + state.offsetMs;
@@ -214,7 +215,7 @@ function dictionaryPopupOpen() {
 }
 
 $('#stage').addEventListener('click', (event) => {
-  if (event.target.closest('.subtitle-text, .controls-layer')) return;
+  if (event.target.closest('.subtitle-text, .controls-layer, .stage-mine')) return;
   if (dictionaryPopupOpen()) return;
   const controlsWereHidden = !body.classList.contains('controls-visible');
   if (!video.paused && controlsWereHidden) {
@@ -282,6 +283,16 @@ function updateTime() {
   }
 }
 video.addEventListener('timeupdate', updateTime);
+
+/** The "Tambang" button shows while a line is on screen and a few seconds after it ends. */
+const MINE_BUTTON_LINGER_MS = 4000;
+function updateMineButton() {
+  const ms = video.currentTime * 1000 - state.offsetMs;
+  const index = lastCueStartingBefore(state.cues, ms);
+  body.classList.toggle('has-line', index >= 0 && ms - state.cues[index].end < MINE_BUTTON_LINGER_MS);
+}
+video.addEventListener('timeupdate', updateMineButton);
+video.addEventListener('seeked', updateMineButton);
 video.addEventListener('loadedmetadata', updateTime);
 
 // Smooth subtitle timing (timeupdate fires only ~4 times a second).
@@ -373,29 +384,52 @@ for (const tab of document.querySelectorAll('.tab')) {
 }
 
 // ---------------------------------------------------------------------------
-// Mining: make an Anki card from a subtitle line
+// Mining: make an Anki card from a scene (picture + sentence + audio), Entei-style preview
 // ---------------------------------------------------------------------------
 
+const RANGE_STEP_MS = 250;
 const sheet = $('#sheet-backdrop');
+const preview = new Audio();
 let sheetBusy = false;
+
+const mine = {
+  first: -1, // cues included (first..last)
+  last: -1,
+  startMs: 0,
+  endMs: 0,
+  picture: null,
+  audio: null,
+  audioUrl: null,
+  pictureReady: null,
+  recording: null, // promise of the audio being recorded
+  waiting: false, // range changed, recording not started yet
+  abort: null,
+  audioContext: null,
+  recordTimer: 0,
+};
 
 function closeSheet() {
   if (sheetBusy) return;
   sheet.hidden = true;
+  mine.abort?.abort();
+  clearTimeout(mine.recordTimer);
+  preview.pause();
 }
 $('#sheet-close').addEventListener('click', closeSheet);
 sheet.addEventListener('click', (event) => {
   if (event.target === sheet) closeSheet();
 });
 
-$('#mine-button').addEventListener('click', () => {
+function mineCurrentLine() {
   const index = currentCueIndex();
   if (index < 0) {
     toast('Belum ada baris subtitle di sini.', true);
     return;
   }
   openMiningSheet(index);
-});
+}
+$('#mine-button').addEventListener('click', mineCurrentLine);
+$('#stage-mine').addEventListener('click', mineCurrentLine);
 
 function choiceButton(title, description, recommended) {
   const button = document.createElement('button');
@@ -414,7 +448,22 @@ function setSheetStatus(text) {
   status.textContent = text || '';
 }
 
-async function openMiningSheet(index) {
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** 1:02.5 */
+function formatMs(ms) {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  return `${formatTime(Math.floor(tenths / 10))}.${tenths % 10}`;
+}
+
+function showRange() {
+  $('#mine-start').textContent = formatMs(mine.startMs);
+  $('#mine-end').textContent = formatMs(mine.endMs);
+  $('[data-range="prev"]').disabled = mine.first <= 0;
+  $('[data-range="next"]').disabled = mine.last >= state.cues.length - 1;
+}
+
+function openMiningSheet(index) {
   const cue = state.cues[index];
   if (!cue || sheetBusy) return;
   video.pause();
@@ -422,11 +471,124 @@ async function openMiningSheet(index) {
     toast('Sambungan ke AnkiDroid tidak tersedia.', true);
     return;
   }
-  $('#sheet-line').textContent = cue.text;
-  $('#sheet-choices').replaceChildren();
-  setSheetStatus('Memeriksa kartu terakhir…');
+  // Made (or resumed) during the tap, so Android lets it play the clip for recording.
+  mine.audioContext ??= new AudioContext();
+  void mine.audioContext.resume();
+
+  mine.first = mine.last = index;
+  mine.startMs = cueStart(cue);
+  mine.endMs = cueEnd(cue);
+  $('#mine-sentence').value = cue.text;
+  showRange();
+  setSheetStatus('');
   sheet.hidden = false;
 
+  mine.picture = null;
+  mine.audio = null;
+  mine.recording = null;
+  mine.waiting = false;
+  $('#mine-play').disabled = true;
+  $('#mine-audio-status').textContent = '';
+  $('#mine-picture').hidden = true;
+  $('#mine-picture-status').hidden = false;
+  $('#mine-picture-status').textContent = 'Mengambil gambar…';
+  mine.pictureReady = capturePicture({ mainVideo: video, src: state.videoUrl, startMs: mine.startMs, endMs: mine.endMs })
+    .then((blob) => {
+      mine.picture = blob;
+      const img = $('#mine-picture');
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(blob);
+      img.hidden = false;
+      $('#mine-picture-status').hidden = true;
+    })
+    .catch(() => {
+      $('#mine-picture-status').textContent = 'Gambar gagal diambil.';
+    });
+  // One copy of the video at a time: record after the picture.
+  mine.pictureReady.then(() => {
+    if (!sheet.hidden) startRecording();
+  });
+  void showChoices();
+}
+
+function startRecording() {
+  clearTimeout(mine.recordTimer);
+  mine.waiting = false;
+  mine.abort?.abort();
+  const abort = new AbortController();
+  mine.abort = abort;
+  mine.audio = null;
+  preview.pause();
+  $('#mine-play').disabled = true;
+  const status = $('#mine-audio-status');
+  status.textContent = 'Merekam suara… 0%';
+  mine.recording = recordClip({
+    src: state.videoUrl,
+    startMs: mine.startMs,
+    endMs: mine.endMs,
+    audioContext: mine.audioContext,
+    signal: abort.signal,
+    onProgress: (p) => {
+      if (!abort.signal.aborted) status.textContent = `Merekam suara… ${Math.round(p * 100)}%`;
+    },
+  }).then(
+    (wav) => {
+      if (abort.signal.aborted) return null;
+      mine.audio = wav;
+      if (mine.audioUrl) URL.revokeObjectURL(mine.audioUrl);
+      mine.audioUrl = URL.createObjectURL(wav);
+      $('#mine-play').disabled = false;
+      status.textContent = `Suara siap (${((mine.endMs - mine.startMs) / 1000).toFixed(1).replace('.', ',')} dtk)`;
+      return wav;
+    },
+    (error) => {
+      if (!abort.signal.aborted) status.textContent = `Suara gagal: ${error.message}`;
+      return null;
+    },
+  );
+}
+
+/** After the range changes: record again once the user stops tapping. */
+function recordSoon() {
+  mine.abort?.abort();
+  mine.audio = null;
+  mine.waiting = true;
+  $('#mine-play').disabled = true;
+  $('#mine-audio-status').textContent = 'Menunggu…';
+  clearTimeout(mine.recordTimer);
+  mine.recordTimer = setTimeout(startRecording, 700);
+}
+
+for (const button of document.querySelectorAll('[data-range]')) {
+  button.addEventListener('click', () => {
+    const action = button.dataset.range;
+    if (action === 'prev' && mine.first > 0) mine.first -= 1;
+    if (action === 'next' && mine.last < state.cues.length - 1) mine.last += 1;
+    if (action === 'prev' || action === 'next') {
+      const lines = state.cues.slice(mine.first, mine.last + 1);
+      mine.startMs = cueStart(lines[0]);
+      mine.endMs = Math.max(...lines.map(cueEnd));
+      $('#mine-sentence').value = lines.map((cue) => cue.text).join('\n');
+    }
+    if (action === 'start-') mine.startMs = Math.max(0, mine.startMs - RANGE_STEP_MS);
+    if (action === 'start+') mine.startMs = Math.min(mine.endMs - RANGE_STEP_MS, mine.startMs + RANGE_STEP_MS);
+    if (action === 'end-') mine.endMs = Math.max(mine.startMs + RANGE_STEP_MS, mine.endMs - RANGE_STEP_MS);
+    if (action === 'end+') mine.endMs += RANGE_STEP_MS;
+    showRange();
+    recordSoon();
+  });
+}
+
+$('#mine-play').addEventListener('click', () => {
+  if (!mine.audioUrl) return;
+  preview.src = mine.audioUrl;
+  void preview.play();
+});
+
+async function showChoices() {
+  $('#sheet-choices').replaceChildren();
+  $('#sheet-status').hidden = false;
+  $('#sheet-status').textContent = 'Memeriksa kartu terakhir…';
   let last = null;
   try {
     last = await lastAddedNote();
@@ -435,58 +597,60 @@ async function openMiningSheet(index) {
     return;
   }
   setSheetStatus('');
-
   const choices = [];
   if (last) {
     const complete = choiceButton(
       `Lengkapi kartu terakhir: ${last.label.slice(0, 30)}`,
       last.hasPicture
         ? 'Kartu ini sudah punya gambar adegan; gambarnya akan diganti dan suaranya ditambah.'
-        : 'Tambahkan gambar adegan dan suara baris ini ke kartu yang baru saja kamu buat dari kamus.',
+        : 'Tambahkan gambar dan suara ini ke kartu yang baru saja kamu buat dari kamus.',
       !last.hasPicture,
     );
-    complete.addEventListener('click', () => runMining(cue, (media) => completeNote(last, media, cue.text, state.videoName)));
+    complete.addEventListener('click', () => saveMined((media, sentence) => completeNote(last, media, sentence, state.videoName)));
     choices.push(complete);
   }
   const sentence = choiceButton(
     'Buat kartu kalimat baru',
-    'Baris ini menjadi kartu baru (kalimat, gambar adegan, dan suara).',
+    'Kalimat ini menjadi kartu baru, dengan gambar dan suaranya.',
     !last || last.hasPicture,
   );
-  sentence.addEventListener('click', () => runMining(cue, (media) => addSentenceNote(media, cue.text, state.videoName)));
+  sentence.addEventListener('click', () => saveMined((media, text) => addSentenceNote(media, text, state.videoName)));
   choices.push(sentence);
   $('#sheet-choices').replaceChildren(...choices);
 }
 
-async function runMining(cue, save) {
+async function saveMined(save) {
   if (sheetBusy) return;
+  // One line for the card (Japanese needs no space where the subtitle had a line break).
+  const sentence = escapeHtml(
+    $('#mine-sentence')
+      .value.split('\n')
+      .map((line) => line.trim())
+      .join(''),
+  );
+  if (!sentence) {
+    setSheetStatus('Kalimatnya masih kosong.');
+    return;
+  }
   sheetBusy = true;
-  // Made during the tap, so Android lets it start.
-  const audioContext = new AudioContext();
   for (const b of document.querySelectorAll('.choice')) b.disabled = true;
   try {
-    const media = await captureLine({
-      mainVideo: video,
-      src: state.videoUrl,
-      startMs: cueStart(cue),
-      endMs: cueEnd(cue),
-      audioContext,
-      onStep: (step, progress) => {
-        if (step === 'picture') setSheetStatus('Mengambil gambar adegan…');
-        else setSheetStatus(`Merekam suara… ${Math.round((progress || 0) * 100)}%`);
-      },
-    });
+    if (!mine.audio) {
+      setSheetStatus('Menunggu suara selesai direkam…');
+      if (mine.waiting) startRecording(); // the range was just changed: record now
+      await mine.pictureReady; // recording starts after the picture
+      await mine.recording;
+    }
+    if (!mine.audio && !mine.picture) throw new Error('Gambar dan suara belum ada.');
     setSheetStatus('Menyimpan ke AnkiDroid…');
-    await save(media);
+    await save({ picture: mine.picture, audio: mine.audio }, sentence);
     sheetBusy = false;
     closeSheet();
-    toast('Kartu tersimpan di AnkiDroid ✓');
+    toast(mine.audio ? 'Kartu tersimpan di AnkiDroid ✓' : 'Kartu tersimpan (tanpa suara)');
   } catch (error) {
     sheetBusy = false;
     setSheetStatus(`Gagal: ${error.message}`);
     for (const b of document.querySelectorAll('.choice')) b.disabled = false;
-  } finally {
-    audioContext.close().catch(() => {});
   }
 }
 
