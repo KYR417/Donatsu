@@ -28,7 +28,7 @@ const state = {
   userScrolledAt: 0,
 };
 
-const settings = { size: 'm', speed: 1, subtitles: true, panel: true, syncMode: 'auto', ...loadSettings() };
+const settings = { size: 26, subtitleBg: 'dark', speed: 1, subtitles: true, panel: true, syncMode: 'auto', ...loadSettings() };
 
 function loadSettings() {
   try {
@@ -347,14 +347,33 @@ function applyPanel(open) {
 }
 $('#panel-button').addEventListener('click', () => applyPanel(!settings.panel));
 
+const SIZE_MIN = 14;
+const SIZE_MAX = 60;
+const OLD_SIZES = { s: 20, m: 26, l: 34 }; // settings saved by older versions
+
 function applySize(size) {
+  size = Math.round(Number(OLD_SIZES[size] ?? size) || 26);
+  size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
   settings.size = size;
-  body.classList.remove('size-s', 'size-m', 'size-l');
-  body.classList.add(`size-${size}`);
-  for (const b of document.querySelectorAll('[data-size]')) b.classList.toggle('selected', b.dataset.size === size);
+  body.style.setProperty('--subtitle-size', `${size}px`);
+  body.style.setProperty('--subtitle-size-chosen', `${size}px`);
+  $('#size-range').value = String(size);
+  $('#size-value').textContent = `${size} px`;
   saveSettings();
 }
-for (const b of document.querySelectorAll('[data-size]')) b.addEventListener('click', () => applySize(b.dataset.size));
+$('#size-range').addEventListener('input', () => applySize($('#size-range').value));
+for (const b of document.querySelectorAll('[data-size-step]')) {
+  b.addEventListener('click', () => applySize(settings.size + Number(b.dataset.sizeStep)));
+}
+
+function applySubtitleBackground(kind) {
+  settings.subtitleBg = ['dark', 'light', 'none'].includes(kind) ? kind : 'dark';
+  body.classList.remove('subtitle-bg-dark', 'subtitle-bg-light', 'subtitle-bg-none');
+  body.classList.add(`subtitle-bg-${settings.subtitleBg}`);
+  for (const b of document.querySelectorAll('[data-subtitle-bg]')) b.classList.toggle('selected', b.dataset.subtitleBg === settings.subtitleBg);
+  saveSettings();
+}
+for (const b of document.querySelectorAll('[data-subtitle-bg]')) b.addEventListener('click', () => applySubtitleBackground(b.dataset.subtitleBg));
 
 function applyOffset(ms) {
   state.offsetMs = Math.round(ms);
@@ -787,4 +806,5 @@ applySpeed(settings.speed);
 applySubtitlesVisible(settings.subtitles);
 applyPanel(settings.panel);
 applySize(settings.size);
+applySubtitleBackground(settings.subtitleBg);
 applyOffset(0);

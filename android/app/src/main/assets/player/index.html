@@ -105,11 +105,20 @@
             <p class="value">Geser: <span id="offset-value">0,0 dtk</span> <button id="offset-reset" class="link-button">Reset</button></p>
           </section>
           <section class="setting">
-            <h2>Ukuran subtitle</h2>
-            <div class="toggle-row" id="size-options">
-              <button class="toggle" data-size="s">Kecil</button>
-              <button class="toggle" data-size="m">Sedang</button>
-              <button class="toggle" data-size="l">Besar</button>
+            <h2>Tampilan subtitle</h2>
+            <div class="subtitle-sample-box"><span class="subtitle-sample scan-disable">字幕の見本です</span></div>
+            <p class="hint">Ukuran huruf</p>
+            <div class="size-row">
+              <button class="toggle size-step" data-size-step="-2" title="Perkecil">A−</button>
+              <input id="size-range" type="range" min="14" max="60" step="1" aria-label="Ukuran huruf subtitle" />
+              <button class="toggle size-step" data-size-step="2" title="Perbesar">A+</button>
+              <span id="size-value" class="size-value"></span>
+            </div>
+            <p class="hint">Latar di belakang tulisan</p>
+            <div class="toggle-row" id="background-options">
+              <button class="toggle" data-subtitle-bg="dark">Gelap</button>
+              <button class="toggle" data-subtitle-bg="light">Tipis</button>
+              <button class="toggle" data-subtitle-bg="none">Tanpa latar</button>
             </div>
           </section>
           <section class="setting">

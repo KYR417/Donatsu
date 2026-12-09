@@ -103,7 +103,7 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: con
   max-width: 100%;
   padding: 2px 10px;
   border-radius: 6px;
-  background: rgba(17, 24, 39, 0.72);
+  background: var(--subtitle-bg);
   color: #fff;
   font-size: var(--subtitle-size);
   line-height: 1.45;
@@ -112,11 +112,35 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: con
   text-shadow: 0 1px 3px #000;
 }
 body.subtitles-hidden .subtitle-overlay { display: none; }
-body.size-s { --subtitle-size: 20px; }
-body.size-l { --subtitle-size: 34px; }
-body.fullscreen.size-s { --subtitle-size: 24px; }
-body.fullscreen { --subtitle-size: 32px; }
-body.fullscreen.size-l { --subtitle-size: 42px; }
+/* --subtitle-size is set from the settings; fullscreen makes it a bit larger */
+body { --subtitle-bg: rgba(17, 24, 39, 0.72); }
+body.fullscreen { --subtitle-size: calc(var(--subtitle-size-chosen, 26px) * 1.25) !important; }
+body.subtitle-bg-light { --subtitle-bg: rgba(17, 24, 39, 0.35); }
+body.subtitle-bg-none { --subtitle-bg: transparent; }
+/* without a background the outline keeps the text readable on bright scenes */
+body.subtitle-bg-none .subtitle-text,
+body.subtitle-bg-none .subtitle-sample {
+  text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000, 0 2px 6px #000;
+}
+body.subtitle-bg-light .subtitle-text, body.subtitle-bg-light .subtitle-sample { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 1px 4px #000; }
+
+.subtitle-sample-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 70px;
+  margin: 6px 0 12px;
+  padding: 8px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #9ca3af, #4b5563 45%, #e5e7eb);
+  overflow: hidden;
+}
+.subtitle-sample { padding: 2px 10px; border-radius: 6px; background: var(--subtitle-bg); color: #fff; font-size: var(--subtitle-size); line-height: 1.45; text-shadow: 0 1px 3px #000; }
+.size-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.size-row input { flex: 1; min-width: 80px; accent-color: var(--blue-300); }
+.size-step { flex: none; min-width: 48px; }
+.size-value { flex: none; width: 48px; text-align: right; font-size: 14px; color: var(--gray-300); font-variant-numeric: tabular-nums; }
 
 /* "Tambang" button: top right of the video (away from the subtitle), while a line is on screen. */
 .stage-mine {

@@ -45,7 +45,9 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
-  dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, ukuran huruf, kecepatan.
+  dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf
+  14–60 px dengan penggeser atau A−/A+, latar Gelap / Tipis / Tanpa latar; tanpa latar tulisan
+  diberi garis tepi hitam supaya tetap terbaca). Pengaturan disimpan.
 - **Sinkron otomatis** (tombol "Sinkron" di samping kotak cari, atau tab Atur), seperti Entei:
   - *Subtitle video*: cocokkan dengan subtitle bawaan di dalam file MKV (bahasa apa saja, lagu
     pembuka/penutup diabaikan). Paling tepat; bisa menggeser bagian episode yang berbeda
