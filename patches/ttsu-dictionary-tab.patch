@@ -1,9 +1,9 @@
 diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
 new file mode 100644
-index 00000000..83c50aff
+index 00000000..620b10ec
 --- /dev/null
 +++ b/apps/web/src/lib/components/settings/settings-anki.svelte
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,291 @@
 +<script lang="ts">
 +  import { faSpinner } from '@fortawesome/free-solid-svg-icons';
 +  import { onMount } from 'svelte';
@@ -58,6 +58,14 @@ index 00000000..83c50aff
 +    ankiInstalled = status.installed;
 +    if (enabled && ankiInstalled) {
 +      await loadAnkiLists();
++      if (model === ANIMEAPP_MODEL) {
++        // A newer app version may have added fields to our note type: fill them in too.
++        const setup = await yomitan.anki('animeappSetup');
++        const current = Object.keys(cardFormat?.fields ?? {});
++        if (setup.fields.some((name: string) => !current.includes(name))) {
++          await chooseCardType(deck, model, setup.fields);
++        }
++      }
 +    }
 +    ready = true;
 +  }
@@ -106,8 +114,9 @@ index 00000000..83c50aff
 +          const setup = await yomitan.anki('animeappSetup');
 +          await chooseCardType(setup.deck, setup.model, setup.fields);
 +        } else if (model === ANIMEAPP_MODEL) {
-+          // Refreshes the card style of our note type.
-+          await yomitan.anki('animeappSetup');
++          // Refreshes the card look and fields of our note type.
++          const setup = await yomitan.anki('animeappSetup');
++          await chooseCardType(deck, model, setup.fields);
 +        }
 +        await loadAnkiLists();
 +      }
@@ -171,17 +180,33 @@ index 00000000..83c50aff
 +    model = newModel;
 +  }
 +
-+  /** Same idea as Yomitan's own guess, by field name. Audio stays empty: it needs the internet. */
++  /**
++   * Same idea as Yomitan's own guess, by field name (also JP Mining Note's names). Audio stays
++   * empty: word audio needs the internet, and the Player fills in the sentence audio and picture.
++   */
 +  function defaultFieldValue(fieldName: string, index: number): string {
 +    const name = fieldName.toLowerCase().replace(/[-_ ]+/g, '');
 +    const rules: [string, string[]][] = [
-+      ['{furigana-plain}', ['furigana', 'expressionfurigana', 'termfurigana', 'wordfurigana']],
-+      ['{expression}', ['expression', 'word', 'term', 'phrase', 'front', 'vocab', 'vocabulary']],
-+      ['{reading}', ['reading', 'expressionreading', 'termreading', 'wordreading', 'kana']],
-+      ['{glossary-no-dictionary}', ['glossary', 'meaning', 'definition', 'back']],
-+      ['{sentence}', ['sentence', 'examplesentence', 'context']],
++      [
++        '{furigana-plain}',
++        ['furigana', 'expressionfurigana', 'termfurigana', 'wordfurigana', 'wordreading']
++      ],
++      ['{expression}', ['key', 'expression', 'word', 'term', 'phrase', 'front', 'vocab', 'vocabulary']],
++      ['{reading}', ['reading', 'expressionreading', 'termreading', 'kana', 'wordreadinghiragana']],
++      // The first dictionary's entry; the other dictionaries go to "Extra Definitions".
++      [
++        '{glossary-first-no-dictionary}',
++        ['glossary', 'meaning', 'definition', 'back', 'primarydefinition', 'maindefinition']
++      ],
++      ['{glossary}', ['extradefinitions', 'otherdefinitions']],
++      // The sentence with the looked-up word in bold (highlighted on the card).
++      ['{cloze-prefix}<b>{cloze-body}</b>{cloze-suffix}', ['sentence', 'examplesentence', 'context']],
 +      ['{dictionary}', ['dictionary', 'dict']],
-+      ['{pitch-accents}', ['pitch', 'pitchaccent', 'pitchaccents', 'pitchpattern']]
++      ['{pitch-accents}', ['pitch', 'pitchaccent', 'pitchaccents', 'pitchpattern', 'wordpitch']],
++      ['{pitch-accent-graphs}', ['pitchgraph', 'pitchgraphs', 'pagraphs']],
++      ['{pitch-accent-positions}', ['papositions', 'pitchposition', 'pitchpositions']],
++      ['{frequencies}', ['extrainfo', 'frequency', 'frequencies', 'frequenciesstylized']],
++      ['{tags}', ['yomichanwordtags', 'wordtags']]
 +    ];
 +    for (const [marker, names] of rules) {
 +      if (names.includes(name)) return marker;

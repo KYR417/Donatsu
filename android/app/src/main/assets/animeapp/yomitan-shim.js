@@ -865,5 +865,23 @@
         anki: animeappAnki,
       }),
     });
+
+    // AnimeApp's own Yomitan defaults, set once: look up Japanese text only. Otherwise tapping
+    // Latin text, like the Player's buttons, finds "a" → あ. Users can turn it back on in Yomitan's
+    // settings. Each page (Reader, Player) has its own Yomitan backend with its own copy of the
+    // options, so each page sets it once.
+    const DEFAULTS_KEY = 'animeapp.yomitanDefaults';
+    if (localStorage.getItem(DEFAULTS_KEY) !== '1') {
+      const applyDefaults = async () => {
+        const full = await window.animeappYomitan.api('optionsGetFull');
+        const targets = full.profiles.map((_, i) => ({
+          action: 'set', scope: 'global', path: `profiles[${i}].options.scanning.alphanumeric`, value: false,
+        }));
+        await window.animeappYomitan.api('modifySettings', { targets, source: 'animeapp-defaults' });
+        localStorage.setItem(DEFAULTS_KEY, '1');
+      };
+      const run = () => applyDefaults().catch((error) => log('defaults failed', error));
+      if (identity) run(); else identityWaiters.push(run);
+    }
   }
 })();

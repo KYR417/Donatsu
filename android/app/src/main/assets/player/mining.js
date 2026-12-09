@@ -270,6 +270,8 @@ export async function addSentenceNote(media, sentence, baseName) {
   if (fields.sentence) values[fields.sentence] = sentence;
   if (fields.picture) values[fields.picture] = stored.img;
   if (fields.audio) values[fields.audio] = stored.sound;
+  // Shows the sentence (not a single word) on the front of the card.
+  if (setup.fields.includes('IsSentenceCard')) values.IsSentenceCard = '1';
   return anki('addNote', {
     note: {
       deckName: setup.deck,

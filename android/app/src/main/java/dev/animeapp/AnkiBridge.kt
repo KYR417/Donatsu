@@ -174,19 +174,21 @@ class AnkiBridge(
             modelByName(DEFAULT_MODEL)
         }
         val modelUri = Uri.withAppendedPath(MODELS_URI, model.id.toString())
-        // Keep the card style of an older AnimeApp note type up to date.
-        runCatching {
-            val css = ContentValues().apply { put("css", cardCss()) }
-            resolver.update(modelUri, css, null, null)
-        }
-        // Older AnimeApp note types have no Picture field: add it and show it on the card.
-        if ("Picture" !in model.fields) {
+        // Older AnimeApp note types miss some fields: add them (at the end, the API cannot reorder).
+        for (name in DEFAULT_FIELDS - model.fields.toSet()) {
             runCatching {
-                resolver.insert(Uri.withAppendedPath(modelUri, "fields"), ContentValues().apply { put("field_name", "Picture") })
-                val template = ContentValues().apply { put("answer_format", CARD_BACK) }
-                resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
-            }.onFailure { Log.w("AnkiBridge", "could not add the Picture field", it) }
+                resolver.insert(Uri.withAppendedPath(modelUri, "fields"), ContentValues().apply { put("field_name", name) })
+            }.onFailure { Log.w("AnkiBridge", "could not add the $name field", it) }
         }
+        // Keep the card look of an older AnimeApp note type up to date.
+        runCatching {
+            resolver.update(modelUri, ContentValues().apply { put("css", cardCss()) }, null, null)
+            val template = ContentValues().apply {
+                put("question_format", CARD_FRONT)
+                put("answer_format", CARD_BACK)
+            }
+            resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
+        }.onFailure { Log.w("AnkiBridge", "could not update the card look", it) }
         val fields = models().firstOrNull { it.id == model.id }?.fields ?: model.fields
         return JSONObject()
             .put("deck", DEFAULT_DECK)
@@ -439,32 +441,92 @@ class AnkiBridge(
         private const val PREF_FONT_FILE = "font_file_"
         const val DEFAULT_DECK = "AnimeApp"
         const val DEFAULT_MODEL = "AnimeApp Japanese"
-        private val DEFAULT_FIELDS = listOf("Word", "Reading", "Furigana", "Meaning", "Sentence", "Picture", "Audio")
-        private const val CARD_FRONT = "<div class=\"word\">{{Word}}</div>"
-        private const val CARD_BACK =
-            "{{#Furigana}}<div class=\"word\">{{furigana:Furigana}}</div>{{/Furigana}}\n" +
-            "{{^Furigana}}<div class=\"word\">{{Word}}</div><div class=\"reading\">{{Reading}}</div>{{/Furigana}}\n" +
-            "<hr id=\"answer\">\n" +
-            "<div class=\"meaning\">{{Meaning}}</div>\n" +
-            "{{#Sentence}}<div class=\"sentence\">{{Sentence}}</div>{{/Sentence}}\n" +
-            // Picture: a still from the video (cards made in the Player).
-            "{{#Picture}}<div class=\"picture\">{{Picture}}</div>{{/Picture}}\n" +
-            "{{Audio}}"
-        private const val CARD_CSS = ".card { font-family: sans-serif; font-size: 20px; text-align: center; " +
-            "color: black; background-color: white; }\n" +
-            ".word { font-size: 42px; margin: 12px 0; }\n" +
-            ".reading { font-size: 22px; color: #555; }\n" +
-            ".meaning { text-align: left; margin-top: 12px; }\n" +
-            ".sentence { text-align: left; margin-top: 16px; color: #444; font-size: 18px; }\n" +
-            ".nightMode .reading, .nightMode .sentence { color: #bbb; }\n" +
-            ".picture { margin-top: 16px; }\n" +
-            ".picture img { max-width: 100%; height: auto; border-radius: 6px; }\n" +
-            // Dictionary entries repeat the word at the top and end with long lists of related
-            // words (e.g. 明鏡国語辞典). The card already shows the word, so keep only the meaning.
-            ".meaning [data-sc-class~=\"head\"], .meaning [data-sc-class~=\"ruigo-items\"] { display: none; }\n" +
-            ".meaning ol { padding-left: 1.2em; }\n" +
-            // "Gaiji" are dictionary symbols drawn as small pictures (e.g. the 注意 mark): one letter big.
-            ".meaning [data-sc-class~=\"gaiji\"] > a > span { font-size: inherit !important; " +
-            "width: 1.1em !important; vertical-align: -0.15em !important; }"
+        // Fields: Audio is the sentence's sound and Picture a still from the video (both from the
+        // Player). IsSentenceCard is filled in for the Player's sentence cards.
+        private val DEFAULT_FIELDS = listOf(
+            "Word", "Reading", "Furigana", "Meaning", "Sentence", "Picture", "Audio",
+            "PitchAccent", "PitchGraph", "WordAudio", "ExtraDefinitions", "ExtraInfo", "IsSentenceCard",
+        )
+
+        // The card look follows JP Mining Note: the word (or sentence) alone on the front; on the
+        // back a box with reading, pitch accent and sound (with the scene picture beside it), the
+        // sentence with the word highlighted, the main definition, and folded extras.
+        private val CARD_FRONT = """
+            {{#IsSentenceCard}}<div class="front sentence-front">{{Sentence}}</div>{{/IsSentenceCard}}
+            {{^IsSentenceCard}}<div class="front">{{Word}}</div>{{/IsSentenceCard}}
+        """.trimIndent()
+
+        private val CARD_BACK = """
+            {{FrontSide}}
+            <hr class="answer-line">
+            <div class="info">
+              <div class="box word-box">
+                {{^IsSentenceCard}}
+                  {{#Furigana}}<div class="word">{{furigana:Furigana}}</div>{{/Furigana}}
+                  {{^Furigana}}<div class="reading">{{Reading}}</div><div class="word">{{Word}}</div>{{/Furigana}}
+                {{/IsSentenceCard}}
+                {{#PitchAccent}}<div class="pitch">{{PitchAccent}}</div>{{/PitchAccent}}
+                {{#PitchGraph}}<div class="pitch-graph">{{PitchGraph}}</div>{{/PitchGraph}}
+                <div class="sounds">{{WordAudio}}{{Audio}}</div>
+              </div>
+              {{#Picture}}<div class="box picture">{{Picture}}</div>{{/Picture}}
+            </div>
+            {{^IsSentenceCard}}{{#Sentence}}<div class="sentence">{{Sentence}}</div>{{/Sentence}}{{/IsSentenceCard}}
+            {{#Meaning}}<div class="definition">{{Meaning}}</div>{{/Meaning}}
+            {{#ExtraDefinitions}}<details class="extra extra-definitions"><summary>Extra Definitions</summary><div class="extra-body">{{ExtraDefinitions}}</div></details>{{/ExtraDefinitions}}
+            {{#ExtraInfo}}<details class="extra"><summary>Extra Info</summary><div class="extra-body">{{ExtraInfo}}</div></details>{{/ExtraInfo}}
+        """.trimIndent()
+
+        private val CARD_CSS = """
+            .card { font-family: "Noto Serif CJK JP", "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+              font-size: 20px; text-align: center; color: #1f2937; background-color: #f5f5f5;
+              margin: 0; padding: 0 12px 24px; line-height: 1.5; }
+            .card.nightMode, .card.night_mode, .night_mode .card { color: #f2f2f2; background-color: #2c2c2c; }
+            .front { font-size: 64px; line-height: 1.25; padding: 16px 0 8px; }
+            .front.sentence-front { font-size: 30px; line-height: 1.6; }
+            .front b { font-weight: inherit; }
+            hr.answer-line { border: 0; border-top: 1px solid currentColor; opacity: .85; margin: 0 -12px 16px; }
+            .info { display: flex; justify-content: center; align-items: stretch; gap: 16px; flex-wrap: wrap;
+              max-width: 900px; margin: 0 auto; }
+            .box { flex: 1 1 280px; max-width: 440px; border-radius: 6px; padding: 12px;
+              background: #e9e9e9; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+            .nightMode .box, .night_mode .box { background: #262626; }
+            .info .box:only-child { max-width: 860px; }
+            .word { font-size: 44px; line-height: 1.3; }
+            .word ruby rt, .reading { font-size: 22px; }
+            .pitch { font-family: sans-serif; font-size: 20px; margin-top: 8px; }
+            .pitch ol, .pitch-graph ol { list-style: none; padding: 0; margin: 0; }
+            .pitch-graph { margin-top: 2px; }
+            .pitch-graph svg { height: 30px; }
+            .sounds { margin-top: 6px; }
+            .picture { padding: 0; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+            .picture img { display: block; max-width: 100%; max-height: 260px; object-fit: contain; }
+            .sentence { font-size: 26px; line-height: 1.6; margin: 18px auto 10px; max-width: 860px; }
+            .sentence b, .sentence-front b { color: #b45309; font-weight: bold; }
+            .nightMode .sentence b, .night_mode .sentence b,
+            .nightMode .sentence-front b, .night_mode .sentence-front b { color: #f3ee9c; }
+            .definition, .extra { font-family: sans-serif; text-align: left; max-width: 860px;
+              margin-left: auto; margin-right: auto; }
+            .definition { font-size: 18px; font-weight: 500; border-left: 5px solid #9ca3af; border-radius: 2px;
+              background: #ececec; padding: 8px 14px; margin-top: 10px; margin-bottom: 14px; }
+            .nightMode .definition, .night_mode .definition { background: #262626; border-left-color: #d1d5db; }
+            .definition ol, .extra ol { padding-left: 1.4em; margin: 4px 0; }
+            .extra { font-size: 16px; margin-top: 6px; margin-bottom: 6px; }
+            .extra summary { text-align: center; cursor: pointer; font-weight: 600; }
+            .extra-body { padding: 8px 14px; margin-top: 6px; border-left: 5px solid #9ca3af; background: #ececec; }
+            .nightMode .extra-body, .night_mode .extra-body { background: #262626; }
+            /* Extra Definitions holds every dictionary's entry: the first is already shown above,
+               so hide it, and hide the whole fold when there is nothing else. */
+            .extra-definitions .yomitan-glossary > ol > li:first-of-type { display: none; }
+            .extra-definitions:not(:has(.yomitan-glossary > ol > li:nth-of-type(2))) { display: none; }
+            .extra ul { padding-left: 1.2em; margin: 4px 0; }
+            /* Dictionary entries repeat the word at the top and end with long lists of related
+               words (e.g. 明鏡国語辞典). The card already shows the word, so keep only the meaning. */
+            .definition [data-sc-class~="head"], .definition [data-sc-class~="ruigo-items"],
+            .extra [data-sc-class~="head"], .extra [data-sc-class~="ruigo-items"] { display: none; }
+            /* "Gaiji" are dictionary symbols drawn as small pictures (e.g. the 注意 mark): one letter big. */
+            [data-sc-class~="gaiji"] > a > span { font-size: inherit !important;
+              width: 1.1em !important; vertical-align: -0.15em !important; }
+        """.trimIndent()
     }
 }

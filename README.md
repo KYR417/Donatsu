@@ -55,9 +55,24 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
 AnkiDroid harus terpasang di HP. Nyalakan di ttsu: Settings → Dictionary → Add to AnkiDroid.
 Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
-jenis kartu "AnimeApp Japanese" (Word, Reading, Furigana, Meaning, Sentence, Picture, Audio).
-Dari Reader, kolom Picture dan Audio kosong (audio kamus butuh internet). Dari Player, keduanya
-bisa diisi gambar adegan dan suara dari video.
+jenis kartu "AnimeApp Japanese".
+
+Tampilan kartunya meniru JP Mining Note dan ikut mode terang/gelap Anki:
+- Depan: kata saja (kartu kalimat dari Player: kalimatnya).
+- Belakang: kotak berisi cara baca (furigana), aksen nada (teks dan grafik), dan tombol suara.
+  Gambar adegan ada di sebelahnya. Di bawahnya kalimat dengan kata yang dicari disorot,
+  definisi utama (kamus pertama), lalu lipatan "Extra Definitions" (kamus lain) dan
+  "Extra Info" (frekuensi).
+
+Kolom: Word, Reading, Furigana, Meaning, Sentence, Picture, Audio, PitchAccent, PitchGraph,
+WordAudio, ExtraDefinitions, ExtraInfo, IsSentenceCard. Jenis kartu lama otomatis mendapat
+kolom baru. Aksen nada dan frekuensi hanya terisi kalau kamus aksen nada/frekuensi dipasang di
+Yomitan. Dari Reader, Picture dan Audio kosong (suara kata butuh internet); dari Player, keduanya
+diisi gambar adegan dan suara kalimat dari video.
+
+Kalau memakai jenis kartu sendiri (mis. JP Mining Note), kolom dengan nama yang dikenal
+(Key, Word, WordReading, PrimaryDefinition, Sentence, PAGraphs, Picture, SentenceAudio, …)
+terisi otomatis.
 
 ## Lisensi
 
