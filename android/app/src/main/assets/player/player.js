@@ -94,8 +94,8 @@ function loadVideo(file, url = null) {
   applyOffset(0);
   cancelSync();
   void describeSyncSource();
-  $('#media-name').textContent = file.name;
-  document.title = file.name;
+  $('#media-name').textContent = state.videoName;
+  document.title = state.videoName;
   video.src = state.videoUrl;
   video.playbackRate = settings.speed;
   // Opening from the list: the phone's Back button comes back to the list.
