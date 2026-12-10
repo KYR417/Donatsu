@@ -258,62 +258,15 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
     }
 
     companion object {
-        private const val TOP_BAR = "animeapp-top-bar"
-        private const val TOP_LABEL = "animeapp-top-label"
-        private const val TOP_ICON = "animeapp-top-icon"
-
         /** Colours the Player page made by [playerPage] for the current theme. */
         fun applyTheme(playerPage: View, palette: AppTheme.Palette) {
             playerPage.setBackgroundColor(palette.page)
-            playerPage.findViewWithTag<View>(TOP_BAR)?.setBackgroundColor(palette.bar)
-            playerPage.findViewWithTag<TextView>(TOP_LABEL)?.setTextColor(palette.text)
-            playerPage.findViewWithTag<ImageView>(TOP_ICON)?.imageTintList = ColorStateList.valueOf(palette.text)
         }
 
-        /** The Player page: a top bar with "Local media", and asbplayer ([content]) below. */
-        fun playerPage(context: Context, content: View, onLocalMedia: () -> Unit): View {
-            val density = context.resources.displayMetrics.density
-            fun dp(value: Int) = (value * density).toInt()
-
-            val topBar = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                tag = TOP_BAR
-                elevation = dp(4).toFloat()
-                setPadding(dp(8), 0, dp(8), 0)
+        /** The Player page: the Player WebView filling the page (adding a video is in its + button). */
+        fun playerPage(context: Context, content: View): View =
+            FrameLayout(context).apply {
+                addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }
-            val localMedia = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Local media"
-                setPadding(dp(10), 0, dp(14), 0)
-                val ripple = TypedValue()
-                context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
-                setBackgroundResource(ripple.resourceId)
-                addView(
-                    ImageView(context).apply {
-                        setImageResource(R.drawable.ic_local_media)
-                        tag = TOP_ICON
-                    },
-                    LinearLayout.LayoutParams(dp(26), dp(26)),
-                )
-                addView(TextView(context).apply {
-                    text = "Local media"
-                    tag = TOP_LABEL
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    setPadding(dp(10), 0, 0, 0)
-                })
-            }
-            topBar.addView(localMedia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
-            localMedia.setOnClickListener { onLocalMedia() }
-
-            return LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
-                addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            }
-        }
     }
 }

@@ -1,0 +1,450 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index b0b016b5..9591497e 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -387,3 +387,12 @@ body.animeapp-dark-ui option { background-color: var(--aa-base); color: var(--aa
+ body.animeapp-dark-ui .bg-slate-300 { background-color: #374151; }
+ body.animeapp-dark-ui .bg-slate-200 { background-color: #1f2937; }
+ body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: #93c5fd; }
++
++/* AnimeApp: the "book selected" layer over a cover stays see-through (the remap above
++   would make it an opaque glass panel that hides the cover). */
++body.animeapp-dark-ui [title='Book selected'].bg-gray-700 {
++  background-color: rgba(15, 23, 42, 0.35);
++  backdrop-filter: none;
++  border-radius: 0.375rem;
++  box-shadow: inset 0 0 0 3px var(--aa-accent);
++}
+diff --git a/apps/web/src/lib/components/animeapp-speed-dial.svelte b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+new file mode 100644
+index 00000000..d533dc42
+--- /dev/null
++++ b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+@@ -0,0 +1,189 @@
++<script lang="ts" context="module">
++  import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
++
++  export interface SpeedDialAction {
++    label: string;
++    icon: IconDefinition;
++    run: () => void;
++  }
++</script>
++
++<script lang="ts">
++  import { faPlus } from '@fortawesome/free-solid-svg-icons';
++  import Fa from 'svelte-fa';
++
++  // AnimeApp: a round + button at the bottom right that fans out actions (same look as the
++  // Player's speed dial, assets/player/speed-dial.css). Actions are listed top to bottom; the
++  // last one sits nearest the + button.
++  export let actions: SpeedDialAction[] = [];
++
++  let open = false;
++
++  function choose(action: SpeedDialAction) {
++    open = false;
++    action.run();
++  }
++</script>
++
++<div class="aa-speed-dial" class:open>
++  <div
++    class="aa-scrim"
++    role="presentation"
++    on:click={() => (open = false)}
++    on:keyup={() => {}}
++  />
++  <ul class="aa-actions">
++    {#each actions as action, index (action.label)}
++      <li style="--delay-in: {(actions.length - 1 - index) * 35}ms; --delay-out: {index * 20}ms">
++        <button type="button" on:click={() => choose(action)}>
++          <span class="aa-label">{action.label}</span>
++          <span class="aa-mini"><Fa icon={action.icon} /></span>
++        </button>
++      </li>
++    {/each}
++  </ul>
++  <button
++    type="button"
++    class="aa-fab"
++    title="Tambah"
++    aria-expanded={open}
++    on:click={() => (open = !open)}
++  >
++    <span class="aa-fab-icon"><Fa icon={faPlus} /></span>
++  </button>
++</div>
++
++<style>
++  .aa-speed-dial {
++    --sd-accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a5b4fc 55%, #c4b5fd 100%);
++    --sd-accent-ink: #0b1020;
++    --sd-glow: rgba(139, 92, 246, 0.45);
++    --sd-surface: rgba(17, 22, 42, 0.92);
++    --sd-scrim: rgba(2, 6, 23, 0.45);
++    position: fixed;
++    right: 20px;
++    bottom: 20px;
++    z-index: 30;
++    display: flex;
++    flex-direction: column;
++    align-items: flex-end;
++    gap: 14px;
++  }
++  :global(html[data-animeapp-theme='light']) .aa-speed-dial {
++    --sd-accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #a855f7 100%);
++    --sd-accent-ink: #fff;
++    --sd-glow: rgba(99, 102, 241, 0.4);
++    --sd-surface: rgba(255, 255, 255, 0.95);
++    --sd-scrim: rgba(15, 23, 42, 0.18);
++  }
++
++  .aa-scrim {
++    position: fixed;
++    inset: 0;
++    z-index: -1;
++    background: var(--sd-scrim);
++    opacity: 0;
++    pointer-events: none;
++    transition: opacity 0.22s ease;
++  }
++  .open .aa-scrim {
++    opacity: 1;
++    pointer-events: auto;
++  }
++
++  .aa-actions {
++    list-style: none;
++    margin: 0;
++    padding: 0 4px 0 0;
++    display: flex;
++    flex-direction: column;
++    align-items: flex-end;
++    gap: 12px;
++    pointer-events: none;
++  }
++  .open .aa-actions {
++    pointer-events: auto;
++  }
++  .aa-actions li {
++    opacity: 0;
++    transform: translateY(14px) scale(0.85);
++    transform-origin: right center;
++    transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
++    transition-delay: var(--delay-out);
++  }
++  .open .aa-actions li {
++    opacity: 1;
++    transform: none;
++    transition-duration: 0.2s, 0.32s;
++    transition-delay: var(--delay-in);
++  }
++
++  .aa-actions button {
++    display: flex;
++    align-items: center;
++    gap: 12px;
++    transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
++  }
++  .aa-actions button:active {
++    transform: scale(0.95);
++  }
++  .aa-label {
++    padding: 8px 14px;
++    border-radius: 9999px;
++    background: var(--sd-surface);
++    border: 1px solid var(--aa-border, rgba(148, 163, 184, 0.22));
++    color: var(--aa-text, #f1f5f9);
++    font-size: 15px;
++    font-weight: 500;
++    white-space: nowrap;
++    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
++  }
++  .aa-mini {
++    width: 48px;
++    height: 48px;
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    border-radius: 50%;
++    background: var(--sd-surface);
++    border: 1px solid var(--aa-border, rgba(148, 163, 184, 0.22));
++    color: var(--aa-accent, #93c5fd);
++    font-size: 20px;
++    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
++  }
++
++  .aa-fab {
++    width: 60px;
++    height: 60px;
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    border-radius: 20px;
++    background: var(--sd-accent-gradient);
++    color: var(--sd-accent-ink);
++    font-size: 24px;
++    box-shadow: 0 10px 26px var(--sd-glow), 0 2px 6px rgba(0, 0, 0, 0.25);
++    transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), border-radius 0.25s ease;
++  }
++  .aa-fab:active {
++    transform: scale(0.92);
++  }
++  .aa-fab-icon {
++    display: inline-flex;
++    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
++  }
++  .open .aa-fab {
++    border-radius: 50%;
++  }
++  .open .aa-fab-icon {
++    transform: rotate(45deg);
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    .aa-actions li,
++    .aa-fab-icon {
++      transition-duration: 1ms !important;
++      transition-delay: 0ms !important;
++    }
++  }
++</style>
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index 9edae329..c44d478e 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -18,8 +18,38 @@
+     removeBookClick: {
+       id: number;
+     };
++    bookLongPress: {
++      id: number;
++    };
+   }>();
+ 
++  // AnimeApp: holding a book starts choosing books (the shelf has no top bar).
++  const LONG_PRESS_MS = 450;
++  let pressTimer = 0;
++  let pressStart = { x: 0, y: 0 };
++  let swallowClick = false;
++
++  function startPress(id: number, event: PointerEvent) {
++    clearTimeout(pressTimer);
++    pressStart = { x: event.clientX, y: event.clientY };
++    pressTimer = window.setTimeout(() => {
++      swallowClick = true;
++      dispatch('bookLongPress', { id });
++    }, LONG_PRESS_MS);
++  }
++  function movePress(event: PointerEvent) {
++    if (Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > 10) clearTimeout(pressTimer);
++  }
++  function endPress() {
++    clearTimeout(pressTimer);
++  }
++  function swallowClickAfterPress(event: MouseEvent) {
++    if (!swallowClick) return;
++    swallowClick = false;
++    event.stopPropagation();
++    event.preventDefault();
++  }
++
+   let hoveringBookId: number | undefined;
+ 
+   function onBookCardClick(id: number) {
+@@ -37,6 +67,13 @@
+       role="banner"
+       class="relative"
+       class:opacity-60={bookCard.isPlaceholder}
++      style="-webkit-touch-callout: none; user-select: none;"
++      on:pointerdown={(event) => startPress(bookCard.id, event)}
++      on:pointermove={movePress}
++      on:pointerup={endPress}
++      on:pointercancel={endPress}
++      on:contextmenu|preventDefault
++      on:click|capture={swallowClickAfterPress}
+       on:mouseenter={() => (hoveringBookId = bookCard.id)}
+       on:mouseleave={() => (hoveringBookId = undefined)}
+     >
+diff --git a/apps/web/src/lib/components/settings/settings-content.svelte b/apps/web/src/lib/components/settings/settings-content.svelte
+index d8e513a2..58d9ff37 100644
+--- a/apps/web/src/lib/components/settings/settings-content.svelte
++++ b/apps/web/src/lib/components/settings/settings-content.svelte
+@@ -56,6 +56,7 @@
+   import { map } from 'rxjs';
+   import Fa from 'svelte-fa';
+   import { onDestroy } from 'svelte';
++  import SettingsShelf from '$lib/components/settings/settings-shelf.svelte';
+ 
+   export let selectedTheme: string;
+ 
+@@ -497,6 +498,7 @@
+ 
+ <div class="grid grid-cols-1 items-center sm:grid-cols-2 sm:gap-6 lg:md:gap-8 lg:grid-cols-3">
+   {#if activeSettings === 'Reader'}
++    <SettingsShelf />
+     <div class="lg:col-span-2">
+       <SettingsItemGroup title="Theme">
+         <ButtonToggleGroup
+diff --git a/apps/web/src/lib/components/settings/settings-shelf.svelte b/apps/web/src/lib/components/settings/settings-shelf.svelte
+new file mode 100644
+index 00000000..18da1952
+--- /dev/null
++++ b/apps/web/src/lib/components/settings/settings-shelf.svelte
+@@ -0,0 +1,60 @@
++<script lang="ts">
++  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
++  import { SortDirection } from '$lib/data/sort-types';
++  import { storageSource$ } from '$lib/data/storage/storage-view';
++  import { booklistSortOptions$ } from '$lib/data/store';
++
++  // AnimeApp: the book shelf's sort order (the shelf has no top bar, so it lives here, in the
++  // User tab). The Reader picks up the change by itself (storage event).
++
++  const selectClasses =
++    'mt-1 block w-full bg-background-color border-0 border-b-2 border-gray-400/50 px-0.5 focus:ring-0 focus:border-black text-lg';
++
++  const properties = [
++    { value: 'lastBookOpen', label: 'Terakhir dibaca' },
++    { value: 'id', label: 'Waktu ditambahkan' },
++    { value: 'title', label: 'Judul' },
++    { value: 'progress', label: 'Progres baca' },
++    { value: 'characters', label: 'Jumlah karakter' },
++    { value: 'lastBookModified', label: 'Terakhir diperbarui' }
++  ];
++
++  $: current = $booklistSortOptions$[$storageSource$] ?? {
++    property: 'lastBookOpen',
++    direction: SortDirection.DESC
++  };
++  $: textual = current.property === 'title';
++
++  function setDirection(value: string) {
++    update(current.property, value as SortDirection);
++  }
++
++  function update(property: string, direction: SortDirection) {
++    booklistSortOptions$.next({
++      ...$booklistSortOptions$,
++      [$storageSource$]: { property, direction } as any
++    });
++  }
++</script>
++
++<div id="animeapp-shelf" class="scroll-mt-16 sm:col-span-2 lg:col-span-3">
++  <SettingsItemGroup title="Urutan rak buku">
++    <select
++      class={selectClasses}
++      value={current.property}
++      on:change={(event) => update(event.currentTarget.value, current.direction)}
++    >
++      {#each properties as property (property.value)}
++        <option value={property.value}>{property.label}</option>
++      {/each}
++    </select>
++    <select
++      class="{selectClasses} mt-4"
++      value={current.direction}
++      on:change={(event) => setDirection(event.currentTarget.value)}
++    >
++      <option value={SortDirection.DESC}>{textual ? 'Z ke A' : 'Terbaru / terbanyak dulu'}</option>
++      <option value={SortDirection.ASC}>{textual ? 'A ke Z' : 'Terlama / tersedikit dulu'}</option>
++    </select>
++  </SettingsItemGroup>
++</div>
+diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+index 6a5f1b38..7c1a157c 100644
+--- a/apps/web/src/routes/manage/+page.svelte
++++ b/apps/web/src/routes/manage/+page.svelte
+@@ -4,6 +4,8 @@
+   import BookCardList from '$lib/components/book-card/book-card-list.svelte';
+   import type { BookCardProps } from '$lib/components/book-card/book-card-props';
+   import BookManagerHeader from '$lib/components/book-card/book-manager-header.svelte';
++  import SpeedDial, { type SpeedDialAction } from '$lib/components/animeapp-speed-dial.svelte';
++  import { faBook, faBookOpenReader, faFileArrowUp, faFileZipper } from '@fortawesome/free-solid-svg-icons';
+   import BookExportDialog from '$lib/components/book-export/book-export-dialog.svelte';
+   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+   import ExternalReadDialog from '$lib/components/external-read-dialog.svelte';
+@@ -156,6 +158,31 @@
+     return sortDiff;
+   }
+ 
++  // AnimeApp: the shelf's + button and choosing books by holding one.
++  let animeappFileInput: HTMLInputElement;
++  let animeappBackupInput: HTMLInputElement;
++  $: showShelfHeader = selectMode || !!replicationToProgress;
++  $: speedDialActions = [
++    {
++      label: 'Pengaturan Yomitan',
++      icon: faBook,
++      // ttsu's Dictionary settings: the app opens them in the User tab.
++      run: () => (window.location.href = '/settings?tab=Dictionary')
++    },
++    { label: 'Impor cadangan (ZIP)', icon: faFileZipper, run: () => animeappBackupInput.click() },
++    ...($currentBookId$
++      ? [{ label: 'Lanjut baca', icon: faBookOpenReader, run: backToCurrentBook }]
++      : []),
++    { label: 'Tambah buku', icon: faFileArrowUp, run: () => animeappFileInput.click() }
++  ] as SpeedDialAction[];
++
++  function onBookLongPress(bookId: number) {
++    if (selectMode) return;
++    navigator.vibrate?.(20);
++    selectMode = true;
++    onBookClick(bookId);
++  }
++
+   async function onBookClick(bookId: number) {
+     if (!operationAllowed()) {
+       return;
+@@ -685,6 +712,24 @@
+ 
+ {$replicator$ ?? ''}
+ 
++<!-- AnimeApp: no top bar on the shelf. It only shows while choosing books (hold a book to
++     start) or while importing / exporting; adding books is in the + button. -->
++<input
++  hidden
++  multiple
++  type="file"
++  accept="application/epub+zip,.epub,.htmlz,plain/text,.txt"
++  use:inputFile={onFilesChange}
++  bind:this={animeappFileInput}
++/>
++<input
++  hidden
++  type="file"
++  accept=".zip,application/zip"
++  use:inputFile={(files) => files[0] && onImportBackup(files[0])}
++  bind:this={animeappBackupInput}
++/>
++{#if showShelfHeader}
+ <div class="elevation-4 fixed inset-x-0 top-0 z-10">
+   <BookManagerHeader
+     hasBookOpened={!!$currentBookId$}
+@@ -719,11 +764,15 @@
+     on:importBackup={(ev) => onImportBackup(ev.detail)}
+   />
+ </div>
++{/if}
++{#if !showShelfHeader}
++  <SpeedDial actions={speedDialActions} />
++{/if}
+ 
+ <div
+   tabindex="0"
+   role="button"
+-  class="{pxScreen} h-full pt-16 xl:pt-14"
++  class="{pxScreen} h-full {showShelfHeader ? 'pt-16 xl:pt-14' : 'pb-24 pt-4'}"
+   on:dragenter={(ev) => ev.preventDefault()}
+   on:dragover={(ev) => ev.preventDefault()}
+   on:dragend={(ev) => ev.preventDefault()}
+@@ -738,6 +787,7 @@
+       {selectedBookIds}
+       bookCards={$bookCards$}
+       on:bookClick={(ev) => onBookClick(ev.detail.id)}
++      on:bookLongPress={(ev) => onBookLongPress(ev.detail.id)}
+       on:removeBookClick={(ev) => removeBooks([ev.detail.id])}
+     />
+   {:else}

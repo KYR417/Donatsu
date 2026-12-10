@@ -25,6 +25,7 @@ git apply ..\patches\ttsu-animeapp-look.patch   # ikon Phosphor; rak buku, Setti
 git apply ..\patches\ttsu-user-tab.patch   # Settings/Statistics pindah ke tab User
 git apply ..\patches\ttsu-aurora-theme.patch   # gaya aurora, gelap dan terang
 git apply ..\patches\ttsu-anki-deck.patch      # satu pilihan deck Anki untuk Reader dan Player
+git apply ..\patches\ttsu-speed-dial.patch     # tombol + (speed dial) di rak buku, tahan buku untuk memilih, urutan rak di tab User
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

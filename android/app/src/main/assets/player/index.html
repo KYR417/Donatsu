@@ -7,28 +7,22 @@
     <link rel="stylesheet" href="player.css" />
     <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="motion.css" />
+    <link rel="stylesheet" href="speed-dial.css" />
     <script src="shadow-roots.js"></script>
     <script type="module" src="player.js"></script>
   </head>
   <body>
     <!-- Start screen: pick a video (and its subtitle file). -->
     <main id="start" class="start">
+      <!-- Empty state (no history yet). -->
       <div class="start-icon" data-icon="film"></div>
-      <h1>Pilih media untuk diputar</h1>
-      <p>Pilih file video beserta subtitle-nya (.srt, .vtt, atau .ass).<br />Bisa dipilih sekaligus.</p>
-      <label class="button primary">
-        <span data-icon="folderOpen"></span>
-        <span>Pilih media</span>
-        <input id="media-input" type="file" multiple hidden />
-      </label>
+      <h1>Belum ada video</h1>
+      <p>Ketuk tombol + untuk memutar video dari HP<br />atau dari magnet link.</p>
+      <input id="media-input" type="file" multiple hidden />
 
-      <!-- Online: magnet link, played while it downloads (torrent.js). -->
+      <!-- Online: torrents from magnet links, played while they download (torrent.js). -->
       <section id="online" class="history online" hidden>
         <h2>Online</h2>
-        <form id="magnet-form" class="magnet-form">
-          <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
-          <button class="button" type="submit">Putar</button>
-        </form>
         <ul id="torrent-list" class="history-list"></ul>
       </section>
 
@@ -36,7 +30,33 @@
         <h2>Riwayat tontonan</h2>
         <ul id="history-list" class="history-list"></ul>
       </section>
+
+      <!-- Speed dial: the + button opens the ways to add a video. -->
+      <div id="speed-dial" class="speed-dial">
+        <div class="speed-dial-scrim"></div>
+        <ul class="speed-dial-actions">
+          <li><button type="button" data-action="yomitan"><span class="speed-dial-label">Pengaturan Yomitan</span><span class="speed-dial-mini" data-icon="books"></span></button></li>
+          <li><button type="button" data-action="magnet"><span class="speed-dial-label">Magnet link</span><span class="speed-dial-mini" data-icon="magnet"></span></button></li>
+          <li><button type="button" data-action="media"><span class="speed-dial-label">Video dari HP</span><span class="speed-dial-mini" data-icon="video"></span></button></li>
+        </ul>
+        <button type="button" id="speed-dial-button" class="speed-dial-fab" aria-expanded="false" title="Tambah video" data-icon="plus"></button>
+      </div>
     </main>
+
+    <!-- Magnet link (from the speed dial). -->
+    <div id="magnet-backdrop" class="sheet-backdrop scan-disable" hidden>
+      <form id="magnet-form" class="sheet magnet-sheet">
+        <div class="sheet-header">
+          <h2>Putar dari magnet link</h2>
+          <button type="button" id="magnet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+        </div>
+        <p class="magnet-hint">Video mulai diputar sambil diunduh.</p>
+        <div class="magnet-form">
+          <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+          <button class="button primary" type="submit">Putar</button>
+        </div>
+      </form>
+    </div>
 
     <!-- Player: video on the left (landscape) or top (portrait), subtitle panel beside/below. -->
     <div id="player" class="player" hidden>

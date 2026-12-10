@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
         // Online: play from a magnet link while it downloads (see TorrentStreamer).
         playerWebView.addJavascriptInterface(torrents, TorrentStreamer.JS_NAME)
-        playerPage = BottomNav.playerPage(this, playerWebView, onLocalMedia = ::openLocalMedia)
+        playerPage = BottomNav.playerPage(this, playerWebView)
             .apply { visibility = View.GONE }
 
         // Main screen: the pages on top, the Player / Reader bar at the bottom.
@@ -386,13 +386,6 @@ class MainActivity : ComponentActivity() {
     }
 
     /** "Local media" in the Player's top bar: back to the player's start screen to pick files. */
-    private fun openLocalMedia() {
-        // In the page if it is loaded (saves where you stopped first), else load the start page.
-        playerWebView.evaluateJavascript("window.animeAppHome ? (animeAppHome(), 1) : 0") { result ->
-            if (result != "1") playerWebView.loadUrl("${playerServer.origin}/")
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         startUrl(intent)?.let { webView.loadUrl(it) }

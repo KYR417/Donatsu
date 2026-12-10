@@ -1,0 +1,126 @@
+/* Speed dial: a round + button at the bottom right. Tapping it fans out the ways to add
+   something (small round buttons with a label), over a dimmed page. The same look is in
+   ttsu's app.scss (Reader's book shelf). Loaded after theme.css. */
+.speed-dial {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+.speed-dial-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(2, 6, 23, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+html[data-animeapp-theme='light'] .speed-dial-scrim { background: rgba(15, 23, 42, 0.18); }
+.speed-dial.open .speed-dial-scrim { opacity: 1; pointer-events: auto; }
+
+.speed-dial-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+.speed-dial.open .speed-dial-actions { pointer-events: auto; }
+.speed-dial-actions li {
+  opacity: 0;
+  transform: translateY(14px) scale(0.85);
+  transform-origin: right center;
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.speed-dial.open .speed-dial-actions li { opacity: 1; transform: none; transition-duration: 0.2s, 0.32s; }
+/* Nearest the + first when opening, the reverse when closing. */
+.speed-dial.open .speed-dial-actions li:nth-last-child(1) { transition-delay: 0ms; }
+.speed-dial.open .speed-dial-actions li:nth-last-child(2) { transition-delay: 35ms; }
+.speed-dial.open .speed-dial-actions li:nth-last-child(3) { transition-delay: 70ms; }
+.speed-dial.open .speed-dial-actions li:nth-last-child(4) { transition-delay: 105ms; }
+.speed-dial-actions li:nth-last-child(2) { transition-delay: 20ms; }
+.speed-dial-actions li:nth-last-child(3) { transition-delay: 40ms; }
+.speed-dial-actions li:nth-last-child(4) { transition-delay: 60ms; }
+
+.speed-dial-actions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.speed-dial-actions button:active { transform: scale(0.95); }
+.speed-dial-label {
+  padding: 8px 14px;
+  border-radius: 9999px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--gray-100);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.speed-dial-mini {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--accent);
+  font-size: 22px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.speed-dial-fab {
+  width: 60px;
+  height: 60px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--accent-gradient);
+  color: var(--accent-ink);
+  font-size: 26px;
+  box-shadow: 0 10px 26px var(--accent-glow), 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), border-radius 0.25s ease;
+}
+.speed-dial-fab:active { transform: scale(0.92); }
+.speed-dial-fab .icon { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.speed-dial.open .speed-dial-fab { border-radius: 50%; }
+.speed-dial.open .speed-dial-fab .icon { transform: rotate(45deg); }
+
+/* Room at the end of the list so the + never covers the last item. */
+body.has-history .start { padding-bottom: 104px; }
+
+/* Magnet link sheet (themed, unlike the white card sheet). */
+.magnet-sheet {
+  width: min(560px, 100%);
+  background: var(--glass-strong);
+  color: var(--gray-100);
+  color-scheme: inherit;
+  border: 1px solid var(--glass-border);
+  border-bottom: 0;
+  backdrop-filter: blur(18px);
+}
+.magnet-sheet .icon-button { color: var(--gray-300); }
+.magnet-hint { margin: 4px 0 14px; color: var(--gray-400); font-size: 14px; }
+.magnet-sheet .magnet-form { margin-bottom: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .speed-dial-actions li, .speed-dial-fab .icon { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+
+/* The keyboard covers the bottom of the screen: the magnet sheet sits near the top. */
+#magnet-backdrop { align-items: flex-start; padding: 12vh 12px 0; }
+#magnet-backdrop .magnet-sheet { border-radius: 16px; border-bottom: 1px solid var(--glass-border); }

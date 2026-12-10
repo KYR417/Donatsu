@@ -17,7 +17,7 @@ import {
   trimHistory,
   updateEntry,
 } from './library.js';
-import { renderOnline, setupOnline } from './torrent.js';
+import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
 import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -1165,3 +1165,39 @@ setupOnline((file, url) => {
   toast('Diputar sambil diunduh. Pilih subtitle lewat ikon folder di atas.');
 });
 void renderHistory();
+
+// ---------------------------------------------------------------------------
+// Speed dial (start screen): the + button opens the ways to add a video.
+// ---------------------------------------------------------------------------
+const speedDial = $('#speed-dial');
+function setSpeedDial(open) {
+  speedDial.classList.toggle('open', open);
+  $('#speed-dial-button').setAttribute('aria-expanded', String(open));
+}
+$('#speed-dial-button').addEventListener('click', () => setSpeedDial(!speedDial.classList.contains('open')));
+speedDial.querySelector('.speed-dial-scrim').addEventListener('click', () => setSpeedDial(false));
+if (!hasTorrents()) speedDial.querySelector('[data-action="magnet"]').parentElement.remove();
+
+function openMagnet() {
+  $('#magnet-backdrop').hidden = false;
+  setTimeout(() => $('#magnet-input').focus(), 60);
+}
+function closeMagnet() {
+  $('#magnet-input').blur();
+  $('#magnet-backdrop').hidden = true;
+}
+$('#magnet-close').addEventListener('click', closeMagnet);
+$('#magnet-backdrop').addEventListener('click', (event) => {
+  if (event.target === event.currentTarget) closeMagnet();
+});
+
+for (const button of speedDial.querySelectorAll('[data-action]')) {
+  button.addEventListener('click', () => {
+    setSpeedDial(false);
+    const action = button.dataset.action;
+    if (action === 'media') $('#media-input').click();
+    else if (action === 'magnet') openMagnet();
+    // ttsu's Dictionary settings: the app opens them in the User tab.
+    else if (action === 'yomitan') location.href = 'https://appassets.androidplatform.net/settings?tab=Dictionary';
+  });
+}

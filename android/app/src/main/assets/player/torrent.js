@@ -107,6 +107,7 @@ function item(t) {
 export function renderOnline() {
   if (!hasTorrents()) return false;
   const torrents = list();
+  $('#online').hidden = torrents.length === 0;
   $('#torrent-list').replaceChildren(...torrents.map(item));
   const busy = torrents.some((t) => t.state === 'metadata' || t.state === 'downloading');
   clearInterval(timer);
@@ -132,7 +133,6 @@ function tick() {
 export function setupOnline(play) {
   onPlay = play;
   if (!hasTorrents()) return;
-  $('#online').hidden = false;
   $('#magnet-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const input = $('#magnet-input');
@@ -144,6 +144,7 @@ export function setupOnline(play) {
     }
     input.value = '';
     input.blur();
+    $('#magnet-backdrop').hidden = true;
     waitingToPlay = id;
     renderOnline();
   });
