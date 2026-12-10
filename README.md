@@ -30,6 +30,7 @@ git apply ..\patches\ttsu-simple-settings.patch  # nama pengaturan berbahasa Ind
 git apply ..\patches\ttsu-modern-settings.patch  # pengaturan berupa kartu, pilihan berupa chip
 git apply ..\patches\ttsu-reader-menu.patch     # menu buku = speed dial kiri atas yang memudar; warna buku tidak tertimpa
 git apply ..\patches\ttsu-polish.patch  # huruf dan jarak seragam, kepala halaman dengan panah kembali
+git apply ..\patches\ttsu-back-button.patch  # tombol Back ke rak buku; teks di balik menu buku bisa diketuk
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

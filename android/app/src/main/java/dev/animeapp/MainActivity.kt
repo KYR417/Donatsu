@@ -205,30 +205,29 @@ class MainActivity : ComponentActivity() {
         applyTheme()
         updateBottomNav()
 
-        // The phone's Back button: leave fullscreen; on the Player or User tab go back inside it,
-        // then to Reader; in Reader go back inside ttsu, then leave the app.
+        // The phone's Back button: first close what is open on the page (fullscreen, a menu, the
+        // video), then the book shelf, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
             val user = userWebView
+            val leaveApp = {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
             when {
                 fullscreenView != null -> leaveFullscreen()
                 bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) ->
                     // Yomitan's own settings open from the dictionary page: back there, else the menu.
                     if (Uri.parse(user.url ?: "").host == LocalAssetServer.YOMITAN_HOST && user.canGoBack()) user.goBack()
                     else backToUserList()
-                bottomNav.selected == AppPage.USER -> showPage(AppPage.READER)
-                bottomNav.selected == AppPage.PLAYER && playerWebView.canGoBack() -> playerWebView.goBack()
-                bottomNav.selected == AppPage.PLAYER -> showPage(AppPage.READER)
-                webView.canGoBack() -> webView.goBack()
-                else -> {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
-                }
+                bottomNav.selected == AppPage.USER -> goToShelf()
+                bottomNav.selected == AppPage.PLAYER -> askPage(playerWebView) { goToShelf() }
+                else -> askPage(webView) { if (isShelf(webView.url)) leaveApp() else webView.loadUrl(shelfUrl) }
             }
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl(startUrl(intent) ?: "${ttsuServer.origin}/manage")
+            webView.loadUrl(startUrl(intent) ?: shelfUrl)
         }
         playerWebView.loadUrl("${playerServer.origin}/")
     }
@@ -379,6 +378,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val shelfUrl get() = "${ttsuServer.origin}/manage"
+
+    private fun isShelf(url: String?) = url?.substringBefore('?')?.trimEnd('/') == shelfUrl
+
+    /**
+     * Back was pressed: the page gets an "animeapp-back" event. If it did something with it (it
+     * called preventDefault) that was all, else [otherwise] runs. [home]: go straight to the shelf.
+     */
+    private fun askPage(view: WebView, home: Boolean = false, otherwise: () -> Unit) {
+        view.evaluateJavascript(
+            "!window.dispatchEvent(new CustomEvent('animeapp-back', {cancelable: true, detail: {home: $home}}))",
+        ) { handled -> if (handled != "true") otherwise() }
+    }
+
+    /** True while the book open in the hidden Reader is being closed, before Reader is shown. */
+    private var shelfPending = false
+
+    /** From another tab to the book shelf; an open book is closed first (its place is saved). */
+    private fun goToShelf() {
+        if (isShelf(webView.url)) {
+            showPage(AppPage.READER)
+            return
+        }
+        if (shelfPending) return
+        shelfPending = true
+        askPage(webView, home = true) { webView.loadUrl(shelfUrl) }
+        // Normally Reader is shown as soon as the shelf is there; this is for when the book asks first.
+        pages.postDelayed(::showPendingShelf, 1500)
+    }
+
+    private fun showPendingShelf() {
+        if (!shelfPending) return
+        shelfPending = false
+        showPage(AppPage.READER)
+    }
+
     private fun isPlayer(view: WebView) = ::playerWebView.isInitialized && view === playerWebView
 
     private fun leaveFullscreen() {
@@ -438,10 +473,11 @@ class MainActivity : ComponentActivity() {
             val history = webView.copyBackForwardList()
             val previous = history.getItemAtIndex(history.currentIndex - 1)?.url
                 ?.takeUnless { isSettingsPage(Uri.parse(it)) }
-                ?: "${ttsuServer.origin}/manage"
+                ?: shelfUrl
             webView.post { webView.loadUrl(previous) }
             openInUser(url)
         }
+        if (isShelf(url)) showPendingShelf()
         updateBottomNav()
     }
 
@@ -469,6 +505,7 @@ class MainActivity : ComponentActivity() {
 
     /** A tab on the bottom bar was tapped. User always opens on its menu, not on a page left open. */
     private fun onTabTapped(page: AppPage) {
+        shelfPending = false // the user chose another page meanwhile
         if (page == AppPage.USER && !isUserList(userWebView?.url ?: userListUrl)) backToUserList()
         showPage(page)
     }

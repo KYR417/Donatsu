@@ -99,8 +99,6 @@ function loadVideo(file, url = null) {
   document.title = state.videoName;
   video.src = state.videoUrl;
   video.playbackRate = settings.speed;
-  // Opening from the list: the phone's Back button comes back to the list.
-  if (!$('#start').hidden && !history.state?.playing) history.pushState({ playing: true }, '');
   $('#start').hidden = true;
   $('#player').hidden = false;
   showControls();
@@ -349,11 +347,7 @@ async function goHome() {
   await renderHistory();
   $('#start').scrollTop = 0;
 }
-window.addEventListener('popstate', () => void goHome());
-window.animeAppHome = () => {
-  if (history.state?.playing) history.back();
-  else void goHome();
-};
+window.animeAppHome = () => void goHome();
 
 for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input-2')]) {
   input.addEventListener('change', () => {
@@ -1187,6 +1181,18 @@ function closeMagnet() {
   $('#magnet-backdrop').hidden = true;
 }
 $('#magnet-close').addEventListener('click', closeMagnet);
+
+// The phone's Back button (MainActivity.askPage): close what is open, else leave the video for
+// the list. On the bare list it stays unhandled and the app goes to the book shelf.
+window.addEventListener('animeapp-back', (event) => {
+  if (!sheet.hidden) closeSheet();
+  else if (!$('#magnet-backdrop').hidden) closeMagnet();
+  else if (speedDial.classList.contains('open')) setSpeedDial(false);
+  else if ($('#history-menu')) closeHistoryMenu();
+  else if (!$('#player').hidden) void goHome();
+  else return;
+  event.preventDefault();
+});
 $('#magnet-backdrop').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeMagnet();
 });

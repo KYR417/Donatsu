@@ -10,6 +10,8 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 14px;
+  /* The hidden actions still take up room: let taps there reach the page below. */
+  pointer-events: none;
 }
 .speed-dial-scrim {
   position: fixed;
@@ -83,6 +85,7 @@ html[data-animeapp-theme='light'] .speed-dial-scrim { background: rgba(15, 23, 4
 }
 
 .speed-dial-fab {
+  pointer-events: auto;
   width: 60px;
   height: 60px;
   display: inline-flex;
