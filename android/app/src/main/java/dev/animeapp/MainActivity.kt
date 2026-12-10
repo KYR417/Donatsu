@@ -366,7 +366,10 @@ class MainActivity : ComponentActivity() {
 
     /** "Local media" in the Player's top bar: back to the player's start screen to pick files. */
     private fun openLocalMedia() {
-        playerWebView.loadUrl("${playerServer.origin}/")
+        // In the page if it is loaded (saves where you stopped first), else load the start page.
+        playerWebView.evaluateJavascript("window.animeAppHome ? (animeAppHome(), 1) : 0") { result ->
+            if (result != "1") playerWebView.loadUrl("${playerServer.origin}/")
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

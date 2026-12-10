@@ -98,6 +98,8 @@ function loadVideo(file, url = null) {
   document.title = file.name;
   video.src = state.videoUrl;
   video.playbackRate = settings.speed;
+  // Opening from the list: the phone's Back button comes back to the list.
+  if (!$('#start').hidden && !history.state?.playing) history.pushState({ playing: true }, '');
   $('#start').hidden = true;
   $('#player').hidden = false;
   showControls();
@@ -182,6 +184,7 @@ function resumeAt(entry) {
   if (at < 5 || (entry.duration && at > entry.duration - 10)) return;
   const seek = () => {
     video.currentTime = at;
+    video.addEventListener('seeked', () => updateSubtitles(true), { once: true });
     toast(`Lanjut dari ${formatTime(at)}`);
   };
   if (video.readyState >= 1) seek();
@@ -191,14 +194,14 @@ function resumeAt(entry) {
 let lastProgressSave = 0;
 function saveProgress(withPicture = false) {
   const id = state.historyId;
-  if (!id || !video.duration || !Number.isFinite(video.duration)) return;
+  if (!id || !video.duration || !Number.isFinite(video.duration)) return Promise.resolve();
   lastProgressSave = Date.now();
   const changes = { position: video.currentTime, duration: video.duration, watchedAt: Date.now() };
   if (withPicture) {
     const picture = thumbnail(video);
     if (picture) changes.thumbnail = picture;
   }
-  void updateEntry(id, changes);
+  return updateEntry(id, changes).catch(() => {});
 }
 video.addEventListener('timeupdate', () => {
   if (Date.now() - lastProgressSave > 5000) saveProgress();
@@ -229,62 +232,126 @@ async function renderHistory() {
   const entries = await listHistory().catch(() => []);
   section.hidden = entries.length === 0;
   body.classList.toggle('has-history', entries.length > 0);
-  $('#history-list').replaceChildren(
-    ...entries.map((entry) => {
-      const li = document.createElement('li');
-      li.className = 'history-item';
-
-      const open = document.createElement('button');
-      open.className = 'history-open';
-      open.title = 'Tonton lagi';
-      const picture = document.createElement('div');
-      picture.className = 'history-picture';
-      if (entry.thumbnail) {
-        const img = document.createElement('img');
-        img.src = entry.thumbnail;
-        img.alt = '';
-        picture.append(img);
-      } else {
-        picture.append(icon('film'));
-      }
-      const done = entry.duration ? Math.min(1, entry.position / entry.duration) : 0;
-      const bar = document.createElement('div');
-      bar.className = 'history-progress';
-      bar.style.setProperty('--done', `${Math.round(done * 100)}%`);
-      picture.append(bar);
-
-      const info = document.createElement('div');
-      info.className = 'history-info';
-      const name = document.createElement('div');
-      name.className = 'history-name';
-      name.textContent = entry.name;
-      const detail = document.createElement('div');
-      detail.className = 'history-detail';
-      const finished = entry.duration && entry.position > entry.duration - 10;
-      const where = entry.duration ? (finished ? 'Selesai' : `${formatTime(entry.position)} / ${formatTime(entry.duration)}`) : 'Belum diputar';
-      detail.textContent = `${where} · ${timeAgo(entry.watchedAt)}`;
-      const sub = document.createElement('div');
-      sub.className = 'history-detail';
-      sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' (sudah disinkron)' : ''}` : 'Tanpa subtitle';
-      info.append(name, detail, sub);
-      open.append(picture, info);
-      open.addEventListener('click', () => void openFromHistory(entry.id));
-
-      const remove = document.createElement('button');
-      remove.className = 'icon-button history-remove';
-      remove.title = 'Hapus dari riwayat (file videonya tidak dihapus)';
-      remove.append(icon('xmark'));
-      remove.addEventListener('click', async () => {
-        await removeEntry(entry.id);
-        toast('Dihapus dari riwayat. File videonya tetap ada.');
-        void renderHistory();
-      });
-
-      li.append(open, remove);
-      return li;
-    }),
-  );
+  $('#history-list').replaceChildren(...entries.map(historyItem));
 }
+
+/** One video in the history, laid out like a video list: picture left, title and details right. */
+function historyItem(entry) {
+  const li = document.createElement('li');
+  li.className = 'history-item';
+
+  const open = document.createElement('button');
+  open.className = 'history-open';
+  open.title = 'Tonton lagi';
+
+  const picture = document.createElement('div');
+  picture.className = 'history-picture';
+  if (entry.thumbnail) {
+    const img = document.createElement('img');
+    img.src = entry.thumbnail;
+    img.alt = '';
+    picture.append(img);
+  } else {
+    picture.append(icon('film'));
+  }
+  if (entry.duration) {
+    const length = document.createElement('span');
+    length.className = 'history-length';
+    length.textContent = formatTime(entry.duration);
+    picture.append(length);
+  }
+  const finished = entry.duration && entry.position > entry.duration - 10;
+  const done = finished ? 1 : entry.duration ? Math.min(1, entry.position / entry.duration) : 0;
+  if (done > 0) {
+    const bar = document.createElement('div');
+    bar.className = 'history-progress';
+    bar.style.setProperty('--done', `${Math.max(2, Math.round(done * 100))}%`);
+    picture.append(bar);
+  }
+
+  const info = document.createElement('div');
+  info.className = 'history-info';
+  const name = document.createElement('div');
+  name.className = 'history-name';
+  name.textContent = entry.name.replace(/\.[^.]+$/, '');
+  const where = document.createElement('div');
+  where.className = 'history-detail';
+  const position = finished ? 'Selesai ditonton' : entry.position >= 5 ? `Berhenti di ${formatTime(entry.position)}` : 'Belum ditonton';
+  where.textContent = `${position} · ${timeAgo(entry.watchedAt)}`;
+  const sub = document.createElement('div');
+  sub.className = 'history-detail';
+  sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
+  info.append(name, where, sub);
+  open.append(picture, info);
+  open.addEventListener('click', () => void openFromHistory(entry.id));
+
+  const more = document.createElement('button');
+  more.className = 'icon-button history-more';
+  more.title = 'Pilihan lain';
+  more.append(icon('ellipsisVertical'));
+  more.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openHistoryMenu(entry, more);
+  });
+
+  li.append(open, more);
+  return li;
+}
+
+/** The "⋮" menu of a history item. */
+function openHistoryMenu(entry, anchor) {
+  closeHistoryMenu();
+  const menu = document.createElement('div');
+  menu.id = 'history-menu';
+  menu.className = 'history-menu';
+  const remove = document.createElement('button');
+  remove.append(icon('xmark'), document.createTextNode('Hapus dari riwayat'));
+  remove.addEventListener('click', async () => {
+    closeHistoryMenu();
+    await removeEntry(entry.id);
+    toast('Dihapus dari riwayat. File videonya tetap ada.');
+    void renderHistory();
+  });
+  menu.append(remove);
+  document.body.append(menu);
+  const box = anchor.getBoundingClientRect();
+  const below = box.bottom + menu.offsetHeight + 8 < window.innerHeight;
+  menu.style.top = `${below ? box.bottom + 4 : box.top - menu.offsetHeight - 4}px`;
+  menu.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
+}
+function closeHistoryMenu() {
+  $('#history-menu')?.remove();
+}
+document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('#history-menu')) closeHistoryMenu();
+});
+$('#start').addEventListener('scroll', closeHistoryMenu);
+
+/**
+ * Back to the list of videos (phone's Back button, or "Local media" via window.animeAppHome).
+ * The video stops; where you were is saved first, so it can be continued later.
+ */
+async function goHome() {
+  if ($('#player').hidden) return;
+  video.pause();
+  await saveProgress(true);
+  cancelSync();
+  state.historyId = null;
+  video.removeAttribute('src');
+  video.load();
+  if (state.videoUrl?.startsWith('blob:')) URL.revokeObjectURL(state.videoUrl);
+  state.videoUrl = null;
+  $('#player').hidden = true;
+  $('#start').hidden = false;
+  document.title = 'Player';
+  await renderHistory();
+  $('#start').scrollTop = 0;
+}
+window.addEventListener('popstate', () => void goHome());
+window.animeAppHome = () => {
+  if (history.state?.playing) history.back();
+  else void goHome();
+};
 
 for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input-2')]) {
   input.addEventListener('change', () => {
@@ -296,7 +363,11 @@ for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input
 $('#media-input').accept = 'video/*,audio/*,.mkv,.mp4,.webm,.m4v,.mov,.avi,.srt,.vtt,.ass,.ssa';
 
 video.addEventListener('error', () => {
+  if (!video.getAttribute('src')) return; // emptied on purpose (back to the list)
   toast('Video ini tidak bisa diputar (format tidak didukung).', true);
+  // A file that never played (not a video) does not belong in the watch history.
+  const id = state.historyId;
+  if (id) void getEntry(id).then((entry) => { if (entry && !entry.duration) void removeEntry(id); });
 });
 
 // ---------------------------------------------------------------------------
@@ -359,7 +430,12 @@ function updateSubtitles(force = false) {
 
   for (const i of previous) linesList.children[i]?.classList.remove('active');
   for (const i of shown) linesList.children[i]?.classList.add('active');
-  const first = shown[0];
+  // Between lines (e.g. right after continuing where you stopped): the line just before.
+  let first = shown[0];
+  if (first === undefined && force) {
+    first = state.cues.findLastIndex((cue) => cue.start <= ms);
+    if (first < 0) first = undefined;
+  }
   if (first !== undefined && Date.now() - state.userScrolledAt > 4000 && !$('#search').value) {
     linesList.children[first]?.scrollIntoView({ block: 'center', behavior: force ? 'auto' : 'smooth' });
   }
