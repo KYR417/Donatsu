@@ -38,7 +38,21 @@ cd ..\android
 .\gradlew.bat assembleDebug
 ```
 
-APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
+Build dibuat terpisah per jenis prosesor HP, jadi ada tiga APK di
+`android/app/build/outputs/apk/debug/`:
+
+- `app-arm64-v8a-debug.apk`: untuk hampir semua HP Android sekarang.
+- `app-armeabi-v7a-debug.apk`: untuk HP lama (32-bit).
+- `app-x86_64-debug.apk`: untuk emulator di komputer.
+
+Versi rilis yang lebih kecil (kode diperkecil dengan R8) dibuat dengan
+`.\gradlew.bat assembleRelease`; hasilnya di `android/app/build/outputs/apk/release/`
+dengan nama serupa (`app-arm64-v8a-release.apk` untuk HP), sekitar 100 MB.
+Catatan: versi rilis ini masih ditandatangani dengan kunci debug. Sebelum dibagikan ke orang
+lain, buat kunci rilis sendiri dan ganti `signingConfig` di `android/app/build.gradle.kts`.
+
+Font ttsu hanya disalin dalam format `.woff2`; salinan `.woff` yang sama isinya dibuang
+supaya APK tidak membengkak.
 
 ## Tampilan: aurora, gelap / terang / ikut HP
 

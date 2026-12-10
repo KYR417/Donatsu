@@ -18,7 +18,25 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Smaller, faster code (R8). Rules for libtorrent4j and the JS bridges: proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key for now, so it installs over the test version.
+            // Before publishing anywhere, make a real release key.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    // One APK per kind of phone: each carries only its own copy of the torrent engine
+    // (about 15 MB each). Phones from the last years: arm64-v8a. Older phones: armeabi-v7a.
+    // The emulator: x86_64.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
         }
     }
 
@@ -71,6 +89,9 @@ abstract class CopyTtsuTask @Inject constructor(
             from(webBuild) {
                 // Service workers are not needed: every file is already inside the app.
                 exclude("service-worker.js")
+                // Each font is there twice. The CSS lists .woff2 first, which every WebView we
+                // support (Android 10+) reads, so the older .woff copies are never loaded (-80 MB).
+                exclude("**/*.woff")
             }
             from(licenseFile) { rename { "TTSU_LICENSE.txt" } }
             into(outputDir.dir("ttsu"))
