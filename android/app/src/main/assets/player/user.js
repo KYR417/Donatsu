@@ -30,6 +30,26 @@ for (const el of document.querySelectorAll('#version-line, .version')) {
 const about = document.getElementById('about-link');
 if (about && version) about.href = `about.html?v=${encodeURIComponent(version)}`;
 
+/** Cross-fades the page while `change` recolours or translates it. */
+function crossFade(change, settledMs) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change();
+    return;
+  }
+  document.documentElement.dataset.morph = 'recolour';
+  const transition = document.startViewTransition(() => {
+    change();
+    // The app answers through scripts of its own; give them a moment.
+    return new Promise((resolve) => {
+      window.addEventListener('animeapp-theme', () => resolve(), { once: true });
+      setTimeout(resolve, settledMs);
+    });
+  });
+  const tidy = () => delete document.documentElement.dataset.morph;
+  transition.ready.catch(() => {});
+  transition.finished.then(tidy, tidy);
+}
+
 // App language (User tab): Indonesian or English. Saved by the app (AppLanguage.kt), which
 // also switches every page (assets/animeapp/i18n.js).
 const languageBridge = window.AnimeAppLanguage;
@@ -43,8 +63,10 @@ if (languageBridge && languageSection) {
   };
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      languageBridge.set(button.dataset.language);
-      show();
+      crossFade(() => {
+        languageBridge.set(button.dataset.language);
+        show();
+      }, 120);
     });
   }
   show();
@@ -63,8 +85,10 @@ if (themeBridge && themeSection) {
   };
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      themeBridge.set(button.dataset.mode);
-      show();
+      crossFade(() => {
+        themeBridge.set(button.dataset.mode);
+        show();
+      }, 250);
     });
   }
   show();

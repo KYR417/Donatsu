@@ -70,6 +70,39 @@ function setIcon(element, name) {
 // Opening files
 // ---------------------------------------------------------------------------
 
+/**
+ * Switches between screens with a View Transition: `from` grows or shrinks into the element
+ * that `update` returns, the rest fades. Without support (or motion turned off) it just switches.
+ */
+async function morph(name, from, update) {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    await update();
+    return;
+  }
+  // From now on these transitions move the screens; their entrance animations would play twice.
+  body.classList.add('morphs');
+  document.documentElement.dataset.morph = name;
+  if (from) from.style.viewTransitionName = 'aa-video';
+  let to = null;
+  const transition = document.startViewTransition(async () => {
+    if (from) from.style.viewTransitionName = '';
+    to = await update();
+    if (from && to) to.style.viewTransitionName = 'aa-video';
+  });
+  const tidy = () => {
+    if (to) to.style.viewTransitionName = '';
+    delete document.documentElement.dataset.morph;
+  };
+  transition.ready.catch(() => {});
+  transition.finished.then(tidy, tidy);
+  await transition.updateCallbackDone;
+}
+
+/** The video's picture stands in until its first frame is there. */
+function showStagePicture(src) {
+  $('.stage').style.backgroundImage = src ? `url("${src}")` : '';
+}
+
 async function openFiles(fileList) {
   const files = [...fileList];
   const subtitleFile = files.find((f) => SUBTITLE_EXTENSIONS.test(f.name));
@@ -99,9 +132,17 @@ function loadVideo(file, url = null) {
   document.title = state.videoName;
   video.src = state.videoUrl;
   video.playbackRate = settings.speed;
-  $('#start').hidden = true;
-  $('#player').hidden = false;
-  showControls();
+  const showPlayer = () => {
+    $('#start').hidden = true;
+    $('#player').hidden = false;
+    showControls();
+    return $('.stage');
+  };
+  const picture = state.openedPicture;
+  state.openedPicture = null;
+  showStagePicture(picture?.querySelector('img')?.src);
+  if ($('#player').hidden) void morph('open', picture, showPlayer);
+  else showPlayer();
 }
 
 async function loadSubtitles(file) {
@@ -239,6 +280,7 @@ async function renderHistory() {
 function historyItem(entry) {
   const li = document.createElement('li');
   li.className = 'history-item';
+  li.dataset.id = entry.id;
 
   const open = document.createElement('button');
   open.className = 'history-open';
@@ -283,7 +325,10 @@ function historyItem(entry) {
   sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
   info.append(name, where, sub);
   open.append(picture, info);
-  open.addEventListener('click', () => void openFromHistory(entry.id));
+  open.addEventListener('click', () => {
+    state.openedPicture = picture;
+    void openFromHistory(entry.id);
+  });
 
   const more = document.createElement('button');
   more.className = 'icon-button history-more';
@@ -331,21 +376,32 @@ $('#start').addEventListener('scroll', closeHistoryMenu);
  * Back to the list of videos (phone's Back button, or "Local media" via window.animeAppHome).
  * The video stops; where you were is saved first, so it can be continued later.
  */
+let goingHome = false;
 async function goHome() {
-  if ($('#player').hidden) return;
-  video.pause();
-  await saveProgress(true);
-  cancelSync();
-  state.historyId = null;
-  video.removeAttribute('src');
-  video.load();
-  if (state.videoUrl?.startsWith('blob:')) URL.revokeObjectURL(state.videoUrl);
-  state.videoUrl = null;
-  $('#player').hidden = true;
-  $('#start').hidden = false;
-  document.title = 'Player';
-  await renderHistory();
-  $('#start').scrollTop = 0;
+  if ($('#player').hidden || goingHome) return;
+  goingHome = true;
+  try {
+    video.pause();
+    await saveProgress(true);
+    cancelSync();
+    const id = state.historyId;
+    state.historyId = null;
+    await morph('close', $('.stage'), async () => {
+      video.removeAttribute('src');
+      video.load();
+      if (state.videoUrl?.startsWith('blob:')) URL.revokeObjectURL(state.videoUrl);
+      state.videoUrl = null;
+      showStagePicture('');
+      $('#player').hidden = true;
+      $('#start').hidden = false;
+      document.title = 'Player';
+      await renderHistory();
+      $('#start').scrollTop = 0;
+      return id === null ? null : document.querySelector(`.history-item[data-id="${CSS.escape(String(id))}"] .history-picture`);
+    });
+  } finally {
+    goingHome = false;
+  }
 }
 window.animeAppHome = () => void goHome();
 
@@ -568,7 +624,10 @@ video.addEventListener('loadstart', () => {
   body.classList.add('video-empty');
   setLoading(true);
 });
-video.addEventListener('loadeddata', () => body.classList.remove('video-empty'));
+video.addEventListener('loadeddata', () => {
+  body.classList.remove('video-empty');
+  setTimeout(() => showStagePicture(''), 400); // the video has faded in by then
+});
 video.addEventListener('waiting', () => setLoading(true));
 video.addEventListener('seeking', () => {
   if (video.readyState < 3) setLoading(true);
@@ -686,7 +745,12 @@ function applyPanel(open) {
   saveSettings();
   if (open) updateSubtitles(true);
 }
-$('#panel-button').addEventListener('click', () => applyPanel(!settings.panel));
+$('#panel-button').addEventListener('click', () => {
+  void morph('panel', $('.stage'), () => {
+    applyPanel(!settings.panel);
+    return $('.stage');
+  });
+});
 
 const SIZE_MIN = 14;
 const SIZE_MAX = 60;

@@ -1,0 +1,353 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index a150350a..f202d67f 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -337,11 +337,11 @@ body.animeapp-dark-ui option { background-color: var(--aa-base); color: var(--aa
+ }
+ 
+ ::view-transition-old(root) {
+-  animation: 160ms ease-in both animeapp-page-out-up;
++  animation: 180ms ease-in both animeapp-page-out-up;
+ }
+ 
+ ::view-transition-new(root) {
+-  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both animeapp-page-in-from-below;
++  animation: 380ms cubic-bezier(0.2, 0, 0, 1) 60ms both animeapp-page-in-from-below;
+ }
+ 
+ :root[data-animeapp-nav='back']::view-transition-old(root) {
+@@ -368,14 +368,39 @@ body.animeapp-dark-ui option { background-color: var(--aa-base); color: var(--aa
+ }
+ 
+ .animeapp-tab-from-right {
+-  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards animeapp-tab-in-from-right;
++  animation: 360ms cubic-bezier(0.2, 0, 0, 1) backwards animeapp-tab-in-from-right;
+ }
+ 
+ .animeapp-tab-from-left {
+-  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards animeapp-tab-in-from-left;
++  animation: 360ms cubic-bezier(0.2, 0, 0, 1) backwards animeapp-tab-in-from-left;
++}
++
++// The cover of the book being opened / closed.
++@keyframes animeapp-cover-open {
++  to {
++    opacity: 0;
++    transform: scale(1.5);
++  }
++}
++
++@keyframes animeapp-cover-close {
++  from {
++    opacity: 0;
++    transform: scale(1.5);
++  }
++}
++
++::view-transition-old(aa-cover) {
++  animation: 300ms cubic-bezier(0.2, 0, 0, 1) both animeapp-cover-open;
++}
++
++::view-transition-new(aa-cover) {
++  animation: 340ms cubic-bezier(0.2, 0, 0, 1) both animeapp-cover-close;
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
++  ::view-transition-old(aa-cover),
++  ::view-transition-new(aa-cover),
+   ::view-transition-old(root),
+   ::view-transition-new(root),
+   .animeapp-tab-from-right,
+@@ -773,3 +798,59 @@ body.animeapp-dark-ui .aa-empty {
+   line-height: 24px;
+   color: var(--aa-muted);
+ }
++
++/* ---------------------------------------------------------------------------------------
++   AnimeApp: motion. Only transform and opacity move, so it stays smooth.
++   --------------------------------------------------------------------------------------- */
++@keyframes aa-rise {
++  from {
++    opacity: 0;
++    transform: translateY(12px);
++  }
++}
++@keyframes aa-pop {
++  from {
++    opacity: 0;
++    transform: scale(0.94);
++  }
++}
++/* Settings tabs: the highlight slides to the chosen tab. */
++body.animeapp-dark-ui .aa-tabs { position: relative; }
++body.animeapp-dark-ui .aa-tabs::before {
++  content: '';
++  position: absolute;
++  inset: 0 auto 0 0;
++  width: calc((100% - 2px * (var(--n) - 1)) / var(--n));
++  border-radius: 12px;
++  background: var(--aa-selected);
++  transform: translateX(calc(var(--i) * (100% + 2px)));
++  transition: transform 0.36s cubic-bezier(0.2, 0, 0, 1);
++}
++body.animeapp-dark-ui .aa-tabs .aa-tab.aa-tab-on.bg-gray-900,
++body.animeapp-dark-ui .aa-tabs .aa-tab:hover { background: none; }
++/* Statistics: what the chosen icon shows rises in. */
++body.animeapp-dark-ui .aa-heat,
++body.animeapp-dark-ui .aa-empty { animation: aa-rise 0.36s cubic-bezier(0.2, 0, 0, 1) backwards; }
++/* The text of a book appears softly after loading (opacity only: positions stay the same). */
++@keyframes aa-fade {
++  from {
++    opacity: 0;
++  }
++}
++[class*='book-content--writing'] { animation: aa-fade 0.4s ease-out; }
++/* Little menus and help texts */
++[data-popover] > div > [slot='content'],
++body.animeapp-dark-ui [data-popover].absolute > div { animation: aa-pop 0.18s cubic-bezier(0.23, 1, 0.32, 1); }
++/* Under the finger */
++body.animeapp-dark-ui .aa-icon-button { transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.15s; }
++body.animeapp-dark-ui .aa-icon-button:active { transform: scale(0.88); }
++body.animeapp-dark-ui [role='banner'] { transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1); }
++body.animeapp-dark-ui [role='banner']:active { transform: scale(0.97); }
++
++@media (prefers-reduced-motion: reduce) {
++  body.animeapp-dark-ui .aa-tabs::before { transition: none; }
++  [class*='book-content--writing'],
++  body.animeapp-dark-ui .aa-heat,
++  body.animeapp-dark-ui .aa-empty,
++  body.animeapp-dark-ui [data-popover] > div { animation: none; }
++}
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index 1cc3d5b8..09518da6 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -1,10 +1,15 @@
++<script lang="ts" context="module">
++  // AnimeApp: the book opened last; its cover grows into the page and back (app.scss, aa-cover).
++  let openedBookId: number | undefined;
++</script>
++
+ <script lang="ts">
+   import { faCheckCircle, faCircleInfo } from '@fortawesome/free-solid-svg-icons';
+   import BookCard from '$lib/components/book-card/book-card.svelte';
+   import type { BookCardProps } from '$lib/components/book-card/book-card-props';
+   import Popover from '$lib/components/popover/popover.svelte';
+   import { dummyFn } from '$lib/functions/utils';
+-  import { createEventDispatcher } from 'svelte';
++  import { createEventDispatcher, tick } from 'svelte';
+   import Fa from 'svelte-fa';
+ 
+   export let bookCards: BookCardProps[] = [];
+@@ -52,7 +57,15 @@
+ 
+   let hoveringBookId: number | undefined;
+ 
+-  function onBookCardClick(id: number) {
++  let coverId = openedBookId;
++
++  async function onBookCardClick(id: number) {
++    if (!selectedBookIds.size) {
++      hoveringBookId = undefined; // a tap also counts as hovering: no X in the animation
++      openedBookId = id;
++      coverId = id;
++      await tick();
++    }
+     dispatch('bookClick', { id });
+   }
+ 
+@@ -82,7 +95,7 @@
+         class:rounded-tl-xl={bookCard.id === currentBookId}
+         class:mdc-elevation--z4={selectedBookIds.has(bookCard.id) || bookCard.id === currentBookId}
+       >
+-        <BookCard {...bookCard} on:click={() => onBookCardClick(bookCard.id)} />
++        <BookCard {...bookCard} morphs={bookCard.id === coverId} on:click={() => onBookCardClick(bookCard.id)} />
+ 
+         {#if selectedBookIds.has(bookCard.id)}
+           <div
+diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
+index 6ef4ba95..e1587a5b 100644
+--- a/apps/web/src/lib/components/book-card/book-card.svelte
++++ b/apps/web/src/lib/components/book-card/book-card.svelte
+@@ -58,6 +58,9 @@
+ 
+   const mapImagePath = mapImagePathFactory();
+ 
++  // AnimeApp: this cover takes part in the shelf <-> book animation.
++  export let morphs = false;
++
+   let imgEl: HTMLImageElement | undefined;
+   let imageLoading = true;
+ 
+@@ -68,7 +71,7 @@
+ <!-- AnimeApp: the title sits under the cover (not over it), like a book shelf; the
+      progress line runs along the bottom edge of the cover. -->
+ <div tabindex="0" role="button" class="block" on:click on:keyup>
+-  <div class="aspect-w-2 aspect-h-3 relative overflow-hidden rounded-xl bg-gray-800">
++  <div class="aspect-w-2 aspect-h-3 relative overflow-hidden rounded-xl bg-gray-800" style:view-transition-name={morphs ? 'aa-cover' : null}>
+     <div class="inline">
+       <div class="h-full w-full text-5xl text-gray-600 sm:text-7xl">
+         {#if !imageLoadComplete}
+diff --git a/apps/web/src/lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery.svelte b/apps/web/src/lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery.svelte
+index 92235810..44de398f 100644
+--- a/apps/web/src/lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery.svelte
++++ b/apps/web/src/lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery.svelte
+@@ -8,7 +8,7 @@
+     skipKeyDownListener$
+   } from '$lib/data/store';
+   import { createEventDispatcher, onMount } from 'svelte';
+-  import { quintInOut } from 'svelte/easing';
++  import { quintOut } from 'svelte/easing';
+   import Fa from 'svelte-fa';
+   import { fly } from 'svelte/transition';
+ 
+@@ -129,7 +129,7 @@
+     tabindex="-1"
+     class="flex-1 flex-col justify-between overflow-auto lg:max-w-md"
+     style:background-color={backgroundColor}
+-    in:fly|local={{ x: -100, duration: 100, easing: quintInOut }}
++    in:fly={{ x: -320, duration: 300, easing: quintOut }}
+     bind:this={contentContainer}
+   >
+     <div
+diff --git a/apps/web/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.svelte b/apps/web/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.svelte
+index 6f37e1cb..ec626751 100644
+--- a/apps/web/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.svelte
++++ b/apps/web/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.svelte
+@@ -55,7 +55,7 @@
+     throttleTime
+   } from 'rxjs';
+   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+-  import { quintInOut } from 'svelte/easing';
++  import { quintOut } from 'svelte/easing';
+   import { fly } from 'svelte/transition';
+ 
+   export let fontColor: string;
+@@ -773,7 +773,7 @@
+     class="writing-horizontal-tb fixed top-0 left-0 z-[60] flex h-full w-full max-w-xl flex-col justify-between"
+     style:color={fontColor}
+     style:background-color={backgroundColor}
+-    in:fly|local={{ x: -100, duration: 100, easing: quintInOut }}
++    transition:fly|local={{ x: -320, duration: 300, easing: quintOut }}
+     use:clickOutside={() => {
+       if (!actionInProgress) {
+         dialogManager.dialogs$.next([]);
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index 1cb44634..93561cc9 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -43,8 +43,11 @@
+ <!-- AnimeApp: back arrow on the left, tabs of equal width. -->
+ <div class="{baseHeaderClasses} aa-header">
+   <div class="{pxScreen} aa-header-row">
+-    <a href={leavePageLink} class="aa-icon-button" title="Kembali"><Fa icon={faArrowLeft} /></a>
+-    <div class="aa-tabs">
++    <a href={leavePageLink} data-sveltekit-reload class="aa-icon-button" title="Kembali"><Fa icon={faArrowLeft} /></a>
++    <div
++      class="aa-tabs"
++      style="--n: {settingItems.length}; --i: {settingItems.findIndex((item) => item.label === activeSettings)}"
++    >
+       {#each settingItems as settingItem (settingItem.label)}
+         <button
+           class="aa-tab"
+diff --git a/apps/web/src/lib/components/statistics/statistics-content.svelte b/apps/web/src/lib/components/statistics/statistics-content.svelte
+index d4ef8e79..a3e1ec72 100644
+--- a/apps/web/src/lib/components/statistics/statistics-content.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-content.svelte
+@@ -65,7 +65,7 @@
+   import { tap } from 'rxjs';
+   import { onDestroy, onMount, tick } from 'svelte';
+   import Fa from 'svelte-fa';
+-  import { quintInOut } from 'svelte/easing';
++  import { quintOut } from 'svelte/easing';
+   import { fly } from 'svelte/transition';
+ 
+   const copyStatisticsDataHandler$ = copyStatisticsData$.pipe(
+@@ -849,7 +849,7 @@
+ {#if $statisticsTitleFilterIsOpen$}
+   <div
+     class="writing-horizontal-tb fixed top-0 right-0 z-[60] flex h-full w-full max-w-xl flex-col justify-between bg-gray-700 text-white"
+-    in:fly|local={{ x: 100, duration: 100, easing: quintInOut }}
++    transition:fly|local={{ x: 320, duration: 300, easing: quintOut }}
+     use:clickOutside={() => ($statisticsTitleFilterIsOpen$ = false)}
+   >
+     <StatisticsTitleFilter
+diff --git a/apps/web/src/lib/components/statistics/statistics-header.svelte b/apps/web/src/lib/components/statistics/statistics-header.svelte
+index 008cc78f..92d93092 100644
+--- a/apps/web/src/lib/components/statistics/statistics-header.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-header.svelte
+@@ -38,7 +38,7 @@
+   <div class="{baseHeaderClasses} aa-header">
+     <div class="{pxScreen} aa-header-row aa-header-icons">
+       <!-- AnimeApp: back arrow on the left instead of an exit menu on the right. -->
+-      <a href="{pagePath}{mergeEntries.MANAGE.routeId}" class="aa-icon-button mr-auto" title="Kembali">
++      <a href="{pagePath}{mergeEntries.MANAGE.routeId}" data-sveltekit-reload class="aa-icon-button mr-auto" title="Kembali">
+         <Fa icon={faArrowLeft} />
+       </a>
+       <div class="relative transform-gpu">
+diff --git a/apps/web/src/routes/+layout.svelte b/apps/web/src/routes/+layout.svelte
+index 9353a0e2..f2b0cdc2 100644
+--- a/apps/web/src/routes/+layout.svelte
++++ b/apps/web/src/routes/+layout.svelte
+@@ -13,7 +13,8 @@
+   import { fontFamilyGroupOne$, isOnline$, userFonts$ } from '$lib/data/store';
+   import { dummyFn, isMobile, isMobile$ } from '$lib/functions/utils';
+   import { MetaTags } from 'svelte-meta-tags';
+-  import { fade } from 'svelte/transition';
++  import { cubicOut } from 'svelte/easing';
++  import { fade, scale } from 'svelte/transition';
+   import '../app.scss';
+ 
+   let path = '';
+@@ -170,6 +171,7 @@
+ 
+     <div
+       class="relative top-1/2 left-1/2 inline-block max-w-[80vw] -translate-x-1/2 -translate-y-1/2"
++      transition:scale={{ start: 0.92, duration: 200, easing: cubicOut }}
+     >
+       {#each dialogs as dialog}
+         {#if typeof dialog.component === 'string'}
+diff --git a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.svelte
+index 1cf13cb1..f5b5c213 100644
+--- a/apps/web/src/routes/b/+page.svelte
++++ b/apps/web/src/routes/b/+page.svelte
+@@ -19,7 +19,7 @@
+     tap,
+     timer
+   } from 'rxjs';
+-  import { quintInOut } from 'svelte/easing';
++  import { quintInOut, quintOut } from 'svelte/easing';
+   import { fly } from 'svelte/transition';
+   import { browser } from '$app/environment';
+   import { page } from '$app/stores';
+@@ -1861,7 +1861,7 @@
+     class="writing-horizontal-tb fixed top-0 left-0 z-[60] flex h-full w-full max-w-xl flex-col justify-between"
+     style:color={$themeOption$?.fontColor}
+     style:background-color={$backgroundColor$}
+-    in:fly|local={{ x: -100, duration: 100, easing: quintInOut }}
++    transition:fly|local={{ x: -320, duration: 300, easing: quintOut }}
+     use:clickOutside={() => {
+       if ($statisticsEnabled$ && !wasTrackerPaused) {
+         isTrackerPaused$.next(false);
+diff --git a/apps/web/src/routes/statistics/+page.svelte b/apps/web/src/routes/statistics/+page.svelte
+index a6f9dda3..54692311 100644
+--- a/apps/web/src/routes/statistics/+page.svelte
++++ b/apps/web/src/routes/statistics/+page.svelte
+@@ -27,7 +27,7 @@
+   import { map, share } from 'rxjs';
+   import { onDestroy, tick } from 'svelte';
+   import { browser } from '$app/environment';
+-  import { quintInOut } from 'svelte/easing';
++  import { quintOut } from 'svelte/easing';
+   import { fly } from 'svelte/transition';
+ 
+   const currentBookId$ = database.lastItem$.pipe(
+@@ -140,7 +140,7 @@
+ {#if showStatisticsSettings}
+   <div
+     class="writing-horizontal-tb fixed top-0 right-0 z-[60] flex h-full w-full max-w-xl flex-col justify-between bg-gray-700 text-white"
+-    in:fly|local={{ x: 100, duration: 100, easing: quintInOut }}
++    transition:fly|local={{ x: 320, duration: 300, easing: quintOut }}
+     use:clickOutside={() => {
+       if (!$statisticsActionInProgress$) {
+         showStatisticsSettings = false;

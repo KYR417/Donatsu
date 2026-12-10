@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -48,6 +47,8 @@ class MainActivity : ComponentActivity() {
     /** The User tab (all settings): made the first time it is opened. */
     private var userWebView: WebView? = null
     private lateinit var bottomNav: BottomNav
+    private lateinit var motion: PageMotion
+    private lateinit var root: FrameLayout
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     /** True while the picker is open for the Player (its videos go into the watch history). */
     private var pickingForPlayer = false
@@ -177,6 +178,7 @@ class MainActivity : ComponentActivity() {
             addView(webView)
             addView(playerPage)
         }
+        motion = PageMotion(this, pages)
         bottomNav = BottomNav(this, ::onTabTapped)
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -196,7 +198,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
         }
-        val root = FrameLayout(this).apply {
+        root = FrameLayout(this).apply {
             addView(container)
             addView(fullscreenLayer)
         }
@@ -285,6 +287,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                motion.pageLoaded(view, url)
                 // Older WebViews: add the script once the page has loaded.
                 if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
                     view.evaluateJavascript(downloadsScript, null)
@@ -299,6 +302,11 @@ class MainActivity : ComponentActivity() {
                 // in the User tab, where all settings live.
                 if (view !== userWebView && isSettingsPage(request.url)) {
                     openInUser(request.url.toString())
+                    return true
+                }
+                if (view === userWebView && request.isForMainFrame && request.url.host in ourHosts) {
+                    // ttsu's way out of Settings (its book shelf) leads to the User menu here.
+                    if (isShelf(request.url.toString())) backToUserList() else openInUser(request.url.toString())
                     return true
                 }
                 if (request.url.host in ourHosts) return false
@@ -447,8 +455,7 @@ class MainActivity : ComponentActivity() {
         val uri = webView.url?.let(Uri::parse)
         val path = uri?.path?.trimEnd('/') ?: ""
         val onBookList = uri == null || (uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty()))
-        bottomNav.view.visibility =
-            if (onBookList || bottomNav.selected != AppPage.READER) View.VISIBLE else View.GONE
+        motion.setBarVisible(bottomNav.view, root, onBookList || bottomNav.selected != AppPage.READER)
     }
 
     /** ttsu's Settings and Statistics pages: they belong to the User tab. */
@@ -463,6 +470,8 @@ class MainActivity : ComponentActivity() {
 
     private fun isUserList(url: String?) = url?.substringBefore('?') == userListUrl.substringBefore('?')
 
+    private var leavingToSettings = false
+
     /** Reader: ttsu went to Settings / Statistics (e.g. from inside a book) -> show it in User. */
     private fun onReaderHistoryChanged() {
         val url = webView.url
@@ -474,8 +483,17 @@ class MainActivity : ComponentActivity() {
             val previous = history.getItemAtIndex(history.currentIndex - 1)?.url
                 ?.takeUnless { isSettingsPage(Uri.parse(it)) }
                 ?: shelfUrl
-            webView.post { webView.loadUrl(previous) }
-            openInUser(url)
+            if (!leavingToSettings) {
+                leavingToSettings = true
+                // Both show the same page at that moment: switch without sliding. The book loads
+                // again behind a picture, while the bottom bar is still away: loading it at
+                // another height would land a line off.
+                openInUser(url, slide = false)
+                motion.holdStill {
+                    leavingToSettings = false
+                    webView.loadUrl(previous)
+                }
+            }
         }
         if (isShelf(url)) showPendingShelf()
         updateBottomNav()
@@ -485,7 +503,7 @@ class MainActivity : ComponentActivity() {
     private fun userView(): WebView = userWebView
         ?: createLocalWebView(onHistoryChanged = ::onUserHistoryChanged).also {
             it.setBackgroundColor(appTheme.palette.page)
-            it.visibility = View.GONE
+            it.visibility = View.INVISIBLE
             pages.addView(it)
             userWebView = it
             it.loadUrl(userListUrl)
@@ -500,22 +518,44 @@ class MainActivity : ComponentActivity() {
 
     /** Loads the menu afresh: going back in history does nothing on pages opened without a touch. */
     private fun backToUserList() {
-        userWebView?.loadUrl(userListUrl)
+        val user = userWebView ?: return
+        if (bottomNav.selected == AppPage.USER) motion.open(user, userListUrl, forward = false) else user.loadUrl(userListUrl)
     }
 
     /** A tab on the bottom bar was tapped. User always opens on its menu, not on a page left open. */
     private fun onTabTapped(page: AppPage) {
         shelfPending = false // the user chose another page meanwhile
+        userRequest++
         if (page == AppPage.USER && !isUserList(userWebView?.url ?: userListUrl)) backToUserList()
+        if (page == AppPage.USER && userWebView == null) {
+            // First time: come in once the menu is there, not as an empty page.
+            val request = userRequest
+            motion.whenLoaded(userView(), userListUrl) { if (request == userRequest) showPage(AppPage.USER) }
+            return
+        }
         showPage(page)
     }
 
-    /** Opens [url] (one of ttsu's settings pages) in the User tab. */
-    private fun openInUser(url: String) {
+    /**
+     * Opens [url] (one of ttsu's settings pages) in the User tab. From another tab, User is shown
+     * once the page is there, so the menu does not flash by.
+     */
+    private fun openInUser(url: String, slide: Boolean = true) {
         val user = userView()
-        showPage(AppPage.USER)
+        if (bottomNav.selected == AppPage.USER) {
+            motion.open(user, url, forward = true)
+            return
+        }
+        val request = ++userRequest
+        motion.finish()
         user.loadUrl(url)
+        motion.whenLoaded(user, url) {
+            if (request == userRequest) showPage(AppPage.USER, slide)
+        }
     }
+
+    /** Counts the pages asked for in User; a tab tapped meanwhile cancels the one still loading. */
+    private var userRequest = 0
 
     private fun pageView(page: AppPage): View = when (page) {
         AppPage.PLAYER -> playerPage
@@ -524,32 +564,32 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Slides to [page]: from the right if it sits right of the current tab, else from the left. */
-    private fun showPage(page: AppPage) {
+    private fun showPage(page: AppPage, slide: Boolean = true) {
         val current = bottomNav.selected
         if (page == current) return
+        userRequest++
         val incoming = pageView(page)
-        val outgoing = pageView(current)
         bottomNav.select(page)
-        val width = pages.width.toFloat()
-        val from = if (page.ordinal < current.ordinal) -width else width
-        outgoing.animate().cancel()
-        incoming.animate().cancel()
-        incoming.translationX = from
-        incoming.visibility = View.VISIBLE
-        // Only the incoming page moves; the outgoing one stays still underneath and is hidden
-        // at the end. Moving both WebViews every frame made the switch stutter.
-        incoming.bringToFront()
-        outgoing.translationX = 0f
-        incoming.animate().translationX(0f).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                if (bottomNav.selected != current) outgoing.visibility = View.INVISIBLE
-                // Out of sight now: put the User tab back on its menu for next time.
-                if (current == AppPage.USER && bottomNav.selected != AppPage.USER && !isUserList(userWebView?.url)) {
-                    backToUserList()
-                }
+        val show = { incoming.visibility = View.VISIBLE }
+        val settle = {
+            for (view in listOfNotNull(playerPage, webView, userWebView)) {
+                if (view !== pageView(bottomNav.selected)) view.visibility = View.INVISIBLE
             }
-            .start()
+            // Out of sight now: put the User tab back on its menu for next time.
+            if (current == AppPage.USER && bottomNav.selected != AppPage.USER && !isUserList(userWebView?.url)) {
+                backToUserList()
+            }
+        }
+        if (slide) {
+            motion.slide(incoming, fromRight = page.ordinal > current.ordinal, show, settle)
+        } else {
+            motion.finish()
+            incoming.animate().cancel()
+            incoming.translationX = 0f
+            show()
+            incoming.bringToFront()
+            settle()
+        }
         updateBottomNav()
     }
 
@@ -559,7 +599,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "AnimeApp"
         const val EXTRA_URL = "dev.animeapp.URL"
-        private const val SLIDE_MS = 220L
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

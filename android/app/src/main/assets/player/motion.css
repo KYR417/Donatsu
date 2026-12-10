@@ -2,6 +2,7 @@
    Loaded after theme.css on every Player page. */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -134,6 +135,56 @@ body:not(.controls-visible) .overlay-bottom { transform: translateY(8px); }
 @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0.4; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px) scale(0.95); } }
+
+/* ---- List <-> video (morph() in player.js): the picture grows into the video and back ---- */
+.stage { background-size: contain; background-position: center; background-repeat: no-repeat; }
+body.morphs .start:not([hidden]),
+body.morphs .player:not([hidden]),
+body.morphs #history-list > .history-item { animation: none; }
+::view-transition-old(root) { animation: fade-out 0.18s ease-out both; }
+::view-transition-new(root) { animation: fade-in 0.3s 0.06s ease-out both; }
+html[data-morph='open']::view-transition-new(root) { animation: rise-in 0.38s 0.04s var(--ease-move) both; }
+html[data-morph='close']::view-transition-old(root) { animation: sink-out 0.24s ease-in both; }
+::view-transition-group(aa-video) { animation-duration: 0.42s; animation-timing-function: var(--ease-move); z-index: 1; }
+::view-transition-image-pair(aa-video) { overflow: hidden; border-radius: 10px; }
+::view-transition-old(aa-video),
+::view-transition-new(aa-video) { width: 100%; height: 100%; object-fit: cover; animation-duration: 0.3s; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(24px); } }
+@keyframes sink-out { to { opacity: 0; transform: translateY(24px); } }
+
+/* ---- Things also leave with a movement (newer WebViews; older ones just hide them) ---- */
+.sheet-backdrop { transition: opacity 0.22s ease-in, display 0.22s allow-discrete; }
+.sheet-backdrop .sheet { transition: transform 0.22s ease-in; }
+.sheet-backdrop[hidden] { opacity: 0; pointer-events: none; }
+.sheet-backdrop[hidden] .sheet { transform: translateY(60%); }
+.toast { transition: opacity 0.2s ease-in, transform 0.2s ease-in, display 0.2s allow-discrete; }
+.toast[hidden] { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
+.history-menu { animation: menu-in 0.2s var(--ease-out); transform-origin: top right; }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.9); } }
+
+/* ---- Theme / language choice: the highlight slides to the chosen segment ---- */
+.theme-choice { --n: 3; --i: 0; position: relative; }
+.theme-choice.two { --n: 2; }
+.theme-choice:has(button:nth-child(2)[aria-pressed='true']) { --i: 1; }
+.theme-choice:has(button:nth-child(3)[aria-pressed='true']) { --i: 2; }
+.theme-choice::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px - 4px * (var(--n) - 1)) / var(--n));
+  border-radius: 12px;
+  background: var(--accent-gradient);
+  box-shadow: 0 6px 18px -8px var(--accent-glow);
+  transform: translateX(calc(var(--i) * (100% + 4px)));
+  transition: transform 0.36s var(--ease-move);
+}
+.theme-choice button { position: relative; }
+.theme-choice button[aria-pressed='true'] { background: none; box-shadow: none; }
+html[data-morph='recolour']::view-transition-old(root),
+html[data-morph='recolour']::view-transition-new(root) { animation-duration: 0.36s; animation-delay: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
