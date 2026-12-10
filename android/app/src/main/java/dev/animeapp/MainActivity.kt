@@ -405,14 +405,13 @@ class MainActivity : ComponentActivity() {
         incoming.animate().cancel()
         incoming.translationX = from
         incoming.visibility = View.VISIBLE
+        // Only the incoming page moves; the outgoing one stays still underneath and is hidden
+        // at the end. Moving both WebViews every frame made the switch stutter.
+        incoming.bringToFront()
+        outgoing.translationX = 0f
         incoming.animate().translationX(0f).setDuration(SLIDE_MS)
-            .setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
-        outgoing.animate().translationX(-from * 0.3f).setDuration(SLIDE_MS)
             .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                outgoing.visibility = View.INVISIBLE
-                outgoing.translationX = 0f
-            }
+            .withEndAction { outgoing.visibility = View.INVISIBLE }
             .start()
         updateBottomNav()
     }
@@ -423,7 +422,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "AnimeApp"
         const val EXTRA_URL = "dev.animeapp.URL"
-        private const val SLIDE_MS = 280L
+        private const val SLIDE_MS = 220L
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -609,12 +609,22 @@ video.addEventListener('timeupdate', updateMineButton);
 video.addEventListener('seeked', updateMineButton);
 video.addEventListener('loadedmetadata', updateTime);
 
-// Smooth subtitle timing (timeupdate fires only ~4 times a second).
+// Smooth subtitle timing (timeupdate fires only ~4 times a second). The per-frame loop
+// runs only while the video plays: an endless loop kept the page waking 60 times a second
+// even when paused, empty or behind the Reader tab.
+let frameRequest = 0;
 function frame() {
   if (state.cues.length > 0) updateSubtitles();
-  requestAnimationFrame(frame);
+  frameRequest = video.paused || video.ended ? 0 : requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+function startFrames() {
+  if (!frameRequest) frameRequest = requestAnimationFrame(frame);
+}
+video.addEventListener('play', startFrames);
+video.addEventListener('playing', startFrames);
+// Paused: one update after a seek or a time change is enough.
+video.addEventListener('seeked', () => state.cues.length > 0 && updateSubtitles());
+video.addEventListener('timeupdate', () => video.paused && state.cues.length > 0 && updateSubtitles());
 
 function applySpeed(speed) {
   settings.speed = speed;
