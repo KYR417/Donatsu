@@ -1,6 +1,6 @@
 // AnimeApp Player: local video + subtitle file, Yomitan lookups on the subtitles (the app
 // injects yomitan-shim.js into this page), and Anki cards with the scene's picture and audio.
-import { icon } from './icons.js';
+import { ICONS, icon } from './icons.js';
 import { cuesAt, formatTime, lastCueStartingBefore, parseSubtitles, readSubtitleText } from './subtitles.js';
 import { alignCues, referenceActivity, videoHasSubtitleTrack } from './sync.js';
 import {
@@ -1227,15 +1227,6 @@ void renderHistory();
 // ---------------------------------------------------------------------------
 // Speed dial (start screen): the + button opens the ways to add a video.
 // ---------------------------------------------------------------------------
-const speedDial = $('#speed-dial');
-function setSpeedDial(open) {
-  speedDial.classList.toggle('open', open);
-  $('#speed-dial-button').setAttribute('aria-expanded', String(open));
-}
-$('#speed-dial-button').addEventListener('click', () => setSpeedDial(!speedDial.classList.contains('open')));
-speedDial.querySelector('.speed-dial-scrim').addEventListener('click', () => setSpeedDial(false));
-if (!hasTorrents()) speedDial.querySelector('[data-action="magnet"]').parentElement.remove();
-
 function openMagnet() {
   $('#magnet-backdrop').hidden = false;
   setTimeout(() => $('#magnet-input').focus(), 60);
@@ -1251,7 +1242,6 @@ $('#magnet-close').addEventListener('click', closeMagnet);
 window.addEventListener('animeapp-back', (event) => {
   if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
-  else if (speedDial.classList.contains('open')) setSpeedDial(false);
   else if ($('#history-menu')) closeHistoryMenu();
   else if (!$('#player').hidden) void goHome();
   else return;
@@ -1261,13 +1251,36 @@ $('#magnet-backdrop').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeMagnet();
 });
 
-for (const button of speedDial.querySelectorAll('[data-action]')) {
-  button.addEventListener('click', () => {
-    setSpeedDial(false);
-    const action = button.dataset.action;
-    if (action === 'media') $('#media-input').click();
-    else if (action === 'magnet') openMagnet();
-    // ttsu's Dictionary settings: the app opens them in the User tab.
-    else if (action === 'yomitan') location.href = 'https://appassets.androidplatform.net/settings?tab=Dictionary';
-  });
-}
+// The floating button (native, see animeapp/dial.js): what it offers here.
+const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: () => $('#media-input').click() };
+window.animeAppDial = {
+  idle: () => !$('#player').hidden,
+  // Without the subtitle panel the video's own buttons are at the bottom right.
+  lift: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? 76 : 0),
+  actions() {
+    if ($('#player').hidden) {
+      return [
+        // ttsu's Dictionary settings: the app opens them in the User tab.
+        {
+          label: 'Pengaturan Yomitan',
+          icon: ICONS.books,
+          run: () => {
+            location.href = 'https://appassets.androidplatform.net/settings?tab=Dictionary';
+          },
+        },
+        ...(hasTorrents() ? [{ label: 'Magnet link', icon: ICONS.magnet, run: openMagnet }] : []),
+        pickMedia,
+      ];
+    }
+    return [
+      { label: 'Kembali ke riwayat', icon: ICONS.list, run: () => void goHome() },
+      {
+        label: settings.panel ? 'Sembunyikan daftar subtitle' : 'Tampilkan daftar subtitle',
+        icon: ICONS.closedCaptioning,
+        run: () => $('#panel-button').click(),
+      },
+      ...(state.cues?.length ? [{ label: 'Buat kartu dari adegan ini', icon: ICONS.squarePlus, run: mineCurrentLine }] : []),
+      { ...pickMedia, label: 'Buka video atau subtitle' },
+    ];
+  },
+};

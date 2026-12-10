@@ -23,6 +23,9 @@ import android.widget.ImageView
  */
 class PageMotion(private val activity: Activity, private val host: FrameLayout) {
 
+    /** What lies above the pages (in the window) and must not be in their pictures. */
+    var mask: () -> Rect? = { null }
+
     private val handler = Handler(Looper.getMainLooper())
     private val pictures = mutableListOf<ImageView>()
     private var generation = 0
@@ -197,16 +200,30 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         if (!enabled) return done(null)
         val at = IntArray(2).also(host::getLocationInWindow)
         val area = Rect(at[0], at[1], at[0] + host.width, at[1] + host.height)
+        val hole = mask()?.apply { offset(-at[0], -at[1]) }
         try {
             val bitmap = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
             PixelCopy.request(activity.window, area, bitmap, { result ->
-                done(if (result == PixelCopy.SUCCESS) ImageView(activity).apply { setImageBitmap(bitmap) } else null)
+                if (result == PixelCopy.SUCCESS) {
+                    hole?.let { paintOver(bitmap, it) }
+                    done(ImageView(activity).apply { setImageBitmap(bitmap) })
+                } else {
+                    done(null)
+                }
             }, handler)
         } catch (_: IllegalArgumentException) {
             done(null)
         } catch (_: OutOfMemoryError) {
             done(null)
         }
+    }
+
+    /** Covers [area] with what is right beside it. */
+    private fun paintOver(bitmap: Bitmap, area: Rect) {
+        if (!area.intersect(0, 0, bitmap.width, bitmap.height)) return
+        val x = if (area.left > 0) area.left - 1 else (area.right).coerceAtMost(bitmap.width - 1)
+        val column = Bitmap.createBitmap(bitmap, x, area.top, 1, area.height())
+        Canvas(bitmap).drawBitmap(column, null, area, null)
     }
 
     private companion object {

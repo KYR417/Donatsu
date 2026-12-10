@@ -49,6 +49,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var bottomNav: BottomNav
     private lateinit var motion: PageMotion
     private lateinit var root: FrameLayout
+    private lateinit var dial: FloatingDial
+    private lateinit var dialScript: String
+    /** What each page wants of the floating button. */
+    private val dialStates = mutableMapOf<WebView, FloatingDial.State>()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     /** True while the picker is open for the Player (its videos go into the watch history). */
     private var pickingForPlayer = false
@@ -151,6 +155,7 @@ class MainActivity : ComponentActivity() {
 
         downloadsScript = readAsset("animeapp/downloads.js")
         i18nScript = readAsset("animeapp/i18n.js")
+        dialScript = readAsset("animeapp/dial.js")
         // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
         yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
@@ -192,14 +197,18 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            if (::dial.isInitialized) dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
             WindowInsetsCompat.CONSUMED
         }
         fullscreenLayer = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
         }
+        dial = FloatingDial(this, pages, ::loadDialItems, ::chooseDialItem)
+        motion.mask = dial::areaInWindow
         root = FrameLayout(this).apply {
             addView(container)
+            addView(dial)
             addView(fullscreenLayer)
         }
 
@@ -218,6 +227,7 @@ class MainActivity : ComponentActivity() {
             }
             when {
                 fullscreenView != null -> leaveFullscreen()
+                dial.isOpen -> dial.close()
                 bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) ->
                     // Yomitan's own settings open from the dictionary page: back there, else the menu.
                     if (Uri.parse(user.url ?: "").host == LocalAssetServer.YOMITAN_HOST && user.canGoBack()) user.goBack()
@@ -249,9 +259,16 @@ class MainActivity : ComponentActivity() {
         addJavascriptInterface(appTheme, AppTheme.JS_NAME)
         // Indonesian / English (see AppLanguage).
         addJavascriptInterface(appLanguage, AppLanguage.JS_NAME)
+        // The floating button (see FloatingDial).
+        val view = this
+        addJavascriptInterface(
+            FloatingDial.Host { state -> runOnUiThread { dialStates[view] = state; updateDial() } },
+            "AnimeAppDialHost",
+        )
         if (hasStartScripts) {
             WebViewCompat.addDocumentStartJavaScript(this, AppTheme.START_SCRIPT, ourOrigins)
             WebViewCompat.addDocumentStartJavaScript(this, i18nScript, ourOrigins)
+            WebViewCompat.addDocumentStartJavaScript(this, dialScript, ourOrigins)
             WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
             // Must run before any Yomitan code, in every frame of our origins.
             WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
@@ -456,6 +473,53 @@ class MainActivity : ComponentActivity() {
         val path = uri?.path?.trimEnd('/') ?: ""
         val onBookList = uri == null || (uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty()))
         motion.setBarVisible(bottomNav.view, root, onBookList || bottomNav.selected != AppPage.READER)
+        updateDial()
+    }
+
+    private fun currentWebView(): WebView? = when (bottomNav.selected) {
+        AppPage.PLAYER -> playerWebView
+        AppPage.READER -> webView
+        AppPage.USER -> userWebView
+    }
+
+    /** The floating button follows the page on screen: its icon, and top left while reading. */
+    private fun updateDial() {
+        if (!::dial.isInitialized) return
+        val view = currentWebView()
+        val reading = view === webView && Uri.parse(webView.url ?: "").run {
+            host == LocalAssetServer.TTSU_HOST && path?.trimEnd('/') == "/b"
+        }
+        dial.show(dialStates[view] ?: FloatingDial.State(), topLeft = reading)
+    }
+
+    private fun loadDialItems(done: (List<FloatingDial.Item>) -> Unit) {
+        val view = currentWebView() ?: return done(emptyList())
+        view.evaluateJavascript("window.animeAppDialMenu ? animeAppDialMenu.list() : []") {
+            done(FloatingDial.parseItems(it))
+        }
+    }
+
+    private fun chooseDialItem(index: Int) {
+        val view = currentWebView() ?: return
+        view.evaluateJavascript("window.animeAppDialMenu ? animeAppDialMenu.run($index) : ''") { answer ->
+            // The file picker only opens for a real tap on the page.
+            if (answer == "\"tap\"") tap(view)
+        }
+    }
+
+    private fun tap(view: View) {
+        val now = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, time: Long) {
+            val event = android.view.MotionEvent.obtain(now, time, action, view.width / 2f, view.height / 2f, 0)
+            event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            view.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        // A moment for the page to show what is to be tapped.
+        view.postDelayed({
+            send(android.view.MotionEvent.ACTION_DOWN, android.os.SystemClock.uptimeMillis())
+            view.postDelayed({ send(android.view.MotionEvent.ACTION_UP, android.os.SystemClock.uptimeMillis()) }, 50)
+        }, 60)
     }
 
     /** ttsu's Settings and Statistics pages: they belong to the User tab. */
@@ -628,6 +692,7 @@ class MainActivity : ComponentActivity() {
         container.setBackgroundColor(palette.page)
         pages.setBackgroundColor(palette.page)
         bottomNav.applyTheme(palette)
+        dial.applyTheme(palette)
         BottomNav.applyTheme(playerPage, palette)
         val script = AppTheme.script(appTheme.resolvedName)
         for (view in listOfNotNull(webView, playerWebView, userWebView)) {

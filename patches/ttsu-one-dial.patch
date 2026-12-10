@@ -1,0 +1,142 @@
+diff --git a/apps/web/src/lib/components/animeapp-no-dial.svelte b/apps/web/src/lib/components/animeapp-no-dial.svelte
+new file mode 100644
+index 00000000..2ebfc8cb
+--- /dev/null
++++ b/apps/web/src/lib/components/animeapp-no-dial.svelte
+@@ -0,0 +1,13 @@
++<script lang="ts">
++  // AnimeApp: while this is on the page, the app's floating button is away (see dial.js).
++  import { onMount } from 'svelte';
++
++  onMount(() => {
++    const app = window as any;
++    const link = { hidden: () => true, actions: () => [] };
++    app.animeAppDial = link;
++    return () => {
++      if (app.animeAppDial === link) app.animeAppDial = undefined;
++    };
++  });
++</script>
+diff --git a/apps/web/src/lib/components/animeapp-speed-dial.svelte b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+index 08fc4219..0efd5e92 100644
+--- a/apps/web/src/lib/components/animeapp-speed-dial.svelte
++++ b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+@@ -5,6 +5,8 @@
+     label: string;
+     icon: IconDefinition;
+     run: () => void;
++    /** Needs a real tap (opens the file picker). */
++    tap?: boolean;
+   }
+ </script>
+ 
+@@ -27,6 +29,28 @@
+   export let title = 'Tambah';
+   export let idleFade = false;
+ 
++  // In the app the button is a native one that stays put on every page (FloatingDial.kt, linked
++  // by assets/animeapp/dial.js); this component then only hands over its actions.
++  let native = true;
++  const svg = ({ icon: [width, height, , , path] }: IconDefinition) => [
++    width,
++    height,
++    Array.isArray(path) ? path.join(' ') : path
++  ];
++  const link = {
++    get icon() {
++      return icon === faPlus ? undefined : svg(icon);
++    },
++    idle: () => idleFade,
++    actions: () =>
++      actions.map((action) => ({
++        label: action.label,
++        icon: svg(action.icon),
++        tap: action.tap,
++        run: action.run
++      }))
++  };
++
+   const IDLE_MS = 3000;
+ 
+   let open = false;
+@@ -73,6 +97,14 @@
+   }
+ 
+   onMount(() => {
++    const app = window as any;
++    native = !!app.AnimeAppDialHost;
++    if (native) {
++      app.animeAppDial = link;
++      return () => {
++        if (app.animeAppDial === link) app.animeAppDial = undefined;
++      };
++    }
+     window.addEventListener('animeapp-back', handleBack);
+     return () => window.removeEventListener('animeapp-back', handleBack);
+   });
+@@ -80,6 +112,7 @@
+   onDestroy(() => clearTimeout(idleTimer));
+ </script>
+ 
++{#if !native}
+ <div
+   class="aa-speed-dial"
+   class:open
+@@ -117,6 +150,7 @@
+     </button>
+   {/if}
+ </div>
++{/if}
+ 
+ <style>
+   .aa-speed-dial {
+diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+index 27e84fd6..cd47cbf3 100644
+--- a/apps/web/src/routes/manage/+page.svelte
++++ b/apps/web/src/routes/manage/+page.svelte
+@@ -4,6 +4,7 @@
+   import BookCardList from '$lib/components/book-card/book-card-list.svelte';
+   import type { BookCardProps } from '$lib/components/book-card/book-card-props';
+   import BookManagerHeader from '$lib/components/book-card/book-manager-header.svelte';
++  import AnimeAppNoDial from '$lib/components/animeapp-no-dial.svelte';
+   import SpeedDial, { type SpeedDialAction } from '$lib/components/animeapp-speed-dial.svelte';
+   import { faBook, faBookOpenReader, faFileArrowUp, faFileZipper } from '@fortawesome/free-solid-svg-icons';
+   import BookExportDialog from '$lib/components/book-export/book-export-dialog.svelte';
+@@ -181,11 +182,11 @@
+       // ttsu's Dictionary settings: the app opens them in the User tab.
+       run: () => (window.location.href = '/settings?tab=Dictionary')
+     },
+-    { label: 'Impor cadangan (ZIP)', icon: faFileZipper, run: () => animeappBackupInput.click() },
++    { label: 'Impor cadangan (ZIP)', icon: faFileZipper, tap: true, run: () => animeappBackupInput.click() },
+     ...($currentBookId$
+       ? [{ label: 'Lanjut baca', icon: faBookOpenReader, run: backToCurrentBook }]
+       : []),
+-    { label: 'Tambah buku', icon: faFileArrowUp, run: () => animeappFileInput.click() }
++    { label: 'Tambah buku', icon: faFileArrowUp, tap: true, run: () => animeappFileInput.click() }
+   ] as SpeedDialAction[];
+ 
+   function onBookLongPress(bookId: number) {
+@@ -777,7 +778,9 @@
+   />
+ </div>
+ {/if}
+-{#if !showShelfHeader}
++{#if showShelfHeader}
++  <AnimeAppNoDial />
++{:else}
+   <SpeedDial actions={speedDialActions} />
+ {/if}
+ 
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 88cecbd0..bef75785 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -179,7 +179,7 @@
+ </div>
+ 
+ <div class="{pxScreen} aa-under-header h-full" style:overflow-x="clip">
+-  <div class="max-w-5xl pb-8" bind:this={tabContent}>
++  <div class="max-w-5xl pb-28" bind:this={tabContent}>
+     <SettingsContent
+       {activeSettings}
+       {storageQuota}
