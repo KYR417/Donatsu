@@ -2,7 +2,8 @@
 // into every page of ours. A page with actions of its own sets
 //   window.animeAppDial = { actions: () => [{label, icon: [w, h, svgPath], run, tap?}],
 //                           icon?: [w, h, svgPath], idle?: () => boolean, hidden?: () => boolean,
-//                           lift?: () => number (px higher than usual) }
+//                           lift?: () => number (px higher than usual),
+//                           watching?: () => boolean (a video is open) }
 // (tap: the action needs a real tap, e.g. to open the file picker). Pages in the User tab
 // that don't, get the shortcuts below.
 (function () {
@@ -41,19 +42,67 @@
   const ownPage = () => isBook() || isShelf() || isPlayer();
   const dial = () => window.animeAppDial || (ownPage() ? null : { icon: SETTINGS_ICON, actions: shortcuts });
 
+  // ---- Which Anki deck new cards go to: offered while reading or watching ----
+  const CARDS = [256, 256, 'M180,72H36A20,20,0,0,0,16,92V204a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V92A20,20,0,0,0,180,72Zm-4,128H40V96H176ZM240,52V176a12,12,0,0,1-24,0V56H64a12,12,0,0,1,0-24H220A20,20,0,0,1,240,52Z'];
+  const CHECK = [256, 256, 'M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z'];
+  const say = (id, en) => host.toast(english() ? en : id);
+
+  async function anki(action, params = {}) {
+    const answer = JSON.parse(await window.animeappAnkiInvoke(JSON.stringify({ action, params, version: 2 })));
+    if (answer && answer.error) throw new Error(answer.error);
+    return answer;
+  }
+  async function decks() {
+    const names = await anki('deckNames'); // asks for permission the first time
+    const { deck: chosen } = await anki('animeappStatus');
+    return names.sort((a, b) => a.localeCompare(b)).map((name) => ({
+      label: name,
+      icon: name === chosen ? CHECK : CARDS,
+      raw: true,
+      run: async () => {
+        await anki('animeappSetDeck', { deck: name });
+        say('Kartu baru masuk ke dek ' + name, 'New cards go to deck ' + name);
+      },
+    }));
+  }
+  const deckAction = () => ({ label: english() ? 'Change Anki deck' : 'Ganti dek Anki', icon: CARDS, raw: true, menu: decks });
+
+  async function attempt(work) {
+    try {
+      return await work();
+    } catch (error) {
+      const message = String(error?.message);
+      if (/not installed/.test(message)) say('AnkiDroid belum terpasang', 'AnkiDroid is not installed');
+      else if (/not allowed/.test(message)) say('Donatsu belum diizinkan memakai AnkiDroid', 'Donatsu is not allowed to use AnkiDroid');
+      else say('AnkiDroid tidak bisa dihubungi', 'Could not reach AnkiDroid');
+    }
+  }
+
+  const shownItems = () => {
+    const translate = window.AnimeAppI18n?.translate || ((text) => text);
+    return listed.map(({ label, icon, raw }) => ({ label: raw ? label : translate(label), icon }));
+  };
+
   let listed = [];
   window.animeAppDialMenu = {
     list() {
       listed = dial()?.actions() || [];
-      const translate = window.AnimeAppI18n?.translate || ((text) => text);
-      return listed.map(({ label, icon }) => ({ label: translate(label), icon }));
+      if (listed.length && (isBook() || dial()?.watching?.())) listed = [deckAction(), ...listed];
+      return shownItems();
     },
     /** Returns "tap" when the app must tap the page for the action to be allowed. */
     run(index) {
       const action = listed[index];
       if (!action) return '';
+      if (action.menu) {
+        void attempt(async () => {
+          listed = await action.menu();
+          host.menu(JSON.stringify(shownItems()));
+        });
+        return '';
+      }
       if (!action.tap) {
-        action.run();
+        void attempt(() => action.run());
         return '';
       }
       const shield = document.createElement('div');

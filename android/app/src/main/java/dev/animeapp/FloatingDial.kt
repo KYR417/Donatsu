@@ -61,7 +61,18 @@ class FloatingDial(
     data class State(val hidden: Boolean = false, val idle: Boolean = false, val icon: String? = null, val lift: Int = 0)
 
     /** Lets a page report its [State] (one for each WebView). */
-    class Host(private val onUpdate: (State) -> Unit) {
+    class Host(
+        private val onUpdate: (State) -> Unit,
+        private val onMenu: (String) -> Unit,
+        private val onToast: (String) -> Unit,
+    ) {
+        /** Another list of actions, after one of the first was chosen. */
+        @JavascriptInterface
+        fun menu(items: String) = onMenu(items)
+
+        @JavascriptInterface
+        fun toast(text: String) = onToast(text)
+
         @JavascriptInterface
         fun update(hidden: Boolean, idle: Boolean, icon: String?, lift: Int) = onUpdate(State(hidden, idle, icon, lift))
     }
@@ -213,6 +224,11 @@ class FloatingDial(
         }
     }
 
+    /** Fans out [items] (a page's second menu). */
+    fun showItems(items: List<Item>) {
+        if (items.isNotEmpty() && shown) openWith(items)
+    }
+
     private fun openWith(items: List<Item>) {
         isOpen = true
         wake()
@@ -282,6 +298,8 @@ class FloatingDial(
             setTextColor(if (dark) Color.rgb(241, 245, 249) else Color.rgb(15, 23, 42))
             setPadding(dp(14), dp(8), dp(14), dp(8))
             maxLines = 1
+            maxWidth = dp(260)
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             background = pill(24)
             elevation = dp(4).toFloat()
         }

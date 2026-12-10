@@ -203,9 +203,13 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         val hole = mask()?.apply { offset(-at[0], -at[1]) }
         try {
             val bitmap = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
+            val patch = hole?.let(::drawPart)
             PixelCopy.request(activity.window, area, bitmap, { result ->
                 if (result == PixelCopy.SUCCESS) {
-                    hole?.let { paintOver(bitmap, it) }
+                    if (hole != null && patch != null) {
+                        Canvas(bitmap).drawBitmap(patch, hole.left.toFloat(), hole.top.toFloat(), null)
+                        patch.recycle()
+                    }
                     done(ImageView(activity).apply { setImageBitmap(bitmap) })
                 } else {
                     done(null)
@@ -218,12 +222,14 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         }
     }
 
-    /** Covers [area] with what is right beside it. */
-    private fun paintOver(bitmap: Bitmap, area: Rect) {
-        if (!area.intersect(0, 0, bitmap.width, bitmap.height)) return
-        val x = if (area.left > 0) area.left - 1 else (area.right).coerceAtMost(bitmap.width - 1)
-        val column = Bitmap.createBitmap(bitmap, x, area.top, 1, area.height())
-        Canvas(bitmap).drawBitmap(column, null, area, null)
+    /** The pages in [area], without what lies above them; drawing it all this way is slow. */
+    private fun drawPart(area: Rect): Bitmap? {
+        if (!area.intersect(0, 0, host.width, host.height)) return null
+        val part = Bitmap.createBitmap(area.width(), area.height(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(part)
+        canvas.translate(-area.left.toFloat(), -area.top.toFloat())
+        host.draw(canvas)
+        return part
     }
 
     private companion object {

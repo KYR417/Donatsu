@@ -404,6 +404,8 @@ async function goHome() {
   }
 }
 window.animeAppHome = () => void goHome();
+/** The app calls this when another tab is shown or the app is left. */
+window.animeAppPause = () => video.pause();
 
 for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input-2')]) {
   input.addEventListener('change', () => {
@@ -1255,6 +1257,7 @@ $('#magnet-backdrop').addEventListener('click', (event) => {
 const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: () => $('#media-input').click() };
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
+  watching: () => !$('#player').hidden,
   // Without the subtitle panel the video's own buttons are at the bottom right.
   lift: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? 76 : 0),
   actions() {

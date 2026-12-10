@@ -21,6 +21,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -262,7 +263,11 @@ class MainActivity : ComponentActivity() {
         // The floating button (see FloatingDial).
         val view = this
         addJavascriptInterface(
-            FloatingDial.Host { state -> runOnUiThread { dialStates[view] = state; updateDial() } },
+            FloatingDial.Host(
+                onUpdate = { state -> runOnUiThread { dialStates[view] = state; updateDial() } },
+                onMenu = { items -> runOnUiThread { if (view === currentWebView()) dial.showItems(FloatingDial.parseItems(items)) } },
+                onToast = { text -> runOnUiThread { Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show() } },
+            ),
             "AnimeAppDialHost",
         )
         if (hasStartScripts) {
@@ -632,6 +637,7 @@ class MainActivity : ComponentActivity() {
         val current = bottomNav.selected
         if (page == current) return
         userRequest++
+        if (current == AppPage.PLAYER) pauseVideo()
         val incoming = pageView(page)
         bottomNav.select(page)
         val show = { incoming.visibility = View.VISIBLE }
@@ -713,6 +719,16 @@ class MainActivity : ComponentActivity() {
         if (appTheme.mode == "system") applyTheme()
         // Turning the phone resets the colour of the clock and battery icons.
         window.decorView.post { if (fullscreenView == null) applySystemBars() }
+    }
+
+    private fun pauseVideo() {
+        playerWebView.evaluateJavascript("window.animeAppPause && animeAppPause()", null)
+    }
+
+    /** The app is no longer on screen: the video must not go on unseen. */
+    override fun onStop() {
+        pauseVideo()
+        super.onStop()
     }
 
     override fun onDestroy() {
