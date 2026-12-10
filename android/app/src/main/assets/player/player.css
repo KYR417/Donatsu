@@ -51,9 +51,10 @@ body.has-history .start { position: relative; display: block; overflow-y: auto; 
 body.has-history .start-icon,
 body.has-history .start h1,
 body.has-history .start p { display: none; }
-body.has-history .start > label.button { position: absolute; top: 12px; right: 24px; min-height: 40px; padding: 6px 16px; }
+/* Same row as the heading (48 px high, 16 px from the top): centred on it. */
+body.has-history .start > label.button { position: absolute; top: 20px; right: 24px; height: 40px; padding: 0 16px; gap: 8px; font-size: 15px; }
 body.has-history .history { width: 100%; margin: 0; }
-body.has-history .history h2 { min-height: 48px; display: flex; align-items: center; margin-bottom: 8px; }
+body.has-history .history h2 { min-height: 48px; display: flex; align-items: center; margin: 0 0 8px; padding-right: 160px; }
 
 .history { width: min(1100px, 100%); margin-top: 20px; text-align: left; }
 .history h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; color: var(--gray-100, #f3f4f6); }
@@ -101,9 +102,9 @@ body.has-history .history h2 { min-height: 48px; display: flex; align-items: cen
   font-weight: 600;
   line-height: 18px;
 }
-/* How much was watched: a red line along the bottom of the picture. */
+/* How much was watched: an accent line along the bottom of the picture. */
 .history-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.3); }
-.history-progress::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--done, 0%); background: #ff0033; }
+.history-progress::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--done, 0%); background: var(--blue-300); }
 .history-info { min-width: 0; padding-top: 2px; display: flex; flex-direction: column; gap: 6px; }
 .history-name {
   font-size: 17px;
@@ -140,8 +141,29 @@ body.has-history .history h2 { min-height: 48px; display: flex; align-items: cen
   font-size: 16px;
   cursor: pointer;
 }
-.button.primary { background: var(--gray-700); border-color: var(--blue-300); }
 .button:active { background: var(--gray-600); }
+/* The one main action on a screen: filled with the accent colour. */
+.button.primary { background: var(--blue-300); border-color: var(--blue-300); color: var(--gray-900); font-weight: 600; }
+.button.primary:active { background: #bfdbfe; border-color: #bfdbfe; }
+
+/* Narrow screens (phone upright): smaller picture, details may wrap instead of being cut. */
+@media (max-width: 560px) {
+  body.has-history .start { padding: 16px 16px; }
+  body.has-history .start > label.button { right: 16px; }
+  .history-open { gap: 12px; }
+  .history-picture { width: 44%; border-radius: 10px; }
+  .history-name { font-size: 15px; }
+  .history-info { gap: 4px; padding-top: 0; }
+  .history-detail {
+    font-size: 12.5px;
+    line-height: 1.35;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .history-more { width: 36px; margin-right: -8px; }
+}
 
 /* ---- Player layout -------------------------------------------------------- */
 .player { height: 100%; display: flex; flex-direction: row; }

@@ -48,7 +48,7 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   memilih file ulang, juga setelah aplikasi ditutup. Lanjut dari posisi terakhir, subtitle,
   hasil sinkron, dan geseran waktu ikut tersimpan. Videonya tidak disalin: aplikasi menyimpan
   izin baca dari Android (`MediaLibrary.kt`) dan memutarnya dari `/media?u=…` (bisa loncat ke
-  mana saja). Tampilannya seperti daftar video YouTube (gambar, durasi, garis merah
+  mana saja). Tampilannya seperti daftar video YouTube (gambar, durasi, garis biru muda
   seberapa jauh ditonton); tombol Kembali di HP atau "Local media" kembali ke daftar ini.
   Menu ⋮ → "Hapus dari riwayat" hanya menghapus dari daftar, bukan file-nya.
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
