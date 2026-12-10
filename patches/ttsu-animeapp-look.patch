@@ -1,21 +1,48 @@
 diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
-index 92de165c..971270e1 100644
+index 92de165c..c95196bf 100644
 --- a/apps/web/src/app.scss
 +++ b/apps/web/src/app.scss
-@@ -10,6 +10,13 @@
+@@ -10,6 +10,32 @@
    scrollbar-color: #c1c1c1 #c1c1c100;
  }
  
-+/* AnimeApp: dark book shelf, matching the Player (gray-900 page, gray-100 text). */
-+body.animeapp-dark-shelf {
++/* AnimeApp: dark book shelf, Settings and Statistics, matching the Player (gray-900 page,
++   gray-100 text, accent blue-300). ttsu's light Tailwind colours are remapped here; inline
++   styles (theme previews) still win. */
++body.animeapp-dark-ui {
 +  --font-color: #f3f4f6;
 +  --background-color: #111827;
 +  scrollbar-color: #4b5563 transparent;
 +}
++body.animeapp-dark-ui .bg-white { background-color: #1f2937; }
++body.animeapp-dark-ui .text-black { color: #f3f4f6; }
++body.animeapp-dark-ui .text-gray-500 { color: #9ca3af; }
++body.animeapp-dark-ui .border-gray-400,
++body.animeapp-dark-ui .border-gray-200 { border-color: #4b5563; }
++body.animeapp-dark-ui .border-black,
++body.animeapp-dark-ui .focus\:border-black:focus { border-color: #93c5fd; }
++body.animeapp-dark-ui .hover\:text-black:hover { color: #fff; }
++body.animeapp-dark-ui .text-blue-700,
++body.animeapp-dark-ui .hover\:text-blue-700:hover { color: #93c5fd; }
++/* Selected option: tinted with the accent, like the Player's toggles. */
++body.animeapp-dark-ui button.border-blue-300.bg-gray-700 { background-color: rgba(147, 197, 253, 0.16); }
++body.animeapp-dark-ui input,
++body.animeapp-dark-ui select,
++body.animeapp-dark-ui textarea { color: inherit; background-color: transparent; }
++body.animeapp-dark-ui input::placeholder { color: #6b7280; }
++body.animeapp-dark-ui option { background-color: #1f2937; }
 +
  .book-cover {
    overflow-clip-margin: unset;
  }
+@@ -295,3 +321,7 @@
+     animation: none;
+   }
+ }
++/* Statistics heatmap: empty days as dark cells instead of bright slate; today in the accent. */
++body.animeapp-dark-ui .bg-slate-300 { background-color: #374151; }
++body.animeapp-dark-ui .bg-slate-200 { background-color: #1f2937; }
++body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: #93c5fd; }
 diff --git a/apps/web/src/lib/animeapp-icons/regular.ts b/apps/web/src/lib/animeapp-icons/regular.ts
 new file mode 100644
 index 00000000..0bd46427
@@ -302,7 +329,7 @@ index 569c2d1d..0042e51d 100644
    }
  }
 diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
-index 4a6fa517..ee4b67c9 100644
+index 4a6fa517..6a5f1b38 100644
 --- a/apps/web/src/routes/manage/+page.svelte
 +++ b/apps/web/src/routes/manage/+page.svelte
 @@ -55,6 +55,7 @@
@@ -320,12 +347,60 @@ index 4a6fa517..ee4b67c9 100644
 +
 +  // AnimeApp: the book shelf uses the same dark look as the Player (see app.scss).
 +  if (browser) {
-+    document.body.classList.add('animeapp-dark-shelf');
-+    onDestroy(() => document.body.classList.remove('animeapp-dark-shelf'));
++    document.body.classList.add('animeapp-dark-ui');
++    onDestroy(() => document.body.classList.remove('animeapp-dark-ui'));
 +  }
  </script>
  
  <svelte:head>
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 0596d991..716fdded 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+-  import { onMount } from 'svelte';
++  import { onDestroy, onMount } from 'svelte';
++  import { browser } from '$app/environment';
+   import { tap } from 'rxjs';
+   import { afterNavigate } from '$app/navigation';
+   import SettingsContent from '$lib/components/settings/settings-content.svelte';
+@@ -157,6 +158,11 @@
+         // no-op
+       });
+   }
++  // AnimeApp: dark like the book shelf and the Player (see app.scss).
++  if (browser) {
++    document.body.classList.add('animeapp-dark-ui');
++    onDestroy(() => document.body.classList.remove('animeapp-dark-ui'));
++  }
+ </script>
+ 
+ <svelte:head>
+diff --git a/apps/web/src/routes/statistics/+page.svelte b/apps/web/src/routes/statistics/+page.svelte
+index 4e2e8ac8..98db2d8f 100644
+--- a/apps/web/src/routes/statistics/+page.svelte
++++ b/apps/web/src/routes/statistics/+page.svelte
+@@ -26,6 +26,7 @@
+   import { clickOutside } from '$lib/functions/use-click-outside';
+   import { map, share } from 'rxjs';
+   import { onDestroy, tick } from 'svelte';
++  import { browser } from '$app/environment';
+   import { quintInOut } from 'svelte/easing';
+   import { fly } from 'svelte/transition';
+ 
+@@ -123,6 +124,11 @@
+         break;
+     }
+   }
++  // AnimeApp: dark like the book shelf and the Player (see app.scss).
++  if (browser) {
++    document.body.classList.add('animeapp-dark-ui');
++    onDestroy(() => document.body.classList.remove('animeapp-dark-ui'));
++  }
+ </script>
+ 
+ <StatisticsHeader currentBookId={$currentBookId$} bind:showStatisticsSettings />
 diff --git a/apps/web/vite.config.js b/apps/web/vite.config.js
 index 68ea86b3..3d011f0d 100644
 --- a/apps/web/vite.config.js
