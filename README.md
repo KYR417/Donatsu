@@ -78,6 +78,7 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 ## Kartu Anki
 
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
+Tombol-tombol popup dibuat seukuran jempol (patch Yomitan, `ext/css/display.css`).
 AnkiDroid harus terpasang di HP. Nyalakan di ttsu: Settings → Dictionary → Add to AnkiDroid.
 Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
 jenis kartu "AnimeApp Japanese".

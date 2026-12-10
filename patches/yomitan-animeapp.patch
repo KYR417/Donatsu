@@ -1,3 +1,20 @@
+diff --git a/ext/css/display.css b/ext/css/display.css
+index e379aaf5..79a7a332 100644
+--- a/ext/css/display.css
++++ b/ext/css/display.css
+@@ -632,6 +632,12 @@ button.sidebar-button.sidebar-button-highlight {
+ 
+ 
+ /* Action buttons */
++/* AnimeApp: the popup is used with a thumb, so its buttons (add card, audio…) get a
++   touch-sized target (~44 CSS px) instead of the desktop 16 px icon. */
++:root[data-page-type=popup] {
++    --action-button-size-no-units: 24;
++    --action-button-padding: 0.7em;
++}
+ .actions {
+     display: flex;
+     flex-flow: row nowrap;
 diff --git a/ext/js/app/frontend.js b/ext/js/app/frontend.js
 index 46280d80..986e5031 100644
 --- a/ext/js/app/frontend.js

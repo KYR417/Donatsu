@@ -871,7 +871,6 @@ function mineCurrentLine() {
   }
   openMiningSheet(index);
 }
-$('#mine-button').addEventListener('click', mineCurrentLine);
 $('#stage-mine').addEventListener('click', mineCurrentLine);
 
 function choiceButton(title, description, recommended) {

@@ -233,21 +233,21 @@ body.subtitle-bg-light .subtitle-text, body.subtitle-bg-light .subtitle-sample {
 .stage-mine {
   position: absolute;
   right: 10px;
-  top: 62px;
+  top: 58px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 14px;
   border-radius: 9999px;
-  background: rgba(17, 24, 39, 0.78);
-  border: 2px solid var(--blue-300);
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: #fff;
   font-size: 15px;
   font-weight: 600;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, transform 0.12s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.12s;
 }
-.stage-mine:active { background: var(--gray-700); }
+.stage-mine:active { background: var(--gray-700); transform: scale(0.97); }
 body:not(.controls-visible) .stage-mine,
 body:not(.has-line) .stage-mine { opacity: 0; pointer-events: none; }
 
