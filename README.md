@@ -21,6 +21,7 @@ git checkout e7ec1d26   # versi ttsu yang sudah diuji
 git apply ..\patches\ttsu-remove-report-button.patch
 git apply ..\patches\ttsu-dictionary-tab.patch   # tab "Dictionary" di Settings ttsu
 git apply ..\patches\ttsu-smooth-transitions.patch   # animasi halus saat pindah halaman
+git apply ..\patches\ttsu-animeapp-look.patch   # ikon Phosphor, rak buku gelap
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -40,7 +41,7 @@ APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 ## Player (halaman video)
 
 Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
-`android/app/src/main/assets/player/`. Tampilannya mengikuti ttsu (warna abu-abu, ikon Font Awesome).
+`android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu: tema gelap abu-abu, satu warna aksen biru muda (#93c5fd), ikon Phosphor.
 
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
 - **Riwayat tontonan** di layar awal Player: video yang pernah dibuka bisa ditonton lagi tanpa
@@ -109,4 +110,6 @@ Yomitan: GPL-3.0, Copyright (C) Yomitan Authors. Teks lisensinya ikut di dalam a
 (`assets/yomitan/YOMITAN_LICENSE.txt`). Karena Yomitan dimasukkan ke dalam aplikasi, APK yang
 dibagikan ke orang lain juga harus memakai GPL-3.0 dan menyertakan kode sumbernya.
 
-Ikon Player: Font Awesome Free 7, CC BY 4.0 (https://fontawesome.com/license/free).
+Ikon (Player, menu bawah, dan ttsu lewat `ttsu-animeapp-look.patch`): Phosphor Icons, MIT,
+Copyright (c) 2023 Phosphor Icons (`assets/player/PHOSPHOR_LICENSE.txt`). Ikon ttsu yang belum
+dipetakan ke Phosphor masih dari Font Awesome Free, CC BY 4.0 (https://fontawesome.com/license/free).
