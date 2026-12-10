@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
             addView(webView)
             addView(playerPage)
         }
-        bottomNav = BottomNav(this, ::showPage)
+        bottomNav = BottomNav(this, ::onTabTapped)
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -211,8 +211,10 @@ class MainActivity : ComponentActivity() {
             val user = userWebView
             when {
                 fullscreenView != null -> leaveFullscreen()
-                bottomNav.selected == AppPage.USER && user != null && user.canGoBack() -> user.goBack()
-                bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) -> user.loadUrl(userListUrl)
+                bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) ->
+                    // Yomitan's own settings open from the dictionary page: back there, else the menu.
+                    if (Uri.parse(user.url ?: "").host == LocalAssetServer.YOMITAN_HOST && user.canGoBack()) user.goBack()
+                    else backToUserList()
                 bottomNav.selected == AppPage.USER -> showPage(AppPage.READER)
                 bottomNav.selected == AppPage.PLAYER && playerWebView.canGoBack() -> playerWebView.goBack()
                 bottomNav.selected == AppPage.PLAYER -> showPage(AppPage.READER)
@@ -460,16 +462,15 @@ class MainActivity : ComponentActivity() {
         if (uri.host == LocalAssetServer.TTSU_HOST && !isSettingsPage(uri)) user.post { backToUserList() }
     }
 
+    /** Loads the menu afresh: going back in history does nothing on pages opened without a touch. */
     private fun backToUserList() {
-        val user = userWebView ?: return
-        val history = user.copyBackForwardList()
-        for (i in history.currentIndex - 1 downTo 0) {
-            if (isUserList(history.getItemAtIndex(i).url)) {
-                user.goBackOrForward(i - history.currentIndex)
-                return
-            }
-        }
-        user.loadUrl(userListUrl)
+        userWebView?.loadUrl(userListUrl)
+    }
+
+    /** A tab on the bottom bar was tapped. User always opens on its menu, not on a page left open. */
+    private fun onTabTapped(page: AppPage) {
+        if (page == AppPage.USER && !isUserList(userWebView?.url ?: userListUrl)) backToUserList()
+        showPage(page)
     }
 
     /** Opens [url] (one of ttsu's settings pages) in the User tab. */
@@ -504,7 +505,13 @@ class MainActivity : ComponentActivity() {
         outgoing.translationX = 0f
         incoming.animate().translationX(0f).setDuration(SLIDE_MS)
             .setInterpolator(DecelerateInterpolator())
-            .withEndAction { if (bottomNav.selected != current) outgoing.visibility = View.INVISIBLE }
+            .withEndAction {
+                if (bottomNav.selected != current) outgoing.visibility = View.INVISIBLE
+                // Out of sight now: put the User tab back on its menu for next time.
+                if (current == AppPage.USER && bottomNav.selected != AppPage.USER && !isUserList(userWebView?.url)) {
+                    backToUserList()
+                }
+            }
             .start()
         updateBottomNav()
     }
@@ -563,6 +570,8 @@ class MainActivity : ComponentActivity() {
         super.onConfigurationChanged(newConfig)
         // "Ikut perangkat": the phone switched between dark and light.
         if (appTheme.mode == "system") applyTheme()
+        // Turning the phone resets the colour of the clock and battery icons.
+        window.decorView.post { if (fullscreenView == null) applySystemBars() }
     }
 
     override fun onDestroy() {

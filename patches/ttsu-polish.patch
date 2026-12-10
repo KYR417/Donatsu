@@ -1,0 +1,615 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index 744618b6..a150350a 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -419,7 +419,7 @@ html[data-animeapp-theme='light'] body.animeapp-dark-ui {
+ body.animeapp-dark-ui .aa-group {
+   align-self: stretch;
+   margin: 0 0 12px;
+-  padding: 14px 16px 16px;
++  padding: 16px;
+   border-radius: 20px;
+   background: var(--aa-card);
+   border: 1px solid var(--aa-border);
+@@ -443,12 +443,14 @@ body.animeapp-dark-ui .aa-group .aa-group {
+ }
+ body.animeapp-dark-ui .aa-group-head {
+   align-items: center;
+-  min-height: 28px;
++  justify-content: space-between;
++  min-height: 24px;
++  margin-bottom: 12px;
+ }
+ body.animeapp-dark-ui .aa-group-title {
+-  margin: 0 0 10px;
++  margin: 0;
+   font-size: 16px;
+-  line-height: 1.35;
++  line-height: 22px;
+   font-weight: 600;
+   letter-spacing: 0.005em;
+ }
+@@ -471,7 +473,7 @@ body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-chi
+   padding-top: 12px;
+   padding-bottom: 12px;
+ }
+-body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) .aa-group-title {
++body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) .aa-group-head {
+   margin: 0;
+ }
+ body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) .aa-group-body {
+@@ -489,12 +491,13 @@ body.animeapp-dark-ui .aa-chips {
+ }
+ body.animeapp-dark-ui .aa-chips .aa-chip {
+   margin: 4px;
+-  padding: 7px 16px;
++  padding: 8px 16px;
++  line-height: 20px;
+   border: 1px solid var(--aa-border);
+   border-radius: 9999px;
+   background: var(--aa-field);
+   color: var(--aa-text);
+-  font-size: 15px;
++  font-size: 14px;
+   font-weight: 500;
+   -webkit-backdrop-filter: none;
+   backdrop-filter: none;
+@@ -543,8 +546,17 @@ body.animeapp-dark-ui .aa-group select + select {
+ 
+ /* Tabs at the top: a pill under the active one */
+ body.animeapp-dark-ui .aa-tab {
+-  margin: 6px 2px;
+-  border-radius: 14px;
++  position: relative;
++  overflow: hidden;
++  display: flex;
++  flex: 1 1 0;
++  min-width: 0;
++  align-items: center;
++  justify-content: center;
++  gap: 8px;
++  height: 40px;
++  border-radius: 12px;
++  font-size: 14px;
+   color: var(--aa-muted);
+   font-weight: 500;
+   transition: background-color 0.2s ease, color 0.2s ease;
+@@ -568,3 +580,196 @@ body.animeapp-dark-ui .aa-group-body button.border-2.bg-white:not(.aa-chip) {
+   background: var(--aa-field);
+   font-size: 16px;
+ }
++
++/* ---------------------------------------------------------------------------------------
++   AnimeApp: type and spacing, the same as the Player and User pages.
++   28 page title, 16 card title, 15 field, 14 choice and text, 13 caption; steps of 4 px.
++   --------------------------------------------------------------------------------------- */
++body.animeapp-dark-ui {
++  --aa-card-solid: #141c30;
++  font-family: system-ui, Roboto, 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif;
++}
++html[data-animeapp-theme='light'] body.animeapp-dark-ui { --aa-card-solid: #fbfcff; }
++
++body.animeapp-dark-ui .aa-page-title {
++  margin: 0 4px 20px;
++  font-size: 28px;
++  line-height: 36px;
++  font-weight: 700;
++  letter-spacing: -0.01em;
++  color: var(--aa-text);
++}
++body.animeapp-dark-ui .aa-caption {
++  font-size: 13px;
++  line-height: 18px;
++  color: var(--aa-muted);
++}
++body.animeapp-dark-ui [role='banner'] > .mdc-elevation--z4 { box-shadow: none; }
++
++/* Top bar of Settings and Statistics: 56 px, 8 px at the sides. */
++body.animeapp-dark-ui .aa-header { height: 56px; }
++body.animeapp-dark-ui .aa-header-row {
++  display: flex;
++  align-items: center;
++  gap: 4px;
++  height: 100%;
++  padding-left: 8px;
++  padding-right: 8px;
++}
++body.animeapp-dark-ui .aa-under-header { padding-top: 72px; }
++body.animeapp-dark-ui .aa-tabs {
++  display: flex;
++  flex: 1;
++  gap: 2px;
++  min-width: 0;
++}
++@media (max-width: 639px) {
++  body.animeapp-dark-ui .aa-tab-icon { display: none; }
++}
++body.animeapp-dark-ui .aa-icon-button {
++  display: inline-flex;
++  flex: none;
++  align-items: center;
++  justify-content: center;
++  width: 40px;
++  height: 40px;
++  border-radius: 12px;
++  font-size: 18px;
++  color: var(--aa-text);
++}
++body.animeapp-dark-ui .aa-icon-button:active { background: var(--aa-selected); }
++body.animeapp-dark-ui .aa-icon-button:disabled { opacity: 0.25; }
++body.animeapp-dark-ui .aa-header-icons .h-12.w-12 {
++  width: 44px;
++  height: 44px;
++  padding: 12px;
++  border-radius: 12px;
++  font-size: 18px;
++}
++body.animeapp-dark-ui .aa-header-icons svg.h-12.w-12 { padding: 11px; }
++
++/* Buttons beside a card title (choose or add a font). */
++body.animeapp-dark-ui .aa-group-head > div { margin: -8px -8px -8px 0; }
++body.animeapp-dark-ui .aa-group-head > div [title],
++body.animeapp-dark-ui .aa-group-head > div > [role='button'] {
++  margin: 0;
++  padding: 10px;
++  font-size: 16px;
++  color: var(--aa-accent);
++}
++
++/* Theme previews: equal tiles. */
++body.animeapp-dark-ui .aa-tiles { margin: 0; gap: 8px; }
++body.animeapp-dark-ui .aa-group-body .aa-tiles button.rounded-md:not(.aa-chip) {
++  margin: 0;
++  min-width: 64px;
++  height: 48px;
++  padding: 0 8px;
++  border: 2px solid var(--aa-border);
++  border-radius: 14px;
++  font-size: 16px;
++}
++body.animeapp-dark-ui .aa-group-body .aa-tiles button.rounded-md.border-blue-300:not(.aa-chip) {
++  border-color: var(--aa-accent);
++  box-shadow: 0 0 0 2px var(--aa-accent);
++}
++
++/* Fields and round action buttons */
++body.animeapp-dark-ui .aa-group select,
++body.animeapp-dark-ui .aa-group input[type='number'],
++body.animeapp-dark-ui .aa-group input[type='text'] {
++  padding-top: 11px;
++  padding-bottom: 11px;
++  font-size: 15px;
++  line-height: 22px;
++}
++body.animeapp-dark-ui .aa-group select + select { margin-top: 8px; }
++body.animeapp-dark-ui .aa-group-body button.border-2.bg-white:not(.aa-chip) {
++  padding: 9px 18px;
++  font-size: 14px;
++  line-height: 20px;
++  font-weight: 500;
++}
++body.animeapp-dark-ui .aa-group-body p { font-size: 14px; line-height: 22px; }
++body.animeapp-dark-ui .aa-group-body p.text-xl { margin-top: 12px; font-size: 20px; line-height: 28px; }
++
++/* Dictionary list: name and switch on one line, small actions below. */
++body.animeapp-dark-ui .aa-dictionary {
++  display: grid;
++  grid-template-columns: 1fr auto;
++  column-gap: 16px;
++  align-items: center;
++  padding: 12px 0 4px;
++  border-bottom: 1px solid var(--aa-border);
++}
++body.animeapp-dark-ui .aa-dictionary-name {
++  overflow-wrap: anywhere;
++  font-size: 16px;
++  line-height: 24px;
++  font-weight: 500;
++}
++body.animeapp-dark-ui .aa-dictionary-actions {
++  grid-column: 1 / -1;
++  margin-left: -11px;
++}
++body.animeapp-dark-ui .aa-dictionary-actions .aa-icon-button {
++  font-size: 16px;
++  color: var(--aa-muted);
++}
++
++/* Statistics: the heatmap in a card. Solid, because the weekday labels cover the cells. */
++body.animeapp-dark-ui .aa-heat {
++  height: auto;
++  margin-bottom: 12px;
++  background: var(--aa-card-solid);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++}
++body.animeapp-dark-ui .aa-heat-head {
++  display: flex;
++  align-items: center;
++  margin: -8px -8px 12px 0;
++}
++body.animeapp-dark-ui .aa-heat-head h2 {
++  flex: 1;
++  font-size: 16px;
++  line-height: 22px;
++  font-weight: 600;
++}
++body.animeapp-dark-ui .aa-heat-head .aa-icon-button { font-size: 16px; color: var(--aa-accent); }
++body.animeapp-dark-ui .aa-heat-day { font-size: 11px; line-height: 15px; color: var(--aa-muted); }
++body.animeapp-dark-ui .aa-heat [role='cell'] { border-radius: 4px; }
++body.animeapp-dark-ui .aa-heat [role='cell']:not(.border-red-500):not(.border-amber-500) {
++  border-color: transparent;
++  background-clip: padding-box;
++}
++html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-300 { background-color: #dbe2ee; }
++html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-200 { background-color: #eef2f8; }
++html[data-animeapp-theme='light'] body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: var(--aa-accent); }
++body.animeapp-dark-ui .aa-heat-stats {
++  display: grid;
++  grid-template-columns: 1fr auto;
++  gap: 12px 16px;
++  margin-top: 16px;
++  padding-top: 16px;
++  border-top: 1px solid var(--aa-border);
++  font-size: 14px;
++  line-height: 20px;
++}
++body.animeapp-dark-ui .aa-heat-stats > :nth-child(odd) { color: var(--aa-muted); }
++body.animeapp-dark-ui .aa-heat-stats > :nth-child(even) { text-align: right; font-weight: 600; }
++@media (min-width: 640px) {
++  body.animeapp-dark-ui .aa-heat-stats { display: none; }
++}
++
++body.animeapp-dark-ui .aa-tiles > button { display: flex; align-items: center; justify-content: center; }
++
++/* Statistics without data for the chosen dates */
++body.animeapp-dark-ui .aa-empty {
++  display: block;
++  width: 100%;
++  text-align: center;
++  font-size: 15px;
++  line-height: 24px;
++  color: var(--aa-muted);
++}
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index c44d478e..1cc3d5b8 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -61,7 +61,7 @@
+   }
+ </script>
+ 
+-<div class="grid grid-cols-3 justify-between gap-5 pb-4 md:grid-cols-4 lg:grid-cols-5">
++<div class="grid grid-cols-3 justify-between gap-x-4 gap-y-6 pb-4 md:grid-cols-4 lg:grid-cols-5">
+   {#each bookCards as bookCard (bookCard.id)}
+     <div
+       role="banner"
+diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
+index 0c542973..6ef4ba95 100644
+--- a/apps/web/src/lib/components/book-card/book-card.svelte
++++ b/apps/web/src/lib/components/book-card/book-card.svelte
+@@ -68,7 +68,7 @@
+ <!-- AnimeApp: the title sits under the cover (not over it), like a book shelf; the
+      progress line runs along the bottom edge of the cover. -->
+ <div tabindex="0" role="button" class="block" on:click on:keyup>
+-  <div class="aspect-w-2 aspect-h-3 relative overflow-hidden rounded-md bg-gray-800">
++  <div class="aspect-w-2 aspect-h-3 relative overflow-hidden rounded-xl bg-gray-800">
+     <div class="inline">
+       <div class="h-full w-full text-5xl text-gray-600 sm:text-7xl">
+         {#if !imageLoadComplete}
+@@ -97,7 +97,7 @@
+       {/if}
+     </div>
+   </div>
+-  <div class="px-0.5 pt-2 text-left text-sm leading-snug text-gray-100 sm:text-base" {title}>
++  <div class="px-0.5 pt-2 text-left text-sm leading-5 text-gray-100 sm:text-base" {title}>
+     <span class="line-clamp-2">{title}</span>
+   </div>
+ </div>
+diff --git a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+index b0d10112..bc669a94 100644
+--- a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
++++ b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+@@ -38,7 +38,7 @@
+   />
+   <slot />
+ {:else}
+-<div class="-m-1 flex flex-wrap" class:aa-chips={isChips}>
++<div class="-m-1 flex flex-wrap" class:aa-chips={isChips} class:aa-tiles={!isChips}>
+   {#each options as option}
+     <div class="flex">
+       <button
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+index 475cc900..c77b885c 100644
+--- a/apps/web/src/lib/components/settings/settings-dictionary.svelte
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -336,22 +336,22 @@
+         <p class="mb-2">Belum ada kamus. Tambahkan kamus Yomitan (.zip) untuk mulai.</p>
+       {/if}
+       {#each dictionaries as dictionary, index (dictionary.name)}
+-        <div class="flex flex-wrap items-center border-b-2 border-gray-400/50 py-2">
+-          <div class="mr-2 min-w-0 grow basis-40">
+-            <div class="break-words text-lg font-medium">{dictionary.name}</div>
+-            <div class="text-sm opacity-60">{countText(infoByTitle.get(dictionary.name))}</div>
++        <div class="aa-dictionary">
++          <div class="min-w-0">
++            <div class="aa-dictionary-name">{dictionary.name}</div>
++            <div class="aa-caption">{countText(infoByTitle.get(dictionary.name))}</div>
+           </div>
+-          <div class="flex items-center">
+-            <span class="mr-1">
++            <span class="aa-dictionary-switch">
+               <AnimeAppSwitch
+                 checked={dictionary.enabled}
+                 label="Pakai kamus ini"
+                 on:change={(event) => toggleDictionary(index, event.detail)}
+               />
+             </span>
++          <div class="aa-dictionary-actions">
+             <button
+               title="Naikkan"
+-              class="p-3 text-lg disabled:opacity-25"
++              class="aa-icon-button"
+               disabled={index === 0 || !!busyText}
+               on:click={() => moveDictionary(index, -1)}
+             >
+@@ -359,7 +359,7 @@
+             </button>
+             <button
+               title="Turunkan"
+-              class="p-3 text-lg disabled:opacity-25"
++              class="aa-icon-button"
+               disabled={index === dictionaries.length - 1 || !!busyText}
+               on:click={() => moveDictionary(index, 1)}
+             >
+@@ -367,7 +367,7 @@
+             </button>
+             <button
+               title="Hapus"
+-              class="p-3 text-lg disabled:opacity-25"
++              class="aa-icon-button"
+               disabled={!!busyText}
+               on:click={() => deleteDictionary(dictionary.name)}
+             >
+@@ -462,7 +462,7 @@
+       bind:value={popupHeight}
+     />
+   </SettingsItemGroup>
+-  <div id="animeapp-anki" class="scroll-mt-16"><SettingsAnki /></div>
++  <div id="animeapp-anki" class="scroll-mt-20"><SettingsAnki /></div>
+   <SettingsItemGroup
+     title="Semua pengaturan Yomitan"
+     tooltip="Halaman pengaturan lengkap milik Yomitan (Anki, audio, cara memindai, profil…)"
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index 42b48666..1cb44634 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -7,9 +7,14 @@
+     Dictionary: 'Kamus'
+   };
+   import { browser } from '$app/environment';
+-  import { faBook, faBookOpenReader, faClock, faDatabase } from '@fortawesome/free-solid-svg-icons';
++  import {
++    faArrowLeft,
++    faBook,
++    faBookOpenReader,
++    faClock,
++    faDatabase
++  } from '@fortawesome/free-solid-svg-icons';
+   import Fa from 'svelte-fa';
+-  import MergedHeaderIcon from '$lib/components/merged-header-icon/merged-header-icon.svelte';
+   import Ripple from '$lib/components/ripple.svelte';
+   import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+   import { baseHeaderClasses, pxScreen } from '$lib/css-classes';
+@@ -35,23 +40,24 @@
+   ];
+ </script>
+ 
+-<div class={baseHeaderClasses}>
+-  <div class="{pxScreen} flex px-0 md:px-5">
+-    <div class="h12 flex grow justify-evenly xl:h-10">
++<!-- AnimeApp: back arrow on the left, tabs of equal width. -->
++<div class="{baseHeaderClasses} aa-header">
++  <div class="{pxScreen} aa-header-row">
++    <a href={leavePageLink} class="aa-icon-button" title="Kembali"><Fa icon={faArrowLeft} /></a>
++    <div class="aa-tabs">
+       {#each settingItems as settingItem (settingItem.label)}
+         <button
+-          class="aa-tab flex grow flex-col items-center justify-center text-xs"
++          class="aa-tab"
+           class:aa-tab-on={activeSettings === settingItem.label}
+           class:bg-gray-900={activeSettings === settingItem.label}
+           class:hover:bg-gray-900={activeSettings !== settingItem.label}
+           on:click={() => (activeSettings = settingItem.label)}
+         >
+-          <Fa class="mb-1" icon={settingItem.icon} />
++          <Fa class="aa-tab-icon" icon={settingItem.icon} />
+           {tabNames[settingItem.label] ?? settingItem.label}
+           <Ripple />
+         </button>
+       {/each}
+     </div>
+-    <MergedHeaderIcon {leavePageLink} />
+   </div>
+ </div>
+diff --git a/apps/web/src/lib/components/statistics/statistics-content.svelte b/apps/web/src/lib/components/statistics/statistics-content.svelte
+index 13c8b088..d4ef8e79 100644
+--- a/apps/web/src/lib/components/statistics/statistics-content.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-content.svelte
+@@ -813,6 +813,7 @@
+   </div>
+ {:else}
+   {#if $lastStatisticsTab$ === StatisticsTab.OVERVIEW}
++    <div class="aa-group aa-heat">
+     <StatisticsHeatmap
+       {statisticsData}
+       {readingGoals}
+@@ -821,8 +822,9 @@
+       {todayKey}
+       bind:heatmapAggregration={$lastReadingDataHeatmapAggregationMode$}
+     />
++    </div>
+     {#if readingGoals.length}
+-      <div class="mt-8 sm:mt-16">
++      <div class="aa-group aa-heat">
+         <StatisticsHeatmap
+           {statisticsData}
+           {readingGoals}
+diff --git a/apps/web/src/lib/components/statistics/statistics-header.svelte b/apps/web/src/lib/components/statistics/statistics-header.svelte
+index 38f87f81..008cc78f 100644
+--- a/apps/web/src/lib/components/statistics/statistics-header.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-header.svelte
+@@ -1,6 +1,7 @@
+ <script lang="ts">
+   import { goto } from '$app/navigation';
+   import {
++    faArrowLeft,
+     faCalendarDays,
+     faCopy,
+     faFilter,
+@@ -8,7 +9,6 @@
+     faSliders
+   } from '@fortawesome/free-solid-svg-icons';
+   import { mergeEntries } from '$lib/components/merged-header-icon/merged-entries';
+-  import MergedHeaderIcon from '$lib/components/merged-header-icon/merged-header-icon.svelte';
+   import Popover from '$lib/components/popover/popover.svelte';
+   import {
+     StatisticsTab,
+@@ -35,8 +35,12 @@
+ </script>
+ 
+ <div class="elevation-4 fixed inset-x-0 top-0 z-10">
+-  <div class={baseHeaderClasses}>
+-    <div class="{pxScreen} flex justify-end px-0 md:px-5">
++  <div class="{baseHeaderClasses} aa-header">
++    <div class="{pxScreen} aa-header-row aa-header-icons">
++      <!-- AnimeApp: back arrow on the left instead of an exit menu on the right. -->
++      <a href="{pagePath}{mergeEntries.MANAGE.routeId}" class="aa-icon-button mr-auto" title="Kembali">
++        <Fa icon={faArrowLeft} />
++      </a>
+       <div class="relative transform-gpu">
+         <Popover
+           placement="bottom"
+@@ -131,7 +135,6 @@
+           />
+         </svg>
+       {/if}
+-      <MergedHeaderIcon items={[mergeEntries.SETTINGS, mergeEntries.MANAGE]} />
+     </div>
+   </div>
+ </div>
+diff --git a/apps/web/src/lib/components/statistics/statistics-heatmap/statistics-heatmap.svelte b/apps/web/src/lib/components/statistics/statistics-heatmap/statistics-heatmap.svelte
+index 61f6ba3e..ddda6c85 100644
+--- a/apps/web/src/lib/components/statistics/statistics-heatmap/statistics-heatmap.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-heatmap/statistics-heatmap.svelte
+@@ -1074,18 +1074,18 @@
+ </script>
+ 
+ {$resizeHandler$ ?? ''}
+-<div class="mb-4 flex justify-center">
+-  {heatmapLabel}
++<div class="aa-heat-head">
++  <h2>{heatmapLabel}</h2>
+   <button
+     title="Return to current Year"
+-    class="mx-4 hover:text-red-500"
++    class="aa-icon-button"
+     on:click={() => changeHeatmapYear(today.getFullYear() - heatmapYear)}
+   >
+     <Fa icon={faRepeat} />
+   </button>
+   <button
+     title="Switch (Streak) Data between 'All Time' and 'Current Year'"
+-    class="text-lg hover:text-red-500"
++    class="aa-icon-button"
+     on:click={() =>
+       (heatmapAggregration =
+         heatmapAggregration === HeatmapDataAggregration.ALL_TIME
+@@ -1137,14 +1137,14 @@
+       style:grid-row={'1/1'}
+       style:grid-column={`1/3`}
+       style:height={`${dayElementSize * 2}px`}
+-      style:background-color={'var(--background-color)'}
++      style:background-color={'var(--aa-card-solid)'}
+     />
+     {#each dayLabels as dayLabel, index (dayLabel)}
+       <div
+-        class="sticky left-0 text-xs sm:text-sm"
++        class="aa-heat-day sticky left-0"
+         style:grid-row={`${index + 2}/${index + 2}`}
+         style:grid-column={`1/3`}
+-        style:background-color={'var(--background-color)'}
++        style:background-color={'var(--aa-card-solid)'}
+       >
+         {dayLabel}
+       </div>
+@@ -1322,7 +1322,7 @@
+       </button>
+     </div>
+   </div>
+-  <div class="grid grid-cols-[auto_auto] gap-y-2 mt-4 text-xs sm:hidden">
++  <div class="aa-heat-stats sm:hidden">
+     {#if checkIsStatisticsHeatmapData(currentHeatmapData)}
+       <div>{daysReadLabel}</div>
+       <div>{currentHeatmapData.daysRead}</div>
+diff --git a/apps/web/src/lib/components/statistics/statistics-summary/statistics-summary.svelte b/apps/web/src/lib/components/statistics/statistics-summary/statistics-summary.svelte
+index b393c7f8..41d0e43d 100644
+--- a/apps/web/src/lib/components/statistics/statistics-summary/statistics-summary.svelte
++++ b/apps/web/src/lib/components/statistics/statistics-summary/statistics-summary.svelte
+@@ -598,7 +598,7 @@
+       </Popover>
+     {/if}
+   {:else}
+-    No Data found for {statisticsDateRangeLabel}
++    <span class="aa-empty">{`Belum ada data membaca untuk ${statisticsDateRangeLabel}`}</span>
+   {/if}
+ </div>
+ <div
+diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+index 7c1a157c..38fb3f6b 100644
+--- a/apps/web/src/routes/manage/+page.svelte
++++ b/apps/web/src/routes/manage/+page.svelte
+@@ -772,13 +772,14 @@
+ <div
+   tabindex="0"
+   role="button"
+-  class="{pxScreen} h-full {showShelfHeader ? 'pt-16 xl:pt-14' : 'pb-24 pt-4'}"
++  class="{pxScreen} h-full {showShelfHeader ? 'pt-16 xl:pt-14' : 'pb-24 pt-5'}"
+   on:dragenter={(ev) => ev.preventDefault()}
+   on:dragover={(ev) => ev.preventDefault()}
+   on:dragend={(ev) => ev.preventDefault()}
+   on:drop={(ev) => ev.preventDefault()}
+   on:drop={(ev) => getDropEventFiles(ev).then(onFilesChange)}
+ >
++  {#if !showShelfHeader}<h1 class="aa-page-title">Rak buku</h1>{/if}
+   {#if !$bookCards$ || $booksAreLoading$}
+     Loading...
+   {:else if $bookCards$.length}
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 0243839e..88cecbd0 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -178,8 +178,8 @@
+   <SettingsHeader leavePageLink={prevPage} bind:activeSettings />
+ </div>
+ 
+-<div class="{pxScreen} h-full pt-16 xl:pt-14" style:overflow-x="clip">
+-  <div class="max-w-5xl" bind:this={tabContent}>
++<div class="{pxScreen} aa-under-header h-full" style:overflow-x="clip">
++  <div class="max-w-5xl pb-8" bind:this={tabContent}>
+     <SettingsContent
+       {activeSettings}
+       {storageQuota}
+diff --git a/apps/web/src/routes/statistics/+page.svelte b/apps/web/src/routes/statistics/+page.svelte
+index 98db2d8f..a6f9dda3 100644
+--- a/apps/web/src/routes/statistics/+page.svelte
++++ b/apps/web/src/routes/statistics/+page.svelte
+@@ -133,7 +133,7 @@
+ 
+ <StatisticsHeader currentBookId={$currentBookId$} bind:showStatisticsSettings />
+ 
+-<div class="{pxScreen} flex flex-col pt-16 h-full xl:pt-14">
++<div class="{pxScreen} aa-under-header flex flex-col h-full">
+   <StatisticsContent />
+ </div>
+ 

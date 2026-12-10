@@ -34,6 +34,7 @@ enum class AppPage { PLAYER, READER, USER }
  * A rounded pill with a highlight behind the current tab; tap a tab, or slide a finger along
  * the bar and the highlight follows it (the page switches when the finger lifts).
  * Shown everywhere except while reading a book.
+ * [onSelect]: a tab was tapped, also when it is the current one.
  */
 class BottomNav(private val context: Context, private val onSelect: (AppPage) -> Unit) {
 
@@ -43,7 +44,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
     val view: FrameLayout = FrameLayout(context).apply {
         clipChildren = false
         clipToPadding = false
-        setPadding(dp(16), dp(2), dp(16), dp(8))
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.CENTER_HORIZONTAL))
     }
 
@@ -236,12 +237,11 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                 MotionEvent.ACTION_UP -> {
                     val target = pageAt(event.x)
                     if (!dragging) performClick()
-                    if (target != selected) {
-                        onSelect(target) // switches the page and calls select(target)
-                    } else {
+                    if (target == selected) {
                         tint(selected)
                         slideTo(selected)
                     }
+                    onSelect(target) // switches the page and calls select(target)
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     tint(selected)

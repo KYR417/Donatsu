@@ -222,6 +222,9 @@
     ["Ikon · lisensi MIT", "Icons · MIT license"],
     // ---- Reader: shelf and reading menu ----
     ["Impor cadangan (ZIP)", "Import backup (ZIP)"],
+    ["Rak buku", "Bookshelf"],
+    ["Kembali", "Back"],
+    ["Belum ada data membaca untuk {x}", "No reading data for {x}"],
     ["Lanjut baca", "Continue reading"],
     ["Tambah buku", "Add books"],
     ["Tambah", "Add"],
