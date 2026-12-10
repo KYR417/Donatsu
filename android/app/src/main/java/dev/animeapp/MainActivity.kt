@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     /** True while the picker is open for the Player (its videos go into the watch history). */
     private var pickingForPlayer = false
     private val mediaLibrary by lazy { MediaLibrary(applicationContext) }
+    private val torrents by lazy { TorrentStreamer(applicationContext) }
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
     private val pickFiles =
@@ -163,6 +164,8 @@ class MainActivity : ComponentActivity() {
         playerWebView.setBackgroundColor(Color.rgb(17, 24, 39))
         // Watch history: videos stay playable after the app was closed (see MediaLibrary).
         playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
+        // Online: play from a magnet link while it downloads (see TorrentStreamer).
+        playerWebView.addJavascriptInterface(torrents, TorrentStreamer.JS_NAME)
         playerPage = BottomNav.playerPage(this, playerWebView, onLocalMedia = ::openLocalMedia)
             .apply { visibility = View.GONE }
 
@@ -265,7 +268,7 @@ class MainActivity : ComponentActivity() {
             ): WebResourceResponse? =
                 ttsuServer.handle(request.url)
                     ?: yomitanServer.handle(request.url)
-                    ?: (if (isPlayer(view)) mediaLibrary.handle(request.url, request) else null)
+                    ?: (if (isPlayer(view)) mediaLibrary.handle(request.url, request) ?: torrents.handle(request.url, request) else null)
                     ?: playerServer.handle(request.url)
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -521,6 +524,7 @@ class MainActivity : ComponentActivity() {
         webView.destroy()
         playerWebView.destroy()
         userWebView?.destroy()
+        if (isFinishing) torrents.shutdown()
         super.onDestroy()
     }
 }

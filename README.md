@@ -86,6 +86,22 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   tetap ditebalkan.
 - Layar penuh otomatis memutar layar ke posisi miring.
 
+### Online: magnet link (pilihan)
+
+Di layar awal Player, bagian **Online**: tempel magnet link lalu "Putar". Aplikasi mengambil
+daftar file torrent, memilih file video terbesar, dan langsung memutarnya sambil mengunduh
+(`TorrentStreamer.kt`, pustaka libtorrent4j). Loncat ke bagian yang belum terunduh juga bisa:
+bagian itu diunduh lebih dulu (di emulator ±10 detik). Subtitle dipilih lewat ikon folder.
+
+- Tanpa magnet link, aplikasi tetap offline: mesin torrent baru menyala saat dipakai.
+- File disimpan di penyimpanan internal aplikasi (`files/torrents/`). Tombol × menghapus
+  torrent beserta filenya. Daftar torrent tetap ada setelah aplikasi ditutup; unduhan lanjut
+  saat Player dibuka lagi.
+- Setelah selesai diunduh, aplikasi berhenti berbagi (torrent dijeda).
+- Torrent yang diputar belum masuk Riwayat tontonan.
+- Hanya untuk konten yang memang boleh kamu unduh. Diuji dengan film terbuka *Sintel*
+  (Blender Foundation, CC BY).
+
 ## Kartu Anki
 
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
@@ -119,6 +135,9 @@ ttsu: BSD-3-Clause, Copyright (c) ッツ Reader Authors. Teks lisensinya ikut di
 Yomitan: GPL-3.0, Copyright (C) Yomitan Authors. Teks lisensinya ikut di dalam aplikasi
 (`assets/yomitan/YOMITAN_LICENSE.txt`). Karena Yomitan dimasukkan ke dalam aplikasi, APK yang
 dibagikan ke orang lain juga harus memakai GPL-3.0 dan menyertakan kode sumbernya.
+
+Torrent: libtorrent4j (MIT, Copyright (c) Alden Torres) di atas libtorrent (BSD-3-Clause,
+Copyright (c) Arvid Norberg), diunduh Gradle dari Maven Central.
 
 Ikon (Player, menu bawah, dan ttsu lewat `ttsu-animeapp-look.patch`): Phosphor Icons, MIT,
 Copyright (c) 2023 Phosphor Icons (`assets/player/PHOSPHOR_LICENSE.txt`). Ikon ttsu yang belum

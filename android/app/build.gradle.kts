@@ -39,6 +39,13 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.webkit:webkit:1.18.0")
+    // BitTorrent (magnet links in the Player): libtorrent4j (MIT) on libtorrent (BSD-3-Clause).
+    // The per-ABI jars carry the native library: phones (arm64, arm) and the emulator (x86_64).
+    val libtorrent4j = "2.1.0-39"
+    implementation("org.libtorrent4j:libtorrent4j:$libtorrent4j")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:$libtorrent4j")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm:$libtorrent4j")
+    implementation("org.libtorrent4j:libtorrent4j-android-x86_64:$libtorrent4j")
 }
 
 /**

@@ -4,6 +4,9 @@
     <!-- Add cards to AnkiDroid directly (the user is asked the first time). -->
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
+    <!-- Online mode only: magnet links in the Player (BitTorrent). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <queries>
         <!-- Lets the app see whether AnkiDroid is installed (Android 11+). -->
         <package android:name="com.ichi2.anki" />

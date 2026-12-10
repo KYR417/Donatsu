@@ -20,6 +20,16 @@
         <input id="media-input" type="file" multiple hidden />
       </label>
 
+      <!-- Online: magnet link, played while it downloads (torrent.js). -->
+      <section id="online" class="history online" hidden>
+        <h2>Online</h2>
+        <form id="magnet-form" class="magnet-form">
+          <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+          <button class="button" type="submit">Putar</button>
+        </form>
+        <ul id="torrent-list" class="history-list"></ul>
+      </section>
+
       <section id="history" class="history" hidden>
         <h2>Riwayat tontonan</h2>
         <ul id="history-list" class="history-list"></ul>

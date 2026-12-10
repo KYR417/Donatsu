@@ -17,6 +17,7 @@ import {
   trimHistory,
   updateEntry,
 } from './library.js';
+import { renderOnline, setupOnline } from './torrent.js';
 import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -231,7 +232,8 @@ async function renderHistory() {
   if (!hasLibrary()) return;
   const entries = await listHistory().catch(() => []);
   section.hidden = entries.length === 0;
-  body.classList.toggle('has-history', entries.length > 0);
+  const online = renderOnline();
+  body.classList.toggle('has-history', entries.length > 0 || online);
   $('#history-list').replaceChildren(...entries.map(historyItem));
 }
 
@@ -1124,4 +1126,10 @@ applyPanel(settings.panel);
 applySize(settings.size);
 applySubtitleBackground(settings.subtitleBg);
 applyOffset(0);
+// Online (magnet link): plays while downloading; not added to the watch history.
+setupOnline((file, url) => {
+  loadVideo(file, url);
+  setCues([]);
+  toast('Diputar sambil diunduh. Pilih subtitle lewat ikon folder di atas.');
+});
 void renderHistory();
