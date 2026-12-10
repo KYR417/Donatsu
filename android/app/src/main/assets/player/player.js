@@ -484,7 +484,11 @@ function togglePlay() {
 
 /** True while Yomitan's popup is open (a tap then only closes the popup). */
 function dictionaryPopupOpen() {
-  for (const frame of document.querySelectorAll('iframe')) {
+  const frames = [
+    ...document.querySelectorAll('iframe'),
+    ...(window.__animeAppShadowRoots || []).flatMap((root) => [...root.querySelectorAll('iframe')]),
+  ];
+  for (const frame of frames) {
     if (!/popup/i.test(frame.className)) continue;
     const style = getComputedStyle(frame);
     if (style.visibility !== 'hidden' && style.display !== 'none' && frame.offsetWidth > 0) return true;
@@ -494,7 +498,12 @@ function dictionaryPopupOpen() {
 
 $('#stage').addEventListener('click', (event) => {
   if (event.target.closest('.subtitle-text, .controls-layer, .stage-mine')) return;
-  if (dictionaryPopupOpen()) return;
+  if (dictionaryPopupOpen()) return; // this tap closes the popup (and playback continues, see below)
+  if (lookupPause && video.paused) {
+    void video.play(); // the tap that closed the popup: just play on, controls stay hidden
+    return;
+  }
+  stopLookupPause();
   const controlsWereHidden = !body.classList.contains('controls-visible');
   if (!video.paused && controlsWereHidden) {
     showControls(); // first tap while playing: just show the controls
@@ -503,13 +512,39 @@ $('#stage').addEventListener('click', (event) => {
   togglePlay();
 });
 // Touching subtitle text (to look up a word) pauses the video, so the line stays on screen.
+// The controls stay as they are (showing them would move the subtitle and put the time bar
+// under the finger), and playback continues by itself once the dictionary popup is closed.
+let lookupPause = false;
+let lookupTimer = 0;
 document.addEventListener(
   'pointerdown',
   (event) => {
-    if (event.target.closest?.('.subtitle-text, .line-text') && !video.paused) video.pause();
+    if (!event.target.closest?.('.subtitle-text, .line-text') || video.paused) return;
+    lookupPause = true;
+    video.pause();
+    watchLookup();
   },
   { capture: true },
 );
+function watchLookup() {
+  clearInterval(lookupTimer);
+  const startedAt = Date.now();
+  let popupSeen = false;
+  lookupTimer = setInterval(() => {
+    if (!lookupPause || !video.paused || !sheet.hidden) return stopLookupPause();
+    const open = dictionaryPopupOpen();
+    if (open) popupSeen = true;
+    // Popup closed again (or never opened: the tap was not on a word): play on.
+    if ((popupSeen && !open) || (!popupSeen && Date.now() - startedAt > 1500)) {
+      clearInterval(lookupTimer);
+      void video.play();
+    }
+  }, 250);
+}
+function stopLookupPause() {
+  clearInterval(lookupTimer);
+  lookupPause = false;
+}
 $('#stage').addEventListener('pointermove', (event) => {
   if (event.pointerType === 'mouse') showControls();
 });
@@ -517,11 +552,12 @@ $('#stage').addEventListener('pointermove', (event) => {
 $('#play-button').addEventListener('click', togglePlay);
 video.addEventListener('play', () => {
   setIcon($('#play-button'), 'pause');
-  showControls();
+  if (lookupPause) stopLookupPause(); // continuing after a look-up: keep the controls hidden
+  else showControls();
 });
 video.addEventListener('pause', () => {
   setIcon($('#play-button'), 'play');
-  showControls();
+  if (!lookupPause) showControls();
 });
 
 $('#prev-button').addEventListener('click', () => {

@@ -62,7 +62,8 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   - *Suara*: cocokkan dengan suara di video (dibaca di HP dengan WebCodecs). Bagus untuk
     selisih yang sama di seluruh episode; kurang tepat kalau orang bicara di atas lagu.
   - *Otomatis*: subtitle video kalau ada, kalau tidak suara. "Kembalikan waktu asli" membatalkan.
-- Ketuk kata di subtitle: video berhenti dan popup kamus Yomitan muncul.
+- Ketuk kata di subtitle (juga saat video berjalan di layar penuh): video berhenti dan popup kamus
+  Yomitan muncul, tanpa memunculkan tombol kontrol. Tutup popup (ketuk di luar) → video lanjut sendiri.
 - Tombol **Tambang** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
   baris di daftar): jeda di adegan yang kamu mau, lalu ketuk. Muncul pratinjau ala Entei:
   gambar adegan (frame di layar), kalimat yang bisa diedit, rentang suara (geser ±0,25 dtk atau
