@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>User</title>
+    <link rel="stylesheet" href="user.css" />
+    <script type="module" src="user.js"></script>
+  </head>
+  <body>
+    <!-- The User tab: every setting of the app, one list. Each row opens its page in this tab. -->
+    <main class="user">
+      <section>
+        <h2>Membaca</h2>
+        <ul class="menu">
+          <li><a data-icon="textAa" data-ttsu="/settings?tab=Reader">Tampilan baca<small>Tema, huruf, ukuran, tata letak halaman</small></a></li>
+          <li><a data-icon="chartLine" data-ttsu="/statistics">Statistik membaca<small>Waktu baca, kecepatan, karakter</small></a></li>
+          <li><a data-icon="timer" data-ttsu="/settings?tab=Statistics">Pengaturan statistik<small>Awal hari, gabung data, nyalakan/matikan</small></a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Kamus &amp; Anki</h2>
+        <ul class="menu">
+          <li><a data-icon="books" data-ttsu="/settings?tab=Dictionary">Kamus &amp; popup<small>Daftar kamus, tema dan huruf popup</small></a></li>
+          <li><a data-icon="cards" data-ttsu="/settings?tab=Dictionary&amp;section=anki">Kartu Anki<small>Dek, jenis kartu, huruf kartu</small></a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Data</h2>
+        <ul class="menu">
+          <li><a data-icon="database" data-ttsu="/settings?tab=Data">Data &amp; cadangan<small>Penyimpanan, impor dan ekspor</small></a></li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Tentang</h2>
+        <ul class="menu">
+          <li><a data-icon="info" id="about-link" href="about.html">Versi &amp; lisensi<small id="version-line">AnimeApp</small></a></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

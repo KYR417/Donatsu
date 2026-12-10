@@ -1,0 +1,79 @@
+diff --git a/apps/web/src/lib/components/book-card/book-manager-header.svelte b/apps/web/src/lib/components/book-card/book-manager-header.svelte
+index 7b571ba8..ca53adb1 100644
+--- a/apps/web/src/lib/components/book-card/book-manager-header.svelte
++++ b/apps/web/src/lib/components/book-card/book-manager-header.svelte
+@@ -466,25 +466,7 @@
+               </div>
+             </Popover>
+           </div>
+-          <div
+-            class="relative transform-gpu"
+-            in:scale={inAnimationParams}
+-            out:scale={outAnimationParams}
+-          >
+-            <MergedHeaderIcon
+-              items={isOldUrl
+-                ? [mergeEntries.MANAGE, mergeEntries.DOMAIN_HINT, mergeEntries.SETTINGS]
+-                : [mergeEntries.MANAGE, mergeEntries.STATISTICS, mergeEntries.SETTINGS]}
+-              on:action={({ detail }) => {
+-                if (detail === mergeEntries.BUG_REPORT.label) {
+-                  dispatch('bugReportClick');
+-                }
+-                if (detail === mergeEntries.DOMAIN_HINT.label) {
+-                  dispatch('domainHintClick');
+-                }
+-              }}
+-            />
+-          </div>
++          <!-- AnimeApp: Statistics and Settings moved to the app's User tab. -->
+           {#if showLoadCount}
+             <button
+               style:color={!!$fileCountData$ ? 'red' : null}
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+index 83deb76a..7340caeb 100644
+--- a/apps/web/src/lib/components/settings/settings-dictionary.svelte
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -468,7 +468,7 @@
+       bind:value={popupHeight}
+     />
+   </SettingsItemGroup>
+-  <SettingsAnki />
++  <div id="animeapp-anki" class="scroll-mt-16"><SettingsAnki /></div>
+   <SettingsItemGroup
+     title="All Yomitan settings"
+     tooltip="Yomitan's own settings page, with every option (Anki, audio, scanning, profiles…)"
+diff --git a/apps/web/src/lib/data/internal/writable-storage-subject.ts b/apps/web/src/lib/data/internal/writable-storage-subject.ts
+index 88def800..47d359c3 100644
+--- a/apps/web/src/lib/data/internal/writable-storage-subject.ts
++++ b/apps/web/src/lib/data/internal/writable-storage-subject.ts
+@@ -21,6 +21,14 @@ export function writableStorageSubject<T>(
+     subject.pipe(skip(1)).subscribe((updatedValue) => {
+       storage.setItem(key, mapToString(updatedValue ?? defaultValue));
+     });
++    // AnimeApp: the Reader and User tabs are separate pages; a setting changed in one is
++    // picked up by the other through the browser's storage event.
++    if (typeof window !== 'undefined' && storage === window.localStorage) {
++      window.addEventListener('storage', (event) => {
++        if (event.storageArea !== storage || event.key !== key) return;
++        subject.next(event.newValue ? mapFromString(event.newValue) : defaultValue);
++      });
++    }
+     return subject;
+   };
+ }
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 716fdded..356d9d8e 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -86,6 +86,11 @@
+     // AnimeApp: /settings?tab=Dictionary opens a tab directly (used by the dictionary popup).
+     const tab = new URLSearchParams(window.location.search).get('tab');
+     if (tab) activeSettings = tab;
++    // AnimeApp: ?section=anki (from the User tab) scrolls to that part of the tab.
++    const section = new URLSearchParams(window.location.search).get('section');
++    if (section) {
++      setTimeout(() => document.getElementById(`animeapp-${section}`)?.scrollIntoView(), 400);
++    }
+ 
+     storage.persisted().then(setPersistentStorage);
+ 

@@ -22,6 +22,7 @@ git apply ..\patches\ttsu-remove-report-button.patch
 git apply ..\patches\ttsu-dictionary-tab.patch   # tab "Dictionary" di Settings ttsu
 git apply ..\patches\ttsu-smooth-transitions.patch   # animasi halus saat pindah halaman
 git apply ..\patches\ttsu-animeapp-look.patch   # ikon Phosphor; rak buku, Settings, Statistics gelap
+git apply ..\patches\ttsu-user-tab.patch   # Settings/Statistics pindah ke tab User
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -37,6 +38,15 @@ cd ..\android
 ```
 
 APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+## Menu bawah: Player · Reader · User
+
+Tiga tab seperti jidoujisho. **User** berisi semua pengaturan (`assets/player/user.html`):
+Tampilan baca, Statistik membaca, Pengaturan statistik, Kamus & popup, Kartu Anki, Data & cadangan,
+serta Versi & lisensi. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
+keluar ttsu atau tombol Kembali kembali ke daftar. Menu Settings/Statistics di rak buku dihapus;
+tombol Settings/Statistics di dalam buku (dan tombol pengaturan di popup kamus) membuka tab User.
+Pengaturan yang diubah di tab User langsung berlaku di Reader (lewat event `storage` browser).
 
 ## Player (halaman video)
 
@@ -80,7 +90,7 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
 Tombol-tombol popup dibuat seukuran jempol (patch Yomitan, `ext/css/display.css`).
-AnkiDroid harus terpasang di HP. Nyalakan di ttsu: Settings → Dictionary → Add to AnkiDroid.
+AnkiDroid harus terpasang di HP. Nyalakan di tab User → Kartu Anki → Add to AnkiDroid.
 Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
 jenis kartu "AnimeApp Japanese".
 

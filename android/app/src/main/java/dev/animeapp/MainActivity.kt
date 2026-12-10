@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var pages: FrameLayout
     private lateinit var playerPage: View
     private lateinit var playerWebView: WebView
+    /** The User tab (all settings): made the first time it is opened. */
+    private var userWebView: WebView? = null
     private lateinit var bottomNav: BottomNav
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     /** True while the picker is open for the Player (its videos go into the watch history). */
@@ -152,7 +154,7 @@ class MainActivity : ComponentActivity() {
         hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (!hasStartScripts) Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
 
-        webView = createLocalWebView(onHistoryChanged = ::updateBottomNav)
+        webView = createLocalWebView(onHistoryChanged = ::onReaderHistoryChanged)
         // Export / backup files from ttsu are saved through this bridge.
         webView.addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
 
@@ -198,11 +200,15 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         updateBottomNav()
 
-        // The phone's Back button: leave fullscreen; on the Player go back in the player, then to
-        // Reader; in Reader go back inside ttsu, then leave the app.
+        // The phone's Back button: leave fullscreen; on the Player or User tab go back inside it,
+        // then to Reader; in Reader go back inside ttsu, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
+            val user = userWebView
             when {
                 fullscreenView != null -> leaveFullscreen()
+                bottomNav.selected == AppPage.USER && user != null && user.canGoBack() -> user.goBack()
+                bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) -> user.loadUrl(userListUrl)
+                bottomNav.selected == AppPage.USER -> showPage(AppPage.READER)
                 bottomNav.selected == AppPage.PLAYER && playerWebView.canGoBack() -> playerWebView.goBack()
                 bottomNav.selected == AppPage.PLAYER -> showPage(AppPage.READER)
                 webView.canGoBack() -> webView.goBack()
@@ -277,6 +283,12 @@ class MainActivity : ComponentActivity() {
                 view: WebView,
                 request: WebResourceRequest,
             ): Boolean {
+                // ttsu's Settings / Statistics (e.g. the dictionary popup's settings button) open
+                // in the User tab, where all settings live.
+                if (view !== userWebView && isSettingsPage(request.url)) {
+                    openInUser(request.url.toString())
+                    return true
+                }
                 if (request.url.host in ourHosts) return false
                 // Links to other websites open in the phone's normal browser.
                 try {
@@ -384,23 +396,96 @@ class MainActivity : ComponentActivity() {
         return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in hosts } }
     }
 
-    /** The bar shows on the book list and the Player page, not while reading or in Settings. */
+    /** The bar shows everywhere except while reading a book in the Reader tab. */
     private fun updateBottomNav() {
         if (!::bottomNav.isInitialized) return
         val uri = webView.url?.let(Uri::parse)
         val path = uri?.path?.trimEnd('/') ?: ""
         val onBookList = uri == null || (uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty()))
         bottomNav.view.visibility =
-            if (onBookList || bottomNav.selected == AppPage.PLAYER) View.VISIBLE else View.GONE
+            if (onBookList || bottomNav.selected != AppPage.READER) View.VISIBLE else View.GONE
     }
 
-    /** Slides to [page]: Player comes in from the left, Reader from the right. */
+    /** ttsu's Settings and Statistics pages: they belong to the User tab. */
+    private fun isSettingsPage(uri: Uri?): Boolean =
+        uri != null && uri.host == LocalAssetServer.TTSU_HOST &&
+            uri.path?.trimEnd('/') in setOf("/settings", "/statistics")
+
+    private val userListUrl by lazy {
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        "${playerServer.origin}/user.html?v=${Uri.encode(version)}"
+    }
+
+    private fun isUserList(url: String?) = url?.substringBefore('?') == userListUrl.substringBefore('?')
+
+    /** Reader: ttsu went to Settings / Statistics (e.g. from inside a book) -> show it in User. */
+    private fun onReaderHistoryChanged() {
+        val url = webView.url
+        if (url != null && isSettingsPage(Uri.parse(url))) {
+            // The Reader reloads the book / book list it came from (ttsu saved the place before
+            // leaving); the page itself opens in the User tab. (Going "back" while ttsu was still
+            // switching pages left the Settings page on screen.)
+            val history = webView.copyBackForwardList()
+            val previous = history.getItemAtIndex(history.currentIndex - 1)?.url
+                ?.takeUnless { isSettingsPage(Uri.parse(it)) }
+                ?: "${ttsuServer.origin}/manage"
+            webView.post { webView.loadUrl(previous) }
+            openInUser(url)
+        }
+        updateBottomNav()
+    }
+
+    /** The User tab's WebView, made on first use (saves memory until it is needed). */
+    private fun userView(): WebView = userWebView
+        ?: createLocalWebView(onHistoryChanged = ::onUserHistoryChanged).also {
+            it.setBackgroundColor(Color.rgb(17, 24, 39))
+            it.visibility = View.GONE
+            pages.addView(it)
+            userWebView = it
+            it.loadUrl(userListUrl)
+        }
+
+    /** User tab: ttsu left its Settings (its exit button goes to the book list) -> back to the list. */
+    private fun onUserHistoryChanged() {
+        val user = userWebView ?: return
+        val uri = user.url?.let(Uri::parse) ?: return
+        if (uri.host == LocalAssetServer.TTSU_HOST && !isSettingsPage(uri)) user.post { backToUserList() }
+    }
+
+    private fun backToUserList() {
+        val user = userWebView ?: return
+        val history = user.copyBackForwardList()
+        for (i in history.currentIndex - 1 downTo 0) {
+            if (isUserList(history.getItemAtIndex(i).url)) {
+                user.goBackOrForward(i - history.currentIndex)
+                return
+            }
+        }
+        user.loadUrl(userListUrl)
+    }
+
+    /** Opens [url] (one of ttsu's settings pages) in the User tab. */
+    private fun openInUser(url: String) {
+        val user = userView()
+        showPage(AppPage.USER)
+        user.loadUrl(url)
+    }
+
+    private fun pageView(page: AppPage): View = when (page) {
+        AppPage.PLAYER -> playerPage
+        AppPage.READER -> webView
+        AppPage.USER -> userView()
+    }
+
+    /** Slides to [page]: from the right if it sits right of the current tab, else from the left. */
     private fun showPage(page: AppPage) {
-        if (page == bottomNav.selected) return
+        val current = bottomNav.selected
+        if (page == current) return
+        val incoming = pageView(page)
+        val outgoing = pageView(current)
         bottomNav.select(page)
-        val (incoming, outgoing) = if (page == AppPage.PLAYER) playerPage to webView else webView to playerPage
         val width = pages.width.toFloat()
-        val from = if (page == AppPage.PLAYER) -width else width
+        val from = if (page.ordinal < current.ordinal) -width else width
         outgoing.animate().cancel()
         incoming.animate().cancel()
         incoming.translationX = from
@@ -411,7 +496,7 @@ class MainActivity : ComponentActivity() {
         outgoing.translationX = 0f
         incoming.animate().translationX(0f).setDuration(SLIDE_MS)
             .setInterpolator(DecelerateInterpolator())
-            .withEndAction { outgoing.visibility = View.INVISIBLE }
+            .withEndAction { if (bottomNav.selected != current) outgoing.visibility = View.INVISIBLE }
             .start()
         updateBottomNav()
     }
@@ -435,6 +520,7 @@ class MainActivity : ComponentActivity() {
         ankiExecutor.shutdown()
         webView.destroy()
         playerWebView.destroy()
+        userWebView?.destroy()
         super.onDestroy()
     }
 }

@@ -11,12 +11,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The app's two main pages, in the order they sit on the bottom bar. */
-enum class AppPage { PLAYER, READER }
+/** The app's main pages, in the order they sit on the bottom bar. */
+enum class AppPage { PLAYER, READER, USER }
 
 /**
- * The bar at the bottom of the main screen: Player on the left, Reader on the right.
- * Shown on the book list and on the Player page (not while reading a book).
+ * The bar at the bottom of the main screen: Player, Reader and User (all settings).
+ * Shown everywhere except while reading a book.
  */
 class BottomNav(private val context: Context, private val onSelect: (AppPage) -> Unit) {
 
@@ -32,6 +32,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         view.elevation = dp(8).toFloat()
         addItem(AppPage.PLAYER, R.drawable.ic_nav_player, "Player")
         addItem(AppPage.READER, R.drawable.ic_nav_reader, "Reader")
+        addItem(AppPage.USER, R.drawable.ic_nav_user, "User")
         select(AppPage.READER)
     }
 
@@ -65,7 +66,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
     fun select(page: AppPage) {
         selected = page
         for ((itemPage, views) in items) {
-            val color = if (itemPage == page) Color.WHITE else IDLE_COLOR
+            val color = if (itemPage == page) ACTIVE_COLOR else IDLE_COLOR
             views.first.imageTintList = ColorStateList.valueOf(color)
             views.second.setTextColor(color)
         }
@@ -75,6 +76,8 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         /** Same grey as ttsu's top bar. */
         val BAR_COLOR = Color.rgb(55, 65, 81)
         private val IDLE_COLOR = Color.rgb(156, 163, 175)
+        /** The app's accent (blue-300), like the selected options in the Player and Settings. */
+        private val ACTIVE_COLOR = Color.rgb(147, 197, 253)
 
         /** The Player page: a top bar with "Local media", and asbplayer ([content]) below. */
         fun playerPage(context: Context, content: View, onLocalMedia: () -> Unit): View {
