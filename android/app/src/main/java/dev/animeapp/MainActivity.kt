@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -339,6 +340,10 @@ class MainActivity : ComponentActivity() {
                     false
                 }
             }
+
+            // No grey "play" poster before a video's first frame: the stage just stays black.
+            override fun getDefaultVideoPoster(): Bitmap =
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 
             // Fullscreen video (the Player's fullscreen button, or a video's own).
             override fun onShowCustomView(view: View, callback: CustomViewCallback) {

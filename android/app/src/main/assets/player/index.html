@@ -6,6 +6,7 @@
     <title>Player</title>
     <link rel="stylesheet" href="player.css" />
     <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="motion.css" />
     <script src="shadow-roots.js"></script>
     <script type="module" src="player.js"></script>
   </head>
@@ -41,6 +42,8 @@
     <div id="player" class="player" hidden>
       <section id="stage" class="stage">
         <video id="video" playsinline preload="auto"></video>
+        <div class="stage-loading" aria-hidden="true"></div>
+        <div id="stage-flash" class="stage-flash" aria-hidden="true"></div>
         <div id="subtitle" class="subtitle-overlay"></div>
         <!-- Mine the scene on screen (shown while a line is on screen and the controls are). -->
         <button id="stage-mine" class="stage-mine scan-disable" title="Buat kartu Anki dari adegan ini">

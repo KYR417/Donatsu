@@ -511,6 +511,7 @@ $('#stage').addEventListener('click', (event) => {
     showControls(); // first tap while playing: just show the controls
     return;
   }
+  flashStage(video.paused ? 'play' : 'pause');
   togglePlay();
 });
 // Touching subtitle text (to look up a word) pauses the video, so the line stays on screen.
@@ -550,6 +551,37 @@ function stopLookupPause() {
 $('#stage').addEventListener('pointermove', (event) => {
   if (event.pointerType === 'mouse') showControls();
 });
+
+// Big play/pause icon in the middle after a tap on the video.
+function flashStage(name) {
+  const flash = $('#stage-flash');
+  flash.replaceChildren(icon(name));
+  flash.classList.remove('show');
+  void flash.offsetWidth; // restart the animation
+  flash.classList.add('show');
+}
+
+// Loading ring while the video waits for data; the video stays black (no grey WebView
+// poster) until its first frame is ready.
+let loadingTimer = 0;
+function setLoading(on) {
+  clearTimeout(loadingTimer);
+  if (on) loadingTimer = setTimeout(() => body.classList.add('video-loading'), 250);
+  else body.classList.remove('video-loading');
+}
+video.addEventListener('loadstart', () => {
+  if (!video.getAttribute('src')) return;
+  body.classList.add('video-empty');
+  setLoading(true);
+});
+video.addEventListener('loadeddata', () => body.classList.remove('video-empty'));
+video.addEventListener('waiting', () => setLoading(true));
+video.addEventListener('seeking', () => {
+  if (video.readyState < 3) setLoading(true);
+});
+for (const type of ['canplay', 'playing', 'seeked', 'error', 'emptied']) {
+  video.addEventListener(type, () => setLoading(false));
+}
 
 $('#play-button').addEventListener('click', togglePlay);
 video.addEventListener('play', () => {

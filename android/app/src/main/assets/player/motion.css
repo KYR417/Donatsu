@@ -1,0 +1,141 @@
+/* Micro animations: small, quick, and only transform/opacity so they stay cheap.
+   Loaded after theme.css on every Player page. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---- Press feedback: things shrink a little under the finger ---- */
+.icon-button,
+.text-button,
+.button,
+.toggle,
+.choice,
+.mini-button,
+.sync-quick,
+.tab,
+.theme-choice button,
+.history-open,
+.user .menu a,
+.about .menu a {
+  transition: transform 0.16s var(--ease-out), background-color 0.15s, color 0.15s, opacity 0.2s;
+}
+.icon-button:active,
+.text-button:active,
+.mini-button:active { transform: scale(0.88); }
+.button:active,
+.toggle:active,
+.choice:active,
+.sync-quick:active,
+.theme-choice button:active { transform: scale(0.96); }
+.tab:active { transform: scale(0.97); }
+.history-open:active,
+.user .menu a:active,
+.about .menu a:active { transform: scale(0.985); }
+
+/* Icon swaps (play <-> pause, expand <-> compress) pop in. */
+#play-button .icon,
+#fullscreen-button .icon { animation: icon-pop 0.28s var(--ease-spring); }
+@keyframes icon-pop {
+  from { transform: scale(0.6) rotate(-8deg); opacity: 0.3; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Seek bar: the knob grows while dragging. */
+.seek { transition: transform 0.15s var(--ease-out); transform-origin: center; }
+.seek:active { transform: scaleY(1.25); }
+
+/* ---- Video area ---- */
+.stage video { transition: opacity 0.35s var(--ease-out); }
+body.video-empty .stage video { opacity: 0; }
+
+/* Loading ring (like YouTube) while the video waits for data. */
+.stage-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #fff;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.2s, transform 0.25s var(--ease-out);
+  animation: spin 0.9s linear infinite;
+  animation-play-state: paused;
+}
+body.video-loading .stage-loading {
+  opacity: 1;
+  transform: scale(1);
+  animation-play-state: running;
+}
+@keyframes spin { to { rotate: 360deg; } }
+
+/* Big play/pause flash in the middle when the video is tapped. */
+.stage-flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 30px;
+  pointer-events: none;
+  opacity: 0;
+}
+.stage-flash.show { animation: flash 0.6s var(--ease-out); }
+@keyframes flash {
+  0% { opacity: 0; transform: scale(0.6); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+/* Controls slide a few pixels as they fade. */
+.controls-layer { transition: opacity 0.2s, transform 0.25s var(--ease-out); }
+body:not(.controls-visible) .overlay-top { transform: translateY(-8px); }
+body:not(.controls-visible) .overlay-bottom { transform: translateY(8px); }
+
+/* Subtitle lines appear softly. */
+.subtitle-overlay > * { animation: fade-up 0.18s var(--ease-out); }
+
+/* ---- Screens, tabs, sheets ---- */
+.start:not([hidden]),
+.player:not([hidden]) { animation: fade-in 0.25s var(--ease-out); }
+.tab-page:not([hidden]) { animation: fade-up 0.22s var(--ease-out); }
+#history-list > .history-item { animation: fade-up 0.32s var(--ease-out) backwards; }
+#history-list > .history-item:nth-child(2) { animation-delay: 40ms; }
+#history-list > .history-item:nth-child(3) { animation-delay: 80ms; }
+#history-list > .history-item:nth-child(n + 4) { animation-delay: 120ms; }
+
+.sheet-backdrop:not([hidden]) { animation: fade-in 0.2s ease-out; }
+.sheet-backdrop:not([hidden]) .sheet { animation: sheet-up 0.32s var(--ease-out); }
+.toast:not([hidden]) { animation: toast-in 0.28s var(--ease-spring); }
+
+/* User / About pages: cards rise in once on open. */
+.user > *,
+.about > * { animation: fade-up 0.32s var(--ease-out) backwards; }
+.user > :nth-child(2), .about > :nth-child(2) { animation-delay: 40ms; }
+.user > :nth-child(3), .about > :nth-child(3) { animation-delay: 80ms; }
+.user > :nth-child(n + 4), .about > :nth-child(n + 4) { animation-delay: 120ms; }
+
+/* The selected theme segment eases its colour. */
+.theme-choice button { transition: transform 0.16s var(--ease-out), background 0.25s, color 0.25s, box-shadow 0.25s; }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0.4; } }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px) scale(0.95); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  .stage-loading { animation: spin 0.9s linear infinite !important; }
+}
