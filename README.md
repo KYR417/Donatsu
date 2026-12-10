@@ -27,6 +27,7 @@ git apply ..\patches\ttsu-aurora-theme.patch   # gaya aurora, gelap dan terang
 git apply ..\patches\ttsu-anki-deck.patch      # satu pilihan deck Anki untuk Reader dan Player
 git apply ..\patches\ttsu-speed-dial.patch     # tombol + (speed dial) di rak buku, tahan buku untuk memilih, urutan rak di tab User
 git apply ..\patches\ttsu-simple-settings.patch  # nama pengaturan berbahasa Indonesia, saklar On/Off, tanpa kilatan putih
+git apply ..\patches\ttsu-modern-settings.patch  # pengaturan berupa kartu, pilihan berupa chip
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

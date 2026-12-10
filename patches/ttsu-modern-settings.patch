@@ -1,0 +1,271 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index 9591497e..744618b6 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -396,3 +396,175 @@ body.animeapp-dark-ui [title='Book selected'].bg-gray-700 {
+   border-radius: 0.375rem;
+   box-shadow: inset 0 0 0 3px var(--aa-accent);
+ }
++
++/* ---------------------------------------------------------------------------------------
++   AnimeApp: Settings in a modern card layout (same look as the User tab menu).
++   Each setting is a glass card; an On/Off setting puts its switch on the right of the
++   title; choices are round chips; selects and number fields are soft rounded fields.
++   --------------------------------------------------------------------------------------- */
++body.animeapp-dark-ui {
++  --aa-card: rgba(30, 41, 59, 0.55);
++  --aa-field: rgba(148, 163, 184, 0.12);
++  --aa-accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a5b4fc 55%, #c4b5fd 100%);
++  --aa-accent-ink: #0b1020;
++}
++html[data-animeapp-theme='light'] body.animeapp-dark-ui {
++  --aa-card: rgba(255, 255, 255, 0.72);
++  --aa-field: rgba(100, 116, 139, 0.1);
++  --aa-accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #a855f7 100%);
++  --aa-accent-ink: #ffffff;
++}
++
++/* Cards */
++body.animeapp-dark-ui .aa-group {
++  align-self: stretch;
++  margin: 0 0 12px;
++  padding: 14px 16px 16px;
++  border-radius: 20px;
++  background: var(--aa-card);
++  border: 1px solid var(--aa-border);
++  -webkit-backdrop-filter: blur(14px);
++  backdrop-filter: blur(14px);
++}
++@media (min-width: 640px) {
++  body.animeapp-dark-ui .aa-group {
++    margin: 0;
++    height: 100%;
++  }
++}
++body.animeapp-dark-ui .aa-group .aa-group {
++  /* a group inside a group (rare): no card in a card */
++  padding: 0;
++  margin: 12px 0 0;
++  background: none;
++  border: 0;
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++}
++body.animeapp-dark-ui .aa-group-head {
++  align-items: center;
++  min-height: 28px;
++}
++body.animeapp-dark-ui .aa-group-title {
++  margin: 0 0 10px;
++  font-size: 16px;
++  line-height: 1.35;
++  font-weight: 600;
++  letter-spacing: 0.005em;
++}
++body.animeapp-dark-ui .aa-group-title .capitalize {
++  /* Indonesian titles are written in sentence case */
++  text-transform: none;
++}
++body.animeapp-dark-ui .aa-group-title .fa-circle-question,
++body.animeapp-dark-ui .aa-group-title svg {
++  color: var(--aa-muted);
++  font-size: 15px;
++}
++
++/* An On/Off setting: title on the left, switch on the right, one row. */
++body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++  padding-top: 12px;
++  padding-bottom: 12px;
++}
++body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) .aa-group-title {
++  margin: 0;
++}
++body.animeapp-dark-ui .aa-group:has(> .aa-group-body > [role='switch']:first-child) .aa-group-body {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  flex: none;
++  color: var(--aa-muted);
++  font-size: 14px;
++}
++
++/* Chips */
++body.animeapp-dark-ui .aa-chips {
++  margin: -4px;
++}
++body.animeapp-dark-ui .aa-chips .aa-chip {
++  margin: 4px;
++  padding: 7px 16px;
++  border: 1px solid var(--aa-border);
++  border-radius: 9999px;
++  background: var(--aa-field);
++  color: var(--aa-text);
++  font-size: 15px;
++  font-weight: 500;
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++  transition: background-color 0.18s ease, transform 0.15s cubic-bezier(0.23, 1, 0.32, 1);
++}
++body.animeapp-dark-ui .aa-chips .aa-chip:active {
++  transform: scale(0.96);
++}
++body.animeapp-dark-ui .aa-chips .aa-chip.aa-chip-on {
++  border-color: transparent;
++  background: var(--aa-accent-gradient);
++  color: var(--aa-accent-ink);
++  font-weight: 600;
++}
++
++/* Theme previews and other square tiles: rounder */
++body.animeapp-dark-ui .aa-group-body button.rounded-md:not(.aa-chip) {
++  border-radius: 14px;
++}
++
++/* Selects and number / text fields */
++body.animeapp-dark-ui .aa-group select,
++body.animeapp-dark-ui .aa-group input[type='number'],
++body.animeapp-dark-ui .aa-group input[type='text'] {
++  margin-top: 0;
++  padding: 10px 40px 10px 14px;
++  border: 1px solid transparent;
++  border-radius: 14px;
++  background-color: var(--aa-field);
++  color: var(--aa-text);
++  font-size: 16px;
++  box-shadow: none;
++}
++body.animeapp-dark-ui .aa-group input[type='number'],
++body.animeapp-dark-ui .aa-group input[type='text'] {
++  padding-right: 14px;
++}
++body.animeapp-dark-ui .aa-group select:focus,
++body.animeapp-dark-ui .aa-group input:focus {
++  border-color: var(--aa-accent);
++  box-shadow: none;
++}
++body.animeapp-dark-ui .aa-group select + select {
++  margin-top: 10px;
++}
++
++/* Tabs at the top: a pill under the active one */
++body.animeapp-dark-ui .aa-tab {
++  margin: 6px 2px;
++  border-radius: 14px;
++  color: var(--aa-muted);
++  font-weight: 500;
++  transition: background-color 0.2s ease, color 0.2s ease;
++}
++body.animeapp-dark-ui .aa-tab.aa-tab-on,
++body.animeapp-dark-ui .aa-tab.aa-tab-on.bg-gray-900 {
++  background: var(--aa-selected);
++  color: var(--aa-accent);
++}
++
++/* Inside a card: thin dividers, round action buttons (Tambah kamus, Buka …). */
++body.animeapp-dark-ui .aa-group .border-b-2 {
++  border-bottom-width: 1px;
++  border-color: var(--aa-border);
++}
++body.animeapp-dark-ui .aa-group-body button.border-2.bg-white:not(.aa-chip) {
++  border-width: 1px;
++  border-color: var(--aa-border);
++  border-radius: 9999px;
++  padding: 8px 18px;
++  background: var(--aa-field);
++  font-size: 16px;
++}
+diff --git a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+index 3481f08b..b0d10112 100644
+--- a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
++++ b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+@@ -17,6 +17,8 @@
+   }>();
+ 
+   // AnimeApp: a plain Off / On choice is shown as a switch.
++  // AnimeApp: other choices (not the theme previews) are shown as round chips.
++  $: isChips = !options.some((option) => option.style);
+   $: isOnOff =
+     options.length === 2 && options.every((option) => typeof option.id === 'boolean');
+ 
+@@ -36,12 +38,14 @@
+   />
+   <slot />
+ {:else}
+-<div class="-m-1 flex flex-wrap">
++<div class="-m-1 flex flex-wrap" class:aa-chips={isChips}>
+   {#each options as option}
+     <div class="flex">
+       <button
+         title={option.id}
+         class="m-1 rounded-md border-2 border-gray-400 p-2 text-black text-lg"
++        class:aa-chip={isChips}
++        class:aa-chip-on={isChips && option.id === selectedOptionId}
+         class:border-4={option.thickBorders && option.id === selectedOptionId}
+         class:border-blue-300={option.id === selectedOptionId}
+         class:bg-gray-700={option.id === selectedOptionId}
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+index 67f42b33..475cc900 100644
+--- a/apps/web/src/lib/components/settings/settings-dictionary.svelte
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -314,9 +314,9 @@
+     const terms = info.counts?.terms?.total ?? 0;
+     const kanji = info.counts?.kanji?.total ?? 0;
+     const parts = [];
+-    if (terms) parts.push(`${terms.toLocaleString()} terms`);
+-    if (kanji) parts.push(`${kanji.toLocaleString()} kanji`);
+-    parts.push(`rev. ${info.revision}`);
++    if (terms) parts.push(`${terms.toLocaleString('id-ID')} kata`);
++    if (kanji) parts.push(`${kanji.toLocaleString('id-ID')} kanji`);
++    parts.push(`versi ${info.revision}`);
+     return parts.join(' · ');
+   }
+ </script>
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index a1bae52a..42b48666 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -40,7 +40,8 @@
+     <div class="h12 flex grow justify-evenly xl:h-10">
+       {#each settingItems as settingItem (settingItem.label)}
+         <button
+-          class="flex grow flex-col items-center justify-center text-xs"
++          class="aa-tab flex grow flex-col items-center justify-center text-xs"
++          class:aa-tab-on={activeSettings === settingItem.label}
+           class:bg-gray-900={activeSettings === settingItem.label}
+           class:hover:bg-gray-900={activeSettings !== settingItem.label}
+           on:click={() => (activeSettings = settingItem.label)}
+diff --git a/apps/web/src/lib/components/settings/settings-item-group.svelte b/apps/web/src/lib/components/settings/settings-item-group.svelte
+index fd580bae..6d590db9 100644
+--- a/apps/web/src/lib/components/settings/settings-item-group.svelte
++++ b/apps/web/src/lib/components/settings/settings-item-group.svelte
+@@ -8,9 +8,14 @@
+   export let applyHeaderClasses = true;
+ </script>
+ 
+-<section class="pb-8 md:pb-3">
+-  <div class="flex">
+-    <h2 class="mb-2" class:text-xl={applyHeaderClasses} class:font-medium={applyHeaderClasses}>
++<!-- AnimeApp: the aa-* classes turn each setting into a card in the app look (app.scss). -->
++<section class="aa-group pb-8 md:pb-3">
++  <div class="aa-group-head flex">
++    <h2
++      class="aa-group-title mb-2"
++      class:text-xl={applyHeaderClasses}
++      class:font-medium={applyHeaderClasses}
++    >
+       {#if tooltip}
+         <Popover contentText={tooltip} contentStyles="padding: 0.5rem;">
+           <Fa icon={faCircleQuestion} slot="icon" class="mx-2" />
+@@ -22,7 +27,7 @@
+     </h2>
+     <slot name="header" />
+   </div>
+-  <div>
++  <div class="aa-group-body">
+     <slot />
+   </div>
+ </section>
