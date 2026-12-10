@@ -24,6 +24,7 @@ git apply ..\patches\ttsu-smooth-transitions.patch   # animasi halus saat pindah
 git apply ..\patches\ttsu-animeapp-look.patch   # ikon Phosphor; rak buku, Settings, Statistics gelap
 git apply ..\patches\ttsu-user-tab.patch   # Settings/Statistics pindah ke tab User
 git apply ..\patches\ttsu-aurora-theme.patch   # gaya aurora, gelap dan terang
+git apply ..\patches\ttsu-anki-deck.patch      # satu pilihan deck Anki untuk Reader dan Player
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

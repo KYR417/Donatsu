@@ -79,6 +79,7 @@ class AnkiBridge(
             "sync" -> JSONObject.NULL
             "multi" -> multi(params.getJSONArray("actions"))
             "animeappSetup" -> setUpAnimeAppNoteType()
+            "animeappSetDeck" -> { setChosenDeck(params.optString("deck")); JSONObject.NULL }
             "animeappSetCardFont" -> setCardFont(params)
             else -> throw IllegalArgumentException("unsupported action")
         }
@@ -106,6 +107,24 @@ class AnkiBridge(
     private fun status() = JSONObject()
         .put("installed", isInstalled())
         .put("permission", hasPermission())
+        .put("deck", prefs.getString(PREF_DECK, "").orEmpty())
+
+    // --- the chosen deck ------------------------------------------------------
+    //
+    // One deck for every card the app makes (dictionary "+" in the Reader and the Player,
+    // and the Player's "Tambang"). It is kept here, not in Yomitan's options: each page has
+    // its own Yomitan with its own copy of the options, so a deck chosen on one page did not
+    // reach the others (and an older copy could even write the old deck back).
+
+    private fun setChosenDeck(name: String) {
+        prefs.edit().putString(PREF_DECK, name.trim()).apply()
+    }
+
+    /** The deck chosen in the settings, if it still exists in AnkiDroid. */
+    private fun chosenDeck(): String? {
+        val name = prefs.getString(PREF_DECK, "").orEmpty()
+        return name.takeIf { it.isNotEmpty() && it in decks() }
+    }
 
     private fun apiReflect(params: JSONObject): JSONObject {
         val wanted = params.optJSONArray("actions")
@@ -191,7 +210,7 @@ class AnkiBridge(
         }.onFailure { Log.w("AnkiBridge", "could not update the card look", it) }
         val fields = models().firstOrNull { it.id == model.id }?.fields ?: model.fields
         return JSONObject()
-            .put("deck", DEFAULT_DECK)
+            .put("deck", chosenDeck() ?: DEFAULT_DECK)
             .put("model", model.name)
             .put("fields", JSONArray(fields))
     }
@@ -249,7 +268,7 @@ class AnkiBridge(
     private fun addNote(note: JSONObject): Long {
         canAdd(note)?.let { throw IllegalStateException(it) }
         val model = modelByName(note.getString("modelName"))
-        val deckId = deckId(note.getString("deckName"))
+        val deckId = deckId(chosenDeck() ?: note.optString("deckName").ifEmpty { DEFAULT_DECK })
         val fields = orderedFieldValues(model, note.getJSONObject("fields"))
         val tags = note.optJSONArray("tags")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }.orEmpty()
 
@@ -438,6 +457,7 @@ class AnkiBridge(
 
         // The ready-made note type created by "animeappSetup".
         private const val PREF_CARD_FONT_CSS = "card_font_css"
+        private const val PREF_DECK = "deck"
         private const val PREF_FONT_FILE = "font_file_"
         const val DEFAULT_DECK = "AnimeApp"
         const val DEFAULT_MODEL = "AnimeApp Japanese"

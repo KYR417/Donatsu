@@ -1,0 +1,55 @@
+diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
+index 620b10ec..ec160f80 100644
+--- a/apps/web/src/lib/components/settings/settings-anki.svelte
++++ b/apps/web/src/lib/components/settings/settings-anki.svelte
+@@ -50,6 +50,9 @@
+ 
+     const status = await yomitan.anki('animeappStatus');
+     ankiInstalled = status.installed;
++    // The deck is kept by the app (one choice for the Reader and the Player), not per page.
++    if (status.deck) deck = status.deck;
++    else if (deck) await yomitan.anki('animeappSetDeck', { deck });
+     if (enabled && ankiInstalled) {
+       await loadAnkiLists();
+       if (model === ANIMEAPP_MODEL) {
+@@ -129,9 +132,16 @@
+     });
+   }
+ 
++  /** Decks made in AnkiDroid after this page opened show up too. */
++  function refreshDecks() {
++    if (!enabled || !ankiInstalled) return;
++    yomitan.anki('deckNames').then((names: string[]) => (deckNames = names)).catch(() => {});
++  }
++
+   function onDeckChange(event: Event) {
+     const value = (event.target as HTMLSelectElement).value;
+     run(async () => {
++      await yomitan.anki('animeappSetDeck', { deck: value });
+       await modify([{ action: 'set', path: `cardFormats[${cardFormatIndex}].deck`, value }]);
+       deck = value;
+     });
+@@ -172,6 +182,7 @@
+     }
+     deck = newDeck;
+     model = newModel;
++    await yomitan.anki('animeappSetDeck', { deck: newDeck });
+   }
+ 
+   /**
+@@ -249,7 +260,14 @@
+ </SettingsItemGroup>
+ {#if enabled && ankiInstalled}
+   <SettingsItemGroup title="Anki deck">
+-    <select class={selectClasses} value={deck} disabled={busy} on:change={onDeckChange}>
++    <select
++      class={selectClasses}
++      value={deck}
++      disabled={busy}
++      on:pointerdown={refreshDecks}
++      on:focus={refreshDecks}
++      on:change={onDeckChange}
++    >
+       {#if !deckNames.includes(deck)}
+         <option value={deck}>{deck || '—'}</option>
+       {/if}
