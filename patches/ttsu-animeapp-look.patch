@@ -121,22 +121,95 @@ index 00000000..a7d38edd
 +export const faUpRightFromSquare = phosphor('arrow-square-out', 'M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z');
 +export const faUpload = phosphor('upload-simple', 'M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0ZM96.49,80.49,116,61v83a12,12,0,0,0,24,0V61l19.51,19.52a12,12,0,1,0,17-17l-40-40a12,12,0,0,0-17,0l-40,40a12,12,0,1,0,17,17Z');
 +export const faXmark = phosphor('x', 'M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z');
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index a28ba83c..9edae329 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -41,7 +41,7 @@
+       on:mouseleave={() => (hoveringBookId = undefined)}
+     >
+       <div
+-        class="mdc-elevation--z1 hover:mdc-elevation--z8 mdc-elevation-transition relative overflow-hidden"
++        class="relative"
+         class:rounded-tl-xl={bookCard.id === currentBookId}
+         class:mdc-elevation--z4={selectedBookIds.has(bookCard.id) || bookCard.id === currentBookId}
+       >
 diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
-index de30fff7..9511fdf4 100644
+index de30fff7..0c542973 100644
 --- a/apps/web/src/lib/components/book-card/book-card.svelte
 +++ b/apps/web/src/lib/components/book-card/book-card.svelte
-@@ -93,9 +93,9 @@
-       >
-         <span class="line-clamp-3">{title}</span>
-       </div>
+@@ -65,40 +65,39 @@
+   $: alt = `${title}_cover`;
+ </script>
+ 
+-<div tabindex="0" role="button" class="aspect-w-2 aspect-h-3 relative" on:click on:keyup>
+-  <div class="inline">
+-    <div class="h-full w-full text-5xl sm:text-7xl">
+-      {#if !imageLoadComplete}
+-        <Fa class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" icon={faImage} />
+-      {/if}
++<!-- AnimeApp: the title sits under the cover (not over it), like a book shelf; the
++     progress line runs along the bottom edge of the cover. -->
++<div tabindex="0" role="button" class="block" on:click on:keyup>
++  <div class="aspect-w-2 aspect-h-3 relative overflow-hidden rounded-md bg-gray-800">
++    <div class="inline">
++      <div class="h-full w-full text-5xl text-gray-600 sm:text-7xl">
++        {#if !imageLoadComplete}
++          <Fa class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" icon={faImage} />
++        {/if}
++
++        {#if imagePath}
++          <img
++            decoding="async"
++            loading="lazy"
++            referrerpolicy="no-referrer"
++            class="book-cover relative h-full w-full object-cover transition delay-150 duration-700 ease-out"
++            class:blur={!imageLoadComplete}
++            src={mapImagePath(imagePath)}
++            {alt}
++            bind:this={imgEl}
++            on:load={() => (imageLoading = false)}
++          />
++        {/if}
++      </div>
+ 
+-      {#if imagePath}
+-        <img
+-          decoding="async"
+-          loading="lazy"
+-          referrerpolicy="no-referrer"
+-          class="book-cover relative h-full w-full object-cover transition delay-150 duration-700 ease-out"
+-          class:blur={!imageLoadComplete}
+-          src={mapImagePath(imagePath)}
+-          {alt}
+-          bind:this={imgEl}
+-          on:load={() => (imageLoading = false)}
+-        />
++      {#if progress > 0}
++        <div class="absolute inset-x-0 bottom-0 h-1 bg-black bg-opacity-50">
++          <div class="h-full bg-blue-300" style:width="{progress * 100}%" />
++        </div>
+       {/if}
+     </div>
+-
+-    <div class="absolute inset-x-0 bottom-0">
+-      <div
+-        class="sm:h-21 h-16 bg-gray-800 bg-opacity-80 p-0.5 px-1.5 text-justify text-sm text-white sm:p-1.5 sm:text-base"
+-      >
+-        <span class="line-clamp-3">{title}</span>
+-      </div>
 -      <div class="h-2.5 bg-gray-400 bg-opacity-80">
-+      <div class="h-1 bg-gray-600 bg-opacity-80">
-         <div
+-        <div
 -          class="h-full rounded bg-gradient-to-b from-red-600 to-red-900"
-+          class="h-full bg-blue-300"
-           style:width="{progress * 100}%"
-         />
-       </div>
+-          style:width="{progress * 100}%"
+-        />
+-      </div>
+-    </div>
++  </div>
++  <div class="px-0.5 pt-2 text-left text-sm leading-snug text-gray-100 sm:text-base" {title}>
++    <span class="line-clamp-2">{title}</span>
+   </div>
+ </div>
 diff --git a/apps/web/src/lib/components/book-card/book-manager-header.svelte b/apps/web/src/lib/components/book-card/book-manager-header.svelte
 index 41d824e8..7b571ba8 100644
 --- a/apps/web/src/lib/components/book-card/book-manager-header.svelte
