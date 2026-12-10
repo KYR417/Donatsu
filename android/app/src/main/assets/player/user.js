@@ -25,7 +25,7 @@ for (const link of document.querySelectorAll('.menu a')) {
 // Version: the app passes it in the address (user.html?v=1.0).
 const version = new URLSearchParams(location.search).get('v') || '';
 for (const el of document.querySelectorAll('#version-line, .version')) {
-  if (version) el.textContent = `AnimeApp ${version}`;
+  if (version) el.textContent = `Donatsu ${version}`;
 }
 const about = document.getElementById('about-link');
 if (about && version) about.href = `about.html?v=${encodeURIComponent(version)}`;

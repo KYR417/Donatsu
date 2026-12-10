@@ -100,7 +100,7 @@ class AnkiBridge(
     private fun ensureReady() {
         if (!isInstalled()) throw IllegalStateException("AnkiDroid is not installed")
         if (!hasPermission() && !requestPermission()) {
-            throw IllegalStateException("AnimeApp is not allowed to use AnkiDroid")
+            throw IllegalStateException("Donatsu is not allowed to use AnkiDroid")
         }
     }
 
