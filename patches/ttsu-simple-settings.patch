@@ -1,0 +1,1308 @@
+diff --git a/apps/web/src/app.html b/apps/web/src/app.html
+index 07df65e0..3a00afec 100644
+--- a/apps/web/src/app.html
++++ b/apps/web/src/app.html
+@@ -23,6 +23,13 @@
+     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+     <meta name="theme-color" content="#37474f" />
+     <link rel="mask-icon" href="%sveltekit.assets%/safari-pinned-tab.svg" color="#37474f" />
++    <!-- AnimeApp: the app sets data-animeapp-theme before anything is drawn. Paint the page
++         in the app colour from the first frame, so it never flashes ttsu's light grey while the
++         scripts and styles load. The book page sets its own colour on <body>. -->
++    <style>
++      html[data-animeapp-theme='dark'] { background-color: #0b1020; --background-color: #0b1020; }
++      html[data-animeapp-theme='light'] { background-color: #f5f7ff; --background-color: #f5f7ff; }
++    </style>
+     %sveltekit.head%
+   </head>
+   <body class="h-full w-full break-words font-sans">
+diff --git a/apps/web/src/lib/components/animeapp-switch.svelte b/apps/web/src/lib/components/animeapp-switch.svelte
+new file mode 100644
+index 00000000..ed195892
+--- /dev/null
++++ b/apps/web/src/lib/components/animeapp-switch.svelte
+@@ -0,0 +1,82 @@
++<script lang="ts">
++  import { createEventDispatcher } from 'svelte';
++
++  // AnimeApp: a classic on/off switch (sliding knob), used for every On/Off setting.
++  export let checked = false;
++  export let label = '';
++  export let disabled = false;
++
++  const dispatch = createEventDispatcher<{ change: boolean }>();
++
++  // The parent owns the value: it updates `checked` after the change (or keeps it, if
++  // saving failed).
++  function toggle() {
++    dispatch('change', !checked);
++  }
++</script>
++
++<button
++  type="button"
++  role="switch"
++  aria-checked={checked}
++  aria-label={label || undefined}
++  title={label || undefined}
++  class="aa-switch"
++  class:on={checked}
++  {disabled}
++  on:click={toggle}
++>
++  <span class="aa-knob" />
++</button>
++
++<style>
++  .aa-switch {
++    --track-off: rgba(148, 163, 184, 0.45);
++    --track-on: var(--aa-accent, #3b82f6);
++    position: relative;
++    flex: none;
++    width: 52px;
++    height: 30px;
++    margin: 4px 0;
++    border-radius: 9999px;
++    background: var(--track-off);
++    transition: background-color 0.2s ease;
++    -webkit-tap-highlight-color: transparent;
++  }
++  .aa-switch.on {
++    background: var(--track-on);
++  }
++  .aa-switch:disabled {
++    opacity: 0.4;
++  }
++  .aa-switch:focus-visible {
++    outline: 2px solid var(--aa-accent, #3b82f6);
++    outline-offset: 2px;
++  }
++  .aa-knob {
++    position: absolute;
++    top: 3px;
++    left: 3px;
++    width: 24px;
++    height: 24px;
++    border-radius: 50%;
++    background: #fff;
++    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
++    transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
++  }
++  .aa-switch.on .aa-knob {
++    transform: translateX(22px);
++  }
++  .aa-switch:active .aa-knob {
++    width: 28px;
++  }
++  .aa-switch.on:active .aa-knob {
++    transform: translateX(18px);
++  }
++  @media (prefers-reduced-motion: reduce) {
++    .aa-switch,
++    .aa-knob {
++      transition-duration: 1ms;
++    }
++  }
++</style>
+diff --git a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+index e2e5443c..3481f08b 100644
+--- a/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
++++ b/apps/web/src/lib/components/button-toggle-group/button-toggle-group.svelte
+@@ -2,6 +2,7 @@
+   import { faPen, faTrash } from '@fortawesome/free-solid-svg-icons';
+   import type { ToggleOption } from '$lib/components/button-toggle-group/toggle-option';
+   import Ripple from '$lib/components/ripple.svelte';
++  import AnimeAppSwitch from '$lib/components/animeapp-switch.svelte';
+   import { availableThemes } from '$lib/data/theme-option';
+   import { createEventDispatcher } from 'svelte';
+   import Fa from 'svelte-fa';
+@@ -15,6 +16,10 @@
+     delete: string;
+   }>();
+ 
++  // AnimeApp: a plain Off / On choice is shown as a switch.
++  $: isOnOff =
++    options.length === 2 && options.every((option) => typeof option.id === 'boolean');
++
+   function mapToStyleString(style: Record<string, any> | undefined) {
+     if (!style) return '';
+ 
+@@ -24,6 +29,13 @@
+   }
+ </script>
+ 
++{#if isOnOff}
++  <AnimeAppSwitch
++    checked={!!selectedOptionId}
++    on:change={(event) => (selectedOptionId = event.detail)}
++  />
++  <slot />
++{:else}
+ <div class="-m-1 flex flex-wrap">
+   {#each options as option}
+     <div class="flex">
+@@ -58,3 +70,4 @@
+ 
+   <slot />
+ </div>
++{/if}
+diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
+index ec160f80..737e5156 100644
+--- a/apps/web/src/lib/components/settings/settings-anki.svelte
++++ b/apps/web/src/lib/components/settings/settings-anki.svelte
+@@ -1,9 +1,8 @@
+ <script lang="ts">
++  import AnimeAppSwitch from '$lib/components/animeapp-switch.svelte';
+   import { faSpinner } from '@fortawesome/free-solid-svg-icons';
+   import { onMount } from 'svelte';
+   import Fa from 'svelte-fa';
+-  import { optionsForToggle } from '$lib/components/button-toggle-group/toggle-option';
+-  import Ripple from '$lib/components/ripple.svelte';
+   import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
+   import { getAnimeAppYomitan, type AnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+   import {
+@@ -228,38 +227,31 @@
+ </script>
+ 
+ <SettingsItemGroup
+-  title="Add to AnkiDroid"
+-  tooltip="Shows a + button in the dictionary popup that adds the word as a card in AnkiDroid"
++  title="Tambah ke AnkiDroid"
++  tooltip="Muncul tombol + di popup kamus untuk menyimpan kata jadi kartu AnkiDroid"
+ >
+   <div class="-m-1 flex flex-wrap items-center">
+-    {#each optionsForToggle as option}
+-      <button
+-        class="m-1 rounded-md border-2 border-gray-400 p-2 text-lg"
+-        class:border-blue-300={option.id === enabled}
+-        class:bg-gray-700={option.id === enabled}
+-        class:text-white={option.id === enabled}
+-        class:bg-white={option.id !== enabled}
+-        class:text-black={option.id !== enabled}
++    <span class="m-1">
++      <AnimeAppSwitch
++        checked={enabled}
+         disabled={!ready || busy}
+-        on:click={() => setEnabled(option.id)}
+-      >
+-        {option.text}
+-        <Ripple />
+-      </button>
+-    {/each}
++        label="Tambah ke AnkiDroid"
++        on:change={(event) => setEnabled(event.detail)}
++      />
++    </span>
+     {#if busy}
+       <Fa icon={faSpinner} spin class="ml-3" />
+     {/if}
+   </div>
+   {#if !ankiInstalled}
+-    <p class="mt-2">AnkiDroid is not installed. Install AnkiDroid first, then turn this on.</p>
++    <p class="mt-2">AnkiDroid belum terpasang. Pasang AnkiDroid dulu, lalu nyalakan ini.</p>
+   {/if}
+   {#if errorText}
+     <p class="mt-2 whitespace-pre-line text-red-500">{errorText}</p>
+   {/if}
+ </SettingsItemGroup>
+ {#if enabled && ankiInstalled}
+-  <SettingsItemGroup title="Anki deck">
++  <SettingsItemGroup title="Dek Anki">
+     <select
+       class={selectClasses}
+       value={deck}
+@@ -277,8 +269,8 @@
+     </select>
+   </SettingsItemGroup>
+   <SettingsItemGroup
+-    title="Anki note type"
+-    tooltip="Fields are filled in automatically by name (Word, Reading, Meaning, Sentence…). Fine-tune them in All Yomitan Settings."
++    title="Jenis kartu Anki"
++    tooltip="Isi kartu (kata, cara baca, arti, kalimat…) terisi otomatis. Bisa diatur lebih rinci di Semua pengaturan Yomitan."
+   >
+     <select class={selectClasses} value={model} disabled={busy} on:change={onModelChange}>
+       {#if !modelNames.includes(model)}
+@@ -291,12 +283,12 @@
+   </SettingsItemGroup>
+   {#if model === ANIMEAPP_MODEL}
+     <SettingsItemGroup
+-      title="Card font"
+-      tooltip="Font of the Japanese text on AnimeApp cards in AnkiDroid. The font file is copied into Anki, so it also shows on other devices after Sync."
++      title="Huruf kartu"
++      tooltip="Huruf teks Jepang di kartu AnkiDroid. File hurufnya ikut disalin ke Anki, jadi juga tampil di perangkat lain setelah Sync."
+     >
+       <select class={selectClasses} value={cardFont} disabled={busy} on:change={onCardFontChange}>
+-        <option value="popup">Same as popup font</option>
+-        <option value="">Anki default</option>
++        <option value="popup">Sama dengan huruf popup</option>
++        <option value="">Bawaan Anki</option>
+         {#each popupFonts as font}
+           <option value={font.name}>{font.name}</option>
+         {/each}
+diff --git a/apps/web/src/lib/components/settings/settings-content.svelte b/apps/web/src/lib/components/settings/settings-content.svelte
+index 58d9ff37..e7d56aa5 100644
+--- a/apps/web/src/lib/components/settings/settings-content.svelte
++++ b/apps/web/src/lib/components/settings/settings-content.svelte
+@@ -217,48 +217,48 @@
+   const optionsForFuriganaStyle: ToggleOption<FuriganaStyle>[] = [
+     {
+       id: FuriganaStyle.Hide,
+-      text: 'Hide'
++      text: 'Sembunyi'
+     },
+     {
+       id: FuriganaStyle.Partial,
+-      text: 'Partial'
++      text: 'Samar'
+     },
+     {
+       id: FuriganaStyle.Toggle,
+-      text: 'Toggle'
++      text: 'Ketuk'
+     },
+     {
+       id: FuriganaStyle.Full,
+-      text: 'Full'
++      text: 'Sentuh'
+     }
+   ];
+ 
+   const optionsForWritingMode: ToggleOption<WritingMode>[] = [
+     {
+       id: 'horizontal-tb',
+-      text: 'Horizontal'
++      text: 'Mendatar'
+     },
+     {
+       id: 'vertical-rl',
+-      text: 'Vertical'
++      text: 'Tegak'
+     }
+   ];
+ 
+   const optionsForVerticalTextOrientation: ToggleOption<VerticalTextOrientation>[] = [
+     {
+       id: 'mixed',
+-      text: 'Mixed'
++      text: 'Diputar'
+     },
+     {
+       id: 'upright',
+-      text: 'Upright'
++      text: 'Berdiri'
+     }
+   ];
+ 
+   const optionsForTextMarginMode: ToggleOption<TextMarginMode>[] = [
+     {
+       id: 'auto',
+-      text: 'Auto'
++      text: 'Otomatis'
+     },
+     {
+       id: 'manual',
+@@ -269,104 +269,104 @@
+   const optionsForViewMode: ToggleOption<ViewMode>[] = [
+     {
+       id: ViewMode.Continuous,
+-      text: 'Continuous'
++      text: 'Gulir'
+     },
+     {
+       id: ViewMode.Paginated,
+-      text: 'Paginated'
++      text: 'Per halaman'
+     }
+   ];
+ 
+   const optionsForBlurMode: ToggleOption<BlurMode>[] = [
+     {
+       id: BlurMode.ALL,
+-      text: 'All'
++      text: 'Semua'
+     },
+     {
+       id: BlurMode.AFTER_TOC,
+-      text: 'After ToC'
++      text: 'Setelah daftar isi'
+     }
+   ];
+ 
+   const optionsForImportHTMLFixes: ToggleOption<ImportHTMLFixMode>[] = [
+     {
+       id: ImportHTMLFixMode.OFF,
+-      text: 'Off'
++      text: 'Mati'
+     },
+     {
+       id: ImportHTMLFixMode.STANDARD,
+-      text: 'Standard'
++      text: 'Standar'
+     },
+     {
+       id: ImportHTMLFixMode.EXTENDED,
+-      text: 'Extended'
++      text: 'Lengkap'
+     }
+   ];
+ 
+   const optionsForAutoReplicationType: ToggleOption<AutoReplicationType>[] = [
+     {
+       id: AutoReplicationType.Off,
+-      text: 'Off'
++      text: 'Mati'
+     },
+     {
+       id: AutoReplicationType.Up,
+-      text: 'Up'
++      text: 'Kirim'
+     },
+     {
+       id: AutoReplicationType.Down,
+-      text: 'Down'
++      text: 'Ambil'
+     },
+     {
+       id: AutoReplicationType.All,
+-      text: 'All'
++      text: 'Semua'
+     }
+   ];
+ 
+   const optionsForReplicationSaveBehavior: ToggleOption<ReplicationSaveBehavior>[] = [
+     {
+       id: ReplicationSaveBehavior.NewOnly,
+-      text: 'New Only'
++      text: 'Hanya yang baru'
+     },
+     {
+       id: ReplicationSaveBehavior.Overwrite,
+-      text: 'Overwrite'
++      text: 'Timpa'
+     }
+   ];
+ 
+   const optionsForTrackerAutoPause: ToggleOption<TrackerAutoPause>[] = [
+     {
+       id: TrackerAutoPause.OFF,
+-      text: 'Off'
++      text: 'Mati'
+     },
+     {
+       id: TrackerAutoPause.MODERATE,
+-      text: 'Moderate'
++      text: 'Sedang'
+     },
+     {
+       id: TrackerAutoPause.STRICT,
+-      text: 'Strict'
++      text: 'Ketat'
+     }
+   ];
+ 
+   const optionsForTrackerSkipThresholdAction: ToggleOption<TrackerSkipThresholdAction>[] = [
+     {
+       id: TrackerSkipThresholdAction.IGNORE,
+-      text: 'Ignore'
++      text: 'Abaikan'
+     },
+     {
+       id: TrackerSkipThresholdAction.PAUSE,
+-      text: 'Pause Tracker'
++      text: 'Jeda pencatat'
+     }
+   ];
+ 
+   const optionsForMergeMode: ToggleOption<MergeMode>[] = [
+     {
+       id: MergeMode.MERGE,
+-      text: 'Merge'
++      text: 'Gabung'
+     },
+     {
+       id: MergeMode.REPLACE,
+-      text: 'Replace'
++      text: 'Ganti'
+     }
+   ];
+ 
+@@ -400,43 +400,43 @@
+ 
+   $: verticalTextOrientationTooltip =
+     verticalTextOrientation === 'mixed'
+-      ? 'Rotates the characters of horizontal scripts 90° clockwise'
+-      : 'Lays out the characters of horizontal scripts naturally (upright), as well as the glyphs for vertical scripts.';
+-  $: autoBookmarkTooltip = `If enabled sets a bookmark after ${autoBookmarkTime} seconds without scrolling/page change`;
++      ? 'Huruf latin diputar 90° searah jarum jam'
++      : 'Huruf latin berdiri tegak seperti huruf Jepang';
++  $: autoBookmarkTooltip = `Penanda dipasang sendiri setelah ${autoBookmarkTime} detik tanpa menggulir atau ganti halaman`;
+   $: wakeLockSupported = browser && 'wakeLock' in navigator;
+   $: verticalMode = writingMode === 'vertical-rl';
+   $: fontCacheSupported = browser && 'caches' in window;
+   $: switch (furiganaStyle) {
+     case FuriganaStyle.Hide:
+-      furiganaStyleTooltip = 'Always hidden';
++      furiganaStyleTooltip = 'Selalu disembunyikan';
+       break;
+     case FuriganaStyle.Toggle:
+-      furiganaStyleTooltip = 'Hidden by default, can be toggled on click';
++      furiganaStyleTooltip = 'Tersembunyi, ketuk untuk menampilkan';
+       break;
+     case FuriganaStyle.Full:
+-      furiganaStyleTooltip = 'Hidden by default, show on hover or click';
++      furiganaStyleTooltip = 'Tersembunyi, tampil saat disentuh atau diketuk';
+       break;
+     default:
+-      furiganaStyleTooltip = 'Display furigana as grayed out text';
++      furiganaStyleTooltip = 'Furigana tampil samar (abu-abu)';
+       break;
+   }
+   $: avoidPageBreakTooltip = avoidPageBreak
+-    ? 'Avoids breaking words/sentences into different pages'
+-    : 'Allow words/sentences to break into different pages';
++    ? 'Kata/kalimat tidak terpotong ke halaman berikutnya'
++    : 'Kata/kalimat boleh terpotong ke halaman berikutnya';
+   $: persistentStorageTooltip = persistentStorage
+-    ? 'Reader uses higher storage limit for local data'
+-    : 'Uses lower temporary storage for local data.\nMay require bookmark or notification permissions for enablement';
++    ? 'Data buku disimpan permanen dengan batas ruang lebih besar'
++    : 'Data buku disimpan sementara dengan batas ruang lebih kecil';
+   $: switch (importHTMLFixMode) {
+     case ImportHTMLFixMode.OFF:
+-      importHTMLFixModeTooltip = 'Imports epub files as is';
++      importHTMLFixModeTooltip = 'EPUB diimpor apa adanya';
+       break;
+     case ImportHTMLFixMode.EXTENDED:
+       importHTMLFixModeTooltip =
+-        'Applies additional fixes for epub imports like removing control characters, replacing html entities etc.';
++        'Perbaikan standar ditambah membersihkan karakter aneh';
+       break;
+     default:
+       importHTMLFixModeTooltip =
+-        'Applies fixes for epub imports like wrong self closing elements etc.';
++        'Memperbaiki kesalahan umum pada file EPUB';
+       break;
+   }
+   $: cacheStorageDataTooltip = cacheStorageData
+@@ -444,21 +444,21 @@
+     : 'Storage data is refetched on every action. May consume more network traffic/latency but ensures current data';
+   $: replicationSaveBehaviorTooltip =
+     replicationSaveBehavior === ReplicationSaveBehavior.Overwrite
+-      ? 'Data will always be overwritten'
+-      : 'Data will only be written if none exist on target, no time data is present or if target data is older';
++      ? 'Data di tujuan selalu ditimpa'
++      : 'Data hanya ditulis jika di tujuan belum ada atau lebih lama';
+   $: switch (autoReplication) {
+     case AutoReplicationType.Up:
+       autoReplicationTypeTooltip =
+-        'Updated data will be exported to sync target when reading once per minute';
++        'Data dikirim ke tujuan sinkron tiap menit saat membaca';
+       break;
+     case AutoReplicationType.Down:
+-      autoReplicationTypeTooltip = 'Data will be imported from sync target when opening a book';
++      autoReplicationTypeTooltip = 'Data diambil dari tujuan sinkron saat membuka buku';
+       break;
+     case AutoReplicationType.All:
+-      autoReplicationTypeTooltip = 'Data will be synced in both directions';
++      autoReplicationTypeTooltip = 'Data dikirim dan diambil';
+       break;
+     default:
+-      autoReplicationTypeTooltip = 'No automatic import/export of data';
++      autoReplicationTypeTooltip = 'Tidak ada sinkron otomatis';
+       break;
+   }
+   $: showExternalPlaceholderToolTip = showExternalPlaceholder
+@@ -471,15 +471,15 @@
+ 
+   $: switch (trackerAutoPause) {
+     case TrackerAutoPause.OFF:
+-      trackerAutoPauseTooltip = 'Tracker does not auto pause except for certain reader events';
++      trackerAutoPauseTooltip = 'Pencatat hanya berhenti sendiri pada kejadian tertentu';
+       break;
+     case TrackerAutoPause.STRICT:
+       trackerAutoPauseTooltip =
+-        'Tracker will auto pause on certain reader events and any kind of site focus loss (e. g. dictionary popup)';
++        'Pencatat berhenti sendiri juga saat kamus dibuka';
+       break;
+     default:
+       trackerAutoPauseTooltip =
+-        'Tracker will auto pause on certain reader events and when the reader tab loses focus';
++        'Pencatat berhenti sendiri saat kamu meninggalkan buku';
+       break;
+   }
+ 
+@@ -500,7 +500,7 @@
+   {#if activeSettings === 'Reader'}
+     <SettingsShelf />
+     <div class="lg:col-span-2">
+-      <SettingsItemGroup title="Theme">
++      <SettingsItemGroup title="Warna halaman">
+         <ButtonToggleGroup
+           options={optionsForTheme}
+           bind:selectedOptionId={selectedTheme}
+@@ -536,11 +536,11 @@
+       </SettingsItemGroup>
+     </div>
+     <div class="h-full">
+-      <SettingsItemGroup title="View mode">
++      <SettingsItemGroup title="Cara membaca">
+         <ButtonToggleGroup options={optionsForViewMode} bind:selectedOptionId={viewMode} />
+       </SettingsItemGroup>
+     </div>
+-    <SettingsItemGroup title="Font family (Group 1)">
++    <SettingsItemGroup title="Huruf utama">
+       <div slot="header" class="flex items-center">
+         <SettingsFontSelector
+           availableFonts={[
+@@ -558,7 +558,7 @@
+           <div
+             tabindex="0"
+             role="button"
+-            title="Open Custom Font Dialog"
++            title="Tambah huruf sendiri"
+             on:click={() =>
+               dialogManager.dialogs$.next([
+                 {
+@@ -579,7 +579,7 @@
+         bind:value={fontFamilyGroupOne}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Font family (Group 2)">
++    <SettingsItemGroup title="Huruf cadangan">
+       <div slot="header" class="flex items-center">
+         <SettingsFontSelector
+           availableFonts={[LocalFont.NOTOSANSJP, LocalFont.KZUDGOTHIC, LocalFont.SANSSERIF]}
+@@ -610,7 +610,7 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Font Weight"
++      title="Ketebalan huruf"
+       tooltip={'Sets a font weight - leave empty to fallback to default'}
+     >
+       <input
+@@ -634,10 +634,10 @@
+         }}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Font size">
++    <SettingsItemGroup title="Ukuran huruf">
+       <input type="number" class={inputClasses} step="1" min="1" bind:value={fontSize} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Line Height">
++    <SettingsItemGroup title="Jarak antarbaris">
+       <input
+         type="number"
+         class={inputClasses}
+@@ -652,8 +652,8 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Paragraph Indentation"
+-      tooltip="# of rem added as text indentation of new paragraphs"
++      title="Menjorok awal paragraf"
++      tooltip="Seberapa menjorok baris pertama paragraf"
+     >
+       <input
+         type="number"
+@@ -671,7 +671,7 @@
+       />
+     </SettingsItemGroup>
+     {#if textMarginMode === 'manual'}
+-      <SettingsItemGroup title="Paragraph Margins" tooltip="# of rem added as margin to paragraphs">
++      <SettingsItemGroup title="Jarak antarparagraf" tooltip="Jarak kosong di antara paragraf">
+         <input
+           type="number"
+           class={inputClasses}
+@@ -720,7 +720,7 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Swipe Threshold"
++      title="Kepekaan geser"
+       tooltip={'Distance which you need to swipe in order trigger a navigation'}
+     >
+       <input
+@@ -737,7 +737,7 @@
+       />
+     </SettingsItemGroup>
+     {#if autoBookmark}
+-      <SettingsItemGroup title="Auto Bookmark Time" tooltip={'Time in s for Auto Bookmark'}>
++      <SettingsItemGroup title="Jeda penanda otomatis" tooltip={'Berapa detik diam sebelum penanda dipasang otomatis'}>
+         <input
+           type="number"
+           step="1"
+@@ -752,23 +752,23 @@
+         />
+       </SettingsItemGroup>
+     {/if}
+-    <SettingsItemGroup title="Writing mode">
++    <SettingsItemGroup title="Arah tulisan">
+       <ButtonToggleGroup options={optionsForWritingMode} bind:selectedOptionId={writingMode} />
+     </SettingsItemGroup>
+     {#if verticalMode}
+       <SettingsItemGroup
+-        title="Enable Font Kerning"
++        title="Rapatkan jarak huruf"
+         tooltip={'Can lead to better visual balance for vertical spacing of text if font and browser supports it'}
+       >
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontKerning} />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Enable VPAL"
++        title="Rapatkan tanda baca"
+         tooltip={'Can lead to more natural spacing for vertically laid-out text if font and browser supports it'}
+       >
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontVPAL} />
+       </SettingsItemGroup>
+-      <SettingsItemGroup title="Text Orientation" tooltip={verticalTextOrientationTooltip}>
++      <SettingsItemGroup title="Posisi huruf latin" tooltip={verticalTextOrientationTooltip}>
+         <ButtonToggleGroup
+           options={optionsForVerticalTextOrientation}
+           bind:selectedOptionId={verticalTextOrientation}
+@@ -776,7 +776,7 @@
+       </SettingsItemGroup>
+     {/if}
+     <SettingsItemGroup
+-      title="Prioritize Reader Styles"
++      title="Pakai gaya aplikasi, bukan gaya buku"
+       tooltip={'When enabled the "important" declaration is added to certain rules like margins or justification which makes it more likely to be applied in case of conflicting book styles'}
+     >
+       <ButtonToggleGroup
+@@ -785,7 +785,7 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Enable Text Justification"
++      title="Rata kiri-kanan"
+       tooltip={'When enabled the reader adds styles to justify text content of paragraphs'}
+     >
+       <ButtonToggleGroup
+@@ -794,13 +794,13 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Enable Pretty Text Wrap"
++      title="Potong baris lebih rapi"
+       tooltip={'When enabled the reader adds the pretty text wrap style to supported browsers'}
+     >
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableTextWrapPretty} />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Paragraph Margin Mode"
++      title="Atur jarak paragraf"
+       tooltip={'When set to manual it allows to specify a margin value which should be applied to paragraphs'}
+     >
+       <ButtonToggleGroup
+@@ -810,8 +810,8 @@
+     </SettingsItemGroup>
+     {#if wakeLockSupported}
+       <SettingsItemGroup
+-        title="Enable Screen Lock"
+-        tooltip={'When enabled the reader site attempts to request a WakeLock that prevents device screens from dimming or locking'}
++        title="Layar tetap menyala"
++        tooltip={'Layar tidak meredup atau terkunci selama membaca'}
+       >
+         <ButtonToggleGroup
+           options={optionsForToggle}
+@@ -819,61 +819,61 @@
+         />
+       </SettingsItemGroup>
+     {/if}
+-    <SettingsItemGroup title="Show Character Counter">
++    <SettingsItemGroup title="Tampilkan jumlah karakter">
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={showCharacterCounter} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Show Percentage">
++    <SettingsItemGroup title="Tampilkan persen">
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={showPercentage} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Show Footer Chapter Characters">
++    <SettingsItemGroup title="Karakter bab di bawah">
+       <ButtonToggleGroup
+         options={optionsForToggle}
+         bind:selectedOptionId={showFooterChapterCharacterCounter}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Show Footer Chapter Percentage">
++    <SettingsItemGroup title="Persen bab di bawah">
+       <ButtonToggleGroup
+         options={optionsForToggle}
+         bind:selectedOptionId={showFooterChapterPercentage}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Disable Wheel Navigation">
++    <SettingsItemGroup title="Matikan gulir mouse">
+       <ButtonToggleGroup
+         options={optionsForToggle}
+         bind:selectedOptionId={disableWheelNavigation}
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Close Confirmation"
++      title="Tanya sebelum menutup buku"
+       tooltip={`When enabled asks for confirmation on closing/reloading a reader tab and unsaved changes were detected`}
+     >
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={confirmClose} />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Manual Bookmark"
++      title="Penanda manual"
+       tooltip={'If enabled current position will not be bookmarked when leaving the reader via menu elements'}
+     >
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={manualBookmark} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Auto Bookmark" tooltip={autoBookmarkTooltip}>
++    <SettingsItemGroup title="Penanda otomatis" tooltip={autoBookmarkTooltip}>
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={autoBookmark} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Blur image">
++    <SettingsItemGroup title="Samarkan gambar">
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={blurImage} />
+     </SettingsItemGroup>
+     {#if blurImage}
+       <SettingsItemGroup
+-        title="Blur Mode"
+-        tooltip="Determines if all or only images after the table of contents will be blurred"
++        title="Gambar yang disamarkan"
++        tooltip="Semua gambar, atau hanya gambar setelah daftar isi"
+       >
+         <ButtonToggleGroup options={optionsForBlurMode} bind:selectedOptionId={blurImageMode} />
+       </SettingsItemGroup>
+     {/if}
+-    <SettingsItemGroup title="Hide furigana">
++    <SettingsItemGroup title="Sembunyikan furigana">
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={hideFurigana} />
+     </SettingsItemGroup>
+     {#if hideFurigana}
+-      <SettingsItemGroup title="Hide furigana style" tooltip={furiganaStyleTooltip}>
++      <SettingsItemGroup title="Cara menyembunyikan furigana" tooltip={furiganaStyleTooltip}>
+         <ButtonToggleGroup
+           options={optionsForFuriganaStyle}
+           bind:selectedOptionId={furiganaStyle}
+@@ -882,7 +882,7 @@
+     {/if}
+     {#if statisticsEnabled}
+       <SettingsItemGroup
+-        title="Custom Point pauses Tracker"
++        title="Titik baca menjeda pencatat"
+         tooltip={'When enabled the tracker will auto pause and unpause while setting a custom reading point'}
+       >
+         <ButtonToggleGroup
+@@ -893,7 +893,7 @@
+     {/if}
+     {#if viewMode === ViewMode.Continuous}
+       <SettingsItemGroup
+-        title="Custom Reading Point"
++        title="Titik baca sendiri"
+         tooltip={'Allows to set a persistent custom point in the reader from which the current progress and bookmark is calculated when enabled'}
+       >
+         <div class="flex items-center">
+@@ -912,23 +912,23 @@
+               }}
+               on:keyup={dummyFn}
+             >
+-              Reset Points
++              Hapus titik baca
+             </div>
+           {/if}
+         </div>
+       </SettingsItemGroup>
+-      <SettingsItemGroup title="Auto position on resize">
++      <SettingsItemGroup title="Jaga posisi saat layar berubah">
+         <ButtonToggleGroup
+           options={optionsForToggle}
+           bind:selectedOptionId={autoPositionOnResize}
+         />
+       </SettingsItemGroup>
+     {:else}
+-      <SettingsItemGroup title="Avoid Page Break" tooltip={avoidPageBreakTooltip}>
++      <SettingsItemGroup title="Jangan potong kalimat antarhalaman" tooltip={avoidPageBreakTooltip}>
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={avoidPageBreak} />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Selection to Bookmark"
++        title="Tandai dari teks pilihan"
+         tooltip={'When enabled bookmarks will be placed to a near paragraph of current/previous selected text instead of page start'}
+       >
+         <ButtonToggleGroup
+@@ -937,13 +937,13 @@
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Tap to Flip"
+-        tooltip="Reserves small margins on the left and right on which you can tap to turn pages"
++        title="Ketuk tepi untuk ganti halaman"
++        tooltip="Ketuk tepi kiri/kanan layar untuk pindah halaman"
+       >
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableTapEdgeToFlip} />
+       </SettingsItemGroup>
+       {#if !verticalMode}
+-        <SettingsItemGroup title="Page Columns" tooltip="# of text columns rendered">
++        <SettingsItemGroup title="Jumlah kolom" tooltip="Banyaknya kolom teks di satu layar">
+           <input type="number" class={inputClasses} step="1" min="0" bind:value={pageColumns} />
+         </SettingsItemGroup>
+       {/if}
+@@ -951,7 +951,7 @@
+   {:else if activeSettings === 'Dictionary'}
+     <SettingsDictionary />
+   {:else if activeSettings === 'Data'}
+-    <SettingsItemGroup title="Persistent storage" tooltip={persistentStorageTooltip}>
++    <SettingsItemGroup title="Simpan data permanen" tooltip={persistentStorageTooltip}>
+       <div class="flex items-center">
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={persistentStorage} />
+         {#if storageQuota}
+@@ -960,12 +960,12 @@
+       </div>
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Hide Source Hint"
+-      tooltip="Hides the user warning when opening a book from an external storage source"
++      title="Sembunyikan info sumber"
++      tooltip="Tidak menampilkan peringatan saat membuka buku dari sumber luar"
+     >
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={hideExternalReadHint} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Epub Import Fixes" tooltip={importHTMLFixModeTooltip}>
++    <SettingsItemGroup title="Perbaikan EPUB saat impor" tooltip={importHTMLFixModeTooltip}>
+       <ButtonToggleGroup
+         options={optionsForImportHTMLFixes}
+         bind:selectedOptionId={importHTMLFixMode}
+@@ -973,8 +973,8 @@
+     </SettingsItemGroup>
+     {#if importHTMLFixMode !== ImportHTMLFixMode.OFF}
+       <SettingsItemGroup
+-        title="Restrict to Links"
+-        tooltip="Restricts epub fixes for self closing tags to links only"
++        title="Hanya untuk tautan"
++        tooltip="Perbaikan hanya diterapkan pada tautan"
+       >
+         <ButtonToggleGroup
+           options={optionsForToggle}
+@@ -982,22 +982,22 @@
+         />
+       </SettingsItemGroup>
+     {/if}
+-    <SettingsItemGroup title="Cache Data" tooltip={cacheStorageDataTooltip}>
++    <SettingsItemGroup title="Simpan sementara (cache)" tooltip={cacheStorageDataTooltip}>
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={cacheStorageData} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Auto Import/Export" tooltip={autoReplicationTypeTooltip}>
++    <SettingsItemGroup title="Sinkron otomatis" tooltip={autoReplicationTypeTooltip}>
+       <ButtonToggleGroup
+         options={optionsForAutoReplicationType}
+         bind:selectedOptionId={autoReplication}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Import/Export Behavior" tooltip={replicationSaveBehaviorTooltip}>
++    <SettingsItemGroup title="Saat sinkron" tooltip={replicationSaveBehaviorTooltip}>
+       <ButtonToggleGroup
+         options={optionsForReplicationSaveBehavior}
+         bind:selectedOptionId={replicationSaveBehavior}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Show Placeholder" tooltip={showExternalPlaceholderToolTip}>
++    <SettingsItemGroup title="Tampilkan buku dari sumber luar" tooltip={showExternalPlaceholderToolTip}>
+       <ButtonToggleGroup
+         options={optionsForToggle}
+         bind:selectedOptionId={showExternalPlaceholder}
+@@ -1006,7 +1006,7 @@
+     <SettingsStorageSourceList storageSources={$storageSources$} />
+   {:else}
+     <SettingsItemGroup
+-      title="Keep Local Data on Deletion"
++      title="Simpan data saat buku dihapus"
+       tooltip={'Determines if local statistics will be deleted or not when removing a local book copy'}
+     >
+       <div class="flex items-center">
+@@ -1037,12 +1037,12 @@
+           }}
+           on:keyup={() => {}}
+         >
+-          Clear Zombie Statistics
++          Bersihkan statistik buku terhapus
+         </div>
+       </div>
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Overwrite Book Completion"
++      title="Timpa status selesai baca"
+       tooltip={`Determines if only the first Book Completion will be tracked or if it always updates to the latest one`}
+     >
+       <ButtonToggleGroup
+@@ -1064,7 +1064,7 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Statistics Merge"
++      title="Gabung statistik"
+       tooltip={`Determines if statistics will be merged entry by entry or replaced completely on a sync`}
+     >
+       <ButtonToggleGroup
+@@ -1073,7 +1073,7 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Reading Goals Merge"
++      title="Gabung target baca"
+       tooltip={`Determines if reading goals will be merged entry by entry or replaced completely on a sync`}
+     >
+       <ButtonToggleGroup
+@@ -1082,26 +1082,26 @@
+       />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+-      title="Enable Statistics"
+-      tooltip="Enables the tracker icon in the bottom left corner of the reader which you need to use to start tracking your reading session"
++      title="Catat statistik"
++      tooltip="Menampilkan tombol pencatat di kiri bawah buku untuk mulai mencatat waktu baca"
+     >
+       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={statisticsEnabled} />
+     </SettingsItemGroup>
+     {#if statisticsEnabled}
+-      <SettingsItemGroup title="Tracker Auto Pause" tooltip={trackerAutoPauseTooltip}>
++      <SettingsItemGroup title="Jeda otomatis pencatat" tooltip={trackerAutoPauseTooltip}>
+         <ButtonToggleGroup
+           options={optionsForTrackerAutoPause}
+           bind:selectedOptionId={trackerAutoPause}
+         />
+       </SettingsItemGroup>
+-      <SettingsItemGroup title="Open Tracker on Completion">
++      <SettingsItemGroup title="Buka pencatat saat buku selesai">
+         <ButtonToggleGroup
+           options={optionsForToggle}
+           bind:selectedOptionId={openTrackerOnCompletion}
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Update on Completion"
++        title="Perbarui saat selesai"
+         tooltip={`Determines if the missing amount of characters between the current position and the book total will be added to the statistics or not`}
+       >
+         <ButtonToggleGroup
+@@ -1110,7 +1110,7 @@
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Autostart tracker (sec)"
++        title="Mulai pencatat otomatis (detik)"
+         tooltip={'Time in seconds without a change to the character count after which the tracker will initially auto start (0 = disabled, higher value recommended to avoid racing conditions)'}
+       >
+         <input
+@@ -1129,7 +1129,7 @@
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Idle Time (min)"
++        title="Dianggap diam setelah (menit)"
+         tooltip={'Time in minutes after which the tracker will auto pause without page interaction (0 = disabled, max 12h)'}
+       >
+         <input
+@@ -1150,7 +1150,7 @@
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Forward Skip Threshold"
++        title="Batas lompat maju"
+         tooltip={'Amount of positive characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+       >
+         <input
+@@ -1169,7 +1169,7 @@
+         />
+       </SettingsItemGroup>
+       <SettingsItemGroup
+-        title="Backward Skip Threshold"
++        title="Batas lompat mundur"
+         tooltip={'Amount of negative characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+       >
+         <input
+@@ -1190,7 +1190,7 @@
+       </SettingsItemGroup>
+       {#if trackerForwardSkipThreshold || trackerBackwardSkipThreshold}
+         <SettingsItemGroup
+-          title="Threshold Action"
++          title="Jika melewati batas"
+           tooltip={`Determines what action will be executed in case a skip threshold was triggered`}
+         >
+           <ButtonToggleGroup
+@@ -1201,7 +1201,7 @@
+       {/if}
+       {#if trackerAutoPause !== TrackerAutoPause.OFF}
+         <SettingsItemGroup
+-          title="Dictionary Detection"
++          title="Kenali saat buka kamus"
+           tooltip={`If enabled auto pause is skipped if open yomitan/jpdb-browser-reader was detected - yomitan requires disabled 'Secure Container' settings`}
+         >
+           <ButtonToggleGroup
+@@ -1212,7 +1212,7 @@
+       {/if}
+       {#if trackerIdleTime > 0}
+         <SettingsItemGroup
+-          title="Rollback Statistics on Idle"
++          title="Batalkan statistik saat diam"
+           tooltip={`If enabled attempts to rollback statistics by subtracting the idled time value back from the session`}
+         >
+           <ButtonToggleGroup
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+index 7340caeb..67f42b33 100644
+--- a/apps/web/src/lib/components/settings/settings-dictionary.svelte
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -9,6 +9,7 @@
+   } from '@fortawesome/free-solid-svg-icons';
+   import { onMount } from 'svelte';
+   import Fa from 'svelte-fa';
++  import AnimeAppSwitch from '$lib/components/animeapp-switch.svelte';
+   import ButtonToggleGroup from '$lib/components/button-toggle-group/button-toggle-group.svelte';
+   import {
+     optionsForToggle,
+@@ -45,10 +46,10 @@
+   const source = `animeapp-ttsu-${Math.random().toString(36).slice(2)}`;
+ 
+   const optionsForPopupTheme: ToggleOption<string>[] = [
+-    { id: 'site', text: 'Match book' },
+-    { id: 'light', text: 'Light' },
+-    { id: 'dark', text: 'Dark' },
+-    { id: 'browser', text: 'System' }
++    { id: 'site', text: 'Ikut buku' },
++    { id: 'light', text: 'Terang' },
++    { id: 'dark', text: 'Gelap' },
++    { id: 'browser', text: 'Ikut HP' }
+   ];
+ 
+   let ready = false;
+@@ -322,17 +323,17 @@
+ 
+ 
+ {#if !yomitan}
+-  <SettingsItemGroup title="Dictionary">
+-    <p>The dictionary is only available inside the AnimeApp Android app.</p>
++  <SettingsItemGroup title="Kamus">
++    <p>Kamus hanya tersedia di aplikasi Donatsu.</p>
+   </SettingsItemGroup>
+ {:else}
+   <div class="sm:col-span-2 lg:col-span-3">
+     <SettingsItemGroup
+-      title="Dictionaries"
+-      tooltip="Yomitan dictionaries (.zip files). The first dictionary in the list is shown first."
++      title="Daftar kamus"
++      tooltip="Kamus Yomitan (file .zip). Kamus paling atas tampil paling dulu."
+     >
+       {#if ready && dictionaries.length === 0}
+-        <p class="mb-2">No dictionaries yet. Import a Yomitan dictionary (.zip) to start.</p>
++        <p class="mb-2">Belum ada kamus. Tambahkan kamus Yomitan (.zip) untuk mulai.</p>
+       {/if}
+       {#each dictionaries as dictionary, index (dictionary.name)}
+         <div class="flex flex-wrap items-center border-b-2 border-gray-400/50 py-2">
+@@ -341,22 +342,15 @@
+             <div class="text-sm opacity-60">{countText(infoByTitle.get(dictionary.name))}</div>
+           </div>
+           <div class="flex items-center">
+-            {#each optionsForToggle as option}
+-              <button
+-                class="m-1 rounded-md border-2 border-gray-400 p-2 text-lg"
+-                class:border-blue-300={option.id === dictionary.enabled}
+-                class:bg-gray-700={option.id === dictionary.enabled}
+-                class:text-white={option.id === dictionary.enabled}
+-                class:bg-white={option.id !== dictionary.enabled}
+-                class:text-black={option.id !== dictionary.enabled}
+-                on:click={() => toggleDictionary(index, option.id)}
+-              >
+-                {option.text}
+-                <Ripple />
+-              </button>
+-            {/each}
++            <span class="mr-1">
++              <AnimeAppSwitch
++                checked={dictionary.enabled}
++                label="Pakai kamus ini"
++                on:change={(event) => toggleDictionary(index, event.detail)}
++              />
++            </span>
+             <button
+-              title="Move up"
++              title="Naikkan"
+               class="p-3 text-lg disabled:opacity-25"
+               disabled={index === 0 || !!busyText}
+               on:click={() => moveDictionary(index, -1)}
+@@ -364,7 +358,7 @@
+               <Fa icon={faArrowUp} />
+             </button>
+             <button
+-              title="Move down"
++              title="Turunkan"
+               class="p-3 text-lg disabled:opacity-25"
+               disabled={index === dictionaries.length - 1 || !!busyText}
+               on:click={() => moveDictionary(index, 1)}
+@@ -372,7 +366,7 @@
+               <Fa icon={faArrowDown} />
+             </button>
+             <button
+-              title="Delete"
++              title="Hapus"
+               class="p-3 text-lg disabled:opacity-25"
+               disabled={!!busyText}
+               on:click={() => deleteDictionary(dictionary.name)}
+@@ -389,7 +383,7 @@
+           on:click={() => fileInput.click()}
+         >
+           <Fa icon={faFileArrowUp} class="mr-2" />
+-          Import Dictionary
++          Tambah kamus
+           <Ripple />
+         </button>
+         {#if busyText}
+@@ -412,14 +406,14 @@
+       {/if}
+     </SettingsItemGroup>
+   </div>
+-  <SettingsItemGroup title="Look up words" tooltip="Show the dictionary popup when you tap a word">
++  <SettingsItemGroup title="Cari arti kata" tooltip="Ketuk kata untuk melihat artinya">
+     <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={lookupEnabled} />
+   </SettingsItemGroup>
+-  <SettingsItemGroup title="Popup theme">
++  <SettingsItemGroup title="Warna popup">
+     <ButtonToggleGroup options={optionsForPopupTheme} bind:selectedOptionId={popupTheme} />
+   </SettingsItemGroup>
+   <SettingsItemGroup
+-    title="Popup font"
++    title="Huruf popup"
+     tooltip="Fonts that come with the app, so they also work on phones and tablets. These names can also be typed in Yomitan's own Font family setting; other font names only work on a PC."
+   >
+     <select
+@@ -428,7 +422,7 @@
+       disabled={!ready}
+       on:change={onPopupFontChange}
+     >
+-      <option value="">Device font</option>
++      <option value="">Huruf bawaan HP</option>
+       {#each popupFonts as font (font.name)}
+         <option value={font.name}>{font.name}</option>
+       {/each}
+@@ -445,10 +439,10 @@
+       言葉を調べる・辞書の文字
+     </p>
+   </SettingsItemGroup>
+-  <SettingsItemGroup title="Popup font size">
++  <SettingsItemGroup title="Ukuran huruf popup">
+     <input type="number" class={inputClasses} step="1" min="6" max="64" bind:value={fontSize} />
+   </SettingsItemGroup>
+-  <SettingsItemGroup title="Popup width" tooltip="In pixels">
++  <SettingsItemGroup title="Lebar popup" tooltip="Dalam piksel">
+     <input
+       type="number"
+       class={inputClasses}
+@@ -458,7 +452,7 @@
+       bind:value={popupWidth}
+     />
+   </SettingsItemGroup>
+-  <SettingsItemGroup title="Popup height" tooltip="In pixels">
++  <SettingsItemGroup title="Tinggi popup" tooltip="Dalam piksel">
+     <input
+       type="number"
+       class={inputClasses}
+@@ -470,15 +464,15 @@
+   </SettingsItemGroup>
+   <div id="animeapp-anki" class="scroll-mt-16"><SettingsAnki /></div>
+   <SettingsItemGroup
+-    title="All Yomitan settings"
+-    tooltip="Yomitan's own settings page, with every option (Anki, audio, scanning, profiles…)"
++    title="Semua pengaturan Yomitan"
++    tooltip="Halaman pengaturan lengkap milik Yomitan (Anki, audio, cara memindai, profil…)"
+   >
+     <button
+       class="m-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black"
+       on:click={() => yomitan?.openFullSettings()}
+     >
+       <Fa icon={faUpRightFromSquare} class="mr-2" />
+-      Open
++      Buka
+       <Ripple />
+     </button>
+   </SettingsItemGroup>
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index 6c283b7d..a1bae52a 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -1,4 +1,11 @@
+ <script lang="ts">
++  // AnimeApp: tab names in Indonesian (the English label stays the tab id, used in ?tab=).
++  const tabNames: Record<string, string> = {
++    Reader: 'Membaca',
++    Data: 'Data',
++    Statistics: 'Statistik',
++    Dictionary: 'Kamus'
++  };
+   import { browser } from '$app/environment';
+   import { faBook, faBookOpenReader, faClock, faDatabase } from '@fortawesome/free-solid-svg-icons';
+   import Fa from 'svelte-fa';
+@@ -39,7 +46,7 @@
+           on:click={() => (activeSettings = settingItem.label)}
+         >
+           <Fa class="mb-1" icon={settingItem.icon} />
+-          {settingItem.label}
++          {tabNames[settingItem.label] ?? settingItem.label}
+           <Ripple />
+         </button>
+       {/each}
+diff --git a/apps/web/src/lib/components/settings/settings-storage-source-list.svelte b/apps/web/src/lib/components/settings/settings-storage-source-list.svelte
+index cca614f2..975de602 100644
+--- a/apps/web/src/lib/components/settings/settings-storage-source-list.svelte
++++ b/apps/web/src/lib/components/settings/settings-storage-source-list.svelte
+@@ -218,7 +218,7 @@
+   <div class="flex">
+     <div class="flex grow">
+       <h1 class="mb-2 text-xl font-medium">
+-        <span class="capitalize">Storage Sources</span>
++        <span class="capitalize">Sumber penyimpanan</span>
+       </h1>
+       <Popover contentText={listTooltip} contentStyles="padding: 0.5rem;">
+         <Fa icon={faCircleQuestion} slot="icon" class="mx-2" />
+@@ -275,7 +275,7 @@
+               <div
+                 tabindex="0"
+                 role="button"
+-                title="Edit source"
++                title="Ubah sumber"
+                 class="mr-4"
+                 class:hidden={isDefault}
+                 on:click={() => modifyStorageSource(storageSource)}
+@@ -286,7 +286,7 @@
+               <div
+                 tabindex="0"
+                 role="button"
+-                title="Toggle source as sync target"
++                title="Jadikan tujuan sinkron"
+                 class="mr-4"
+                 class:opacity-50={!storageSourceIsSyncTarget}
+                 on:click={() =>
+@@ -298,7 +298,7 @@
+               <div
+                 tabindex="0"
+                 role="button"
+-                title="Toggle source as data source for this type"
++                title="Jadikan sumber data"
+                 class="mr-4"
+                 class:opacity-50={!storageSourceIsSourceDefault}
+                 on:click={() =>
+@@ -313,7 +313,7 @@
+               <div
+                 tabindex="0"
+                 role="button"
+-                title="Delete source"
++                title="Hapus sumber"
+                 class:hidden={isDefault}
+                 on:click={() =>
+                   deleteStorageSource(
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 356d9d8e..0243839e 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -157,7 +157,7 @@
+           return;
+         }
+ 
+-        storageQuota = `${Math.round(((usage / quota) * 100 + Number.EPSILON) * 100) / 100} % used`;
++        storageQuota = `${Math.round(((usage / quota) * 100 + Number.EPSILON) * 100) / 100} % terpakai`;
+       })
+       .catch(() => {
+         // no-op

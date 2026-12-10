@@ -26,6 +26,7 @@ git apply ..\patches\ttsu-user-tab.patch   # Settings/Statistics pindah ke tab U
 git apply ..\patches\ttsu-aurora-theme.patch   # gaya aurora, gelap dan terang
 git apply ..\patches\ttsu-anki-deck.patch      # satu pilihan deck Anki untuk Reader dan Player
 git apply ..\patches\ttsu-speed-dial.patch     # tombol + (speed dial) di rak buku, tahan buku untuk memilih, urutan rak di tab User
+git apply ..\patches\ttsu-simple-settings.patch  # nama pengaturan berbahasa Indonesia, saklar On/Off, tanpa kilatan putih
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -106,13 +107,13 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   - *Otomatis*: subtitle video kalau ada, kalau tidak suara. "Kembalikan waktu asli" membatalkan.
 - Ketuk kata di subtitle (juga saat video berjalan di layar penuh): video berhenti dan popup kamus
   Yomitan muncul, tanpa memunculkan tombol kontrol. Tutup popup (ketuk di luar) → video lanjut sendiri.
-- Tombol **Tambang** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
+- Tombol **Buat kartu** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
   baris di daftar): jeda di adegan yang kamu mau, lalu ketuk. Muncul pratinjau ala Entei:
   gambar adegan (frame di layar), kalimat yang bisa diedit, rentang suara (geser ±0,25 dtk atau
   ikutkan baris sebelum/sesudah, lalu dengar dulu). Setelah itu pilih "Lengkapi kartu terakhir"
   (kartu yang baru dibuat dari popup kamus) atau "Buat kartu kalimat baru".
   Gambar dan suara diambil dari video di HP (offline).
-- Cara mining yang disarankan: ketuk kata di subtitle → "+" di popup kamus → Tambang →
+- Cara mining yang disarankan: ketuk kata di subtitle → "+" di popup kamus → Buat kartu →
   "Lengkapi kartu terakhir". Kalimat di kartu memakai baris subtitle lengkap, kata yang dicari
   tetap ditebalkan.
 - Layar penuh otomatis memutar layar ke posisi miring.

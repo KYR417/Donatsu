@@ -632,7 +632,7 @@ function updateTime() {
 }
 video.addEventListener('timeupdate', updateTime);
 
-/** The "Tambang" button shows while a line is on screen and a few seconds after it ends. */
+/** The "Buat kartu" button shows while a line is on screen and a few seconds after it ends. */
 const MINE_BUTTON_LINGER_MS = 4000;
 function updateMineButton() {
   const ms = video.currentTime * 1000 - state.offsetMs;

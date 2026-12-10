@@ -542,7 +542,7 @@ class MainActivity : ComponentActivity() {
         BottomNav.applyTheme(playerPage, palette)
         val script = AppTheme.script(appTheme.resolvedName)
         for (view in listOfNotNull(webView, playerWebView, userWebView)) {
-            if (view !== webView) view.setBackgroundColor(palette.page)
+            view.setBackgroundColor(palette.page)
             view.evaluateJavascript(script, null)
         }
     }

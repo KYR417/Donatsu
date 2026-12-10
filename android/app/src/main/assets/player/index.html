@@ -22,7 +22,7 @@
 
       <!-- Online: torrents from magnet links, played while they download (torrent.js). -->
       <section id="online" class="history online" hidden>
-        <h2>Online</h2>
+        <h2>Sedang diunduh</h2>
         <ul id="torrent-list" class="history-list"></ul>
       </section>
 
@@ -67,7 +67,7 @@
         <div id="subtitle" class="subtitle-overlay"></div>
         <!-- Mine the scene on screen (shown while a line is on screen and the controls are). -->
         <button id="stage-mine" class="stage-mine scan-disable" title="Buat kartu Anki dari adegan ini">
-          <span data-icon="squarePlus"></span><span>Tambang</span>
+          <span data-icon="squarePlus"></span><span>Buat kartu</span>
         </button>
 
         <div class="overlay-top controls-layer">
@@ -178,7 +178,7 @@
     <div id="sheet-backdrop" class="sheet-backdrop scan-disable" hidden>
       <div class="sheet" role="dialog" aria-labelledby="sheet-title">
         <div class="sheet-header">
-          <h2 id="sheet-title">Tambang adegan</h2>
+          <h2 id="sheet-title">Buat kartu dari adegan ini</h2>
           <button id="sheet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
         </div>
         <div class="mine-body">
@@ -189,7 +189,7 @@
           <div class="mine-fields">
             <label class="mine-label" for="mine-sentence">Kalimat</label>
             <textarea id="mine-sentence" rows="2" placeholder="Kalimat"></textarea>
-            <div class="mine-label">Rentang suara</div>
+            <div class="mine-label">Potongan suara</div>
             <div class="mine-range">
               <button class="mini-button" data-range="prev" title="Ikutkan baris sebelumnya">+ Sebelum</button>
               <span class="range-edge">
