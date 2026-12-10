@@ -1,0 +1,389 @@
+diff --git a/apps/web/src/app.html b/apps/web/src/app.html
+index 3a00afec..3c97bbe6 100644
+--- a/apps/web/src/app.html
++++ b/apps/web/src/app.html
+@@ -25,10 +25,12 @@
+     <link rel="mask-icon" href="%sveltekit.assets%/safari-pinned-tab.svg" color="#37474f" />
+     <!-- AnimeApp: the app sets data-animeapp-theme before anything is drawn. Paint the page
+          in the app colour from the first frame, so it never flashes ttsu's light grey while the
+-         scripts and styles load. The book page sets its own colour on <body>. -->
++         scripts and styles load. On <body>, not <html>: the book page sets its reader colour
++         inline on <body>, which
++         then wins (a colour on <html> would hide it outside the text). -->
+     <style>
+-      html[data-animeapp-theme='dark'] { background-color: #0b1020; --background-color: #0b1020; }
+-      html[data-animeapp-theme='light'] { background-color: #f5f7ff; --background-color: #f5f7ff; }
++      html[data-animeapp-theme='dark'] body { background-color: #0b1020; }
++      html[data-animeapp-theme='light'] body { background-color: #f5f7ff; }
+     </style>
+     %sveltekit.head%
+   </head>
+diff --git a/apps/web/src/lib/components/animeapp-speed-dial.svelte b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+index d533dc42..9629e991 100644
+--- a/apps/web/src/lib/components/animeapp-speed-dial.svelte
++++ b/apps/web/src/lib/components/animeapp-speed-dial.svelte
+@@ -9,56 +9,112 @@
+ </script>
+ 
+ <script lang="ts">
+-  import { faPlus } from '@fortawesome/free-solid-svg-icons';
++  import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
++  import { browser } from '$app/environment';
++  import { onDestroy } from 'svelte';
+   import Fa from 'svelte-fa';
+ 
+-  // AnimeApp: a round + button at the bottom right that fans out actions (same look as the
+-  // Player's speed dial, assets/player/speed-dial.css). Actions are listed top to bottom; the
+-  // last one sits nearest the + button.
++  // AnimeApp: a round button that fans out actions (same look as the Player's speed dial,
++  // assets/player/speed-dial.css).
++  // - placement "bottom-right" (book shelf): actions above the button, listed top to bottom,
++  //   the last one nearest the button.
++  // - placement "top-left" (while reading): actions below the button, the first one nearest.
++  // idleFade: the closed button fades out a few seconds after it was last used, so it does
++  // not distract while reading; it stays tappable.
+   export let actions: SpeedDialAction[] = [];
++  export let placement: 'bottom-right' | 'top-left' = 'bottom-right';
++  export let icon: IconDefinition = faPlus;
++  export let title = 'Tambah';
++  export let idleFade = false;
++
++  const IDLE_MS = 3000;
+ 
+   let open = false;
++  let idle = false;
++  let idleTimer = 0;
++
++  $: topLeft = placement === 'top-left';
++  $: rotates = icon === faPlus;
++  $: if (browser && idleFade) scheduleIdle(open);
++
++  function scheduleIdle(isOpen: boolean) {
++    clearTimeout(idleTimer);
++    idle = false;
++    if (!isOpen) idleTimer = window.setTimeout(() => (idle = true), IDLE_MS);
++  }
++
++  function toggle() {
++    open = !open;
++    if (idleFade) scheduleIdle(open);
++  }
++
++  function close() {
++    open = false;
++  }
+ 
+   function choose(action: SpeedDialAction) {
+     open = false;
+     action.run();
+   }
++
++  function delayIn(index: number) {
++    return (topLeft ? index : actions.length - 1 - index) * 35;
++  }
++
++  function delayOut(index: number) {
++    return (topLeft ? actions.length - 1 - index : index) * 20;
++  }
++
++  onDestroy(() => clearTimeout(idleTimer));
+ </script>
+ 
+-<div class="aa-speed-dial" class:open>
+-  <div
+-    class="aa-scrim"
+-    role="presentation"
+-    on:click={() => (open = false)}
+-    on:keyup={() => {}}
+-  />
++<div
++  class="aa-speed-dial"
++  class:open
++  class:top-left={topLeft}
++  class:idle={idle && !open}
++>
++  <div class="aa-scrim" role="presentation" on:click={close} on:keyup={() => {}} />
++  {#if topLeft}
++    <button type="button" class="aa-fab" {title} aria-expanded={open} on:click={toggle}>
++      <span class="aa-fab-icon" class:rotates>
++        <Fa icon={open && !rotates ? faXmark : icon} />
++      </span>
++    </button>
++  {/if}
+   <ul class="aa-actions">
+     {#each actions as action, index (action.label)}
+-      <li style="--delay-in: {(actions.length - 1 - index) * 35}ms; --delay-out: {index * 20}ms">
++      <li style="--delay-in: {delayIn(index)}ms; --delay-out: {delayOut(index)}ms">
+         <button type="button" on:click={() => choose(action)}>
+-          <span class="aa-label">{action.label}</span>
+-          <span class="aa-mini"><Fa icon={action.icon} /></span>
++          {#if topLeft}
++            <span class="aa-mini"><Fa icon={action.icon} /></span>
++            <span class="aa-label">{action.label}</span>
++          {:else}
++            <span class="aa-label">{action.label}</span>
++            <span class="aa-mini"><Fa icon={action.icon} /></span>
++          {/if}
+         </button>
+       </li>
+     {/each}
+   </ul>
+-  <button
+-    type="button"
+-    class="aa-fab"
+-    title="Tambah"
+-    aria-expanded={open}
+-    on:click={() => (open = !open)}
+-  >
+-    <span class="aa-fab-icon"><Fa icon={faPlus} /></span>
+-  </button>
++  {#if !topLeft}
++    <button type="button" class="aa-fab" {title} aria-expanded={open} on:click={toggle}>
++      <span class="aa-fab-icon" class:rotates>
++        <Fa icon={open && !rotates ? faXmark : icon} />
++      </span>
++    </button>
++  {/if}
+ </div>
+ 
+ <style>
+   .aa-speed-dial {
+     --sd-accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a5b4fc 55%, #c4b5fd 100%);
+     --sd-accent-ink: #0b1020;
++    --sd-accent: #93c5fd;
+     --sd-glow: rgba(139, 92, 246, 0.45);
+     --sd-surface: rgba(17, 22, 42, 0.92);
++    --sd-text: #f1f5f9;
++    --sd-border: rgba(148, 163, 184, 0.22);
+     --sd-scrim: rgba(2, 6, 23, 0.45);
+     position: fixed;
+     right: 20px;
+@@ -68,14 +124,28 @@
+     flex-direction: column;
+     align-items: flex-end;
+     gap: 14px;
++    -webkit-tap-highlight-color: transparent;
++    font-family: system-ui, sans-serif;
+   }
+   :global(html[data-animeapp-theme='light']) .aa-speed-dial {
+     --sd-accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #a855f7 100%);
+     --sd-accent-ink: #fff;
++    --sd-accent: #4f46e5;
+     --sd-glow: rgba(99, 102, 241, 0.4);
+     --sd-surface: rgba(255, 255, 255, 0.95);
++    --sd-text: #0f172a;
++    --sd-border: rgba(100, 116, 139, 0.24);
+     --sd-scrim: rgba(15, 23, 42, 0.18);
+   }
++  .aa-speed-dial.top-left {
++    right: auto;
++    bottom: auto;
++    left: 12px;
++    top: 12px;
++    align-items: flex-start;
++    gap: 12px;
++    writing-mode: horizontal-tb;
++  }
+ 
+   .aa-scrim {
+     position: fixed;
+@@ -101,6 +171,16 @@
+     gap: 12px;
+     pointer-events: none;
+   }
++  .top-left .aa-actions {
++    /* many actions on a short (landscape) screen: they continue in a second column */
++    max-height: calc(100vh - 92px);
++    flex-wrap: wrap;
++    align-content: flex-start;
++    column-gap: 20px;
++    padding: 0 0 0 4px;
++    align-items: flex-start;
++    gap: 10px;
++  }
+   .open .aa-actions {
+     pointer-events: auto;
+   }
+@@ -111,6 +191,10 @@
+     transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+     transition-delay: var(--delay-out);
+   }
++  .top-left .aa-actions li {
++    transform: translateY(-14px) scale(0.85);
++    transform-origin: left center;
++  }
+   .open .aa-actions li {
+     opacity: 1;
+     transform: none;
+@@ -131,10 +215,11 @@
+     padding: 8px 14px;
+     border-radius: 9999px;
+     background: var(--sd-surface);
+-    border: 1px solid var(--aa-border, rgba(148, 163, 184, 0.22));
+-    color: var(--aa-text, #f1f5f9);
++    border: 1px solid var(--sd-border);
++    color: var(--sd-text);
+     font-size: 15px;
+     font-weight: 500;
++    line-height: 1.3;
+     white-space: nowrap;
+     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+   }
+@@ -146,11 +231,16 @@
+     justify-content: center;
+     border-radius: 50%;
+     background: var(--sd-surface);
+-    border: 1px solid var(--aa-border, rgba(148, 163, 184, 0.22));
+-    color: var(--aa-accent, #93c5fd);
++    border: 1px solid var(--sd-border);
++    color: var(--sd-accent);
+     font-size: 20px;
+     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+   }
++  .top-left .aa-mini {
++    width: 44px;
++    height: 44px;
++    font-size: 19px;
++  }
+ 
+   .aa-fab {
+     width: 60px;
+@@ -163,7 +253,14 @@
+     color: var(--sd-accent-ink);
+     font-size: 24px;
+     box-shadow: 0 10px 26px var(--sd-glow), 0 2px 6px rgba(0, 0, 0, 0.25);
+-    transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), border-radius 0.25s ease;
++    transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), border-radius 0.25s ease,
++      opacity 0.6s ease, box-shadow 0.6s ease;
++  }
++  .top-left .aa-fab {
++    width: 48px;
++    height: 48px;
++    border-radius: 16px;
++    font-size: 21px;
+   }
+   .aa-fab:active {
+     transform: scale(0.92);
+@@ -175,12 +272,18 @@
+   .open .aa-fab {
+     border-radius: 50%;
+   }
+-  .open .aa-fab-icon {
++  .open .aa-fab-icon.rotates {
+     transform: rotate(45deg);
+   }
++  /* Not used for a while: faint, out of the way of the text, still tappable. */
++  .idle .aa-fab {
++    opacity: 0.22;
++    box-shadow: none;
++  }
+ 
+   @media (prefers-reduced-motion: reduce) {
+     .aa-actions li,
++    .aa-fab,
+     .aa-fab-icon {
+       transition-duration: 1ms !important;
+       transition-delay: 0ms !important;
+diff --git a/apps/web/src/routes/b/+page.svelte b/apps/web/src/routes/b/+page.svelte
+index 8e8b3efe..4d48ae60 100644
+--- a/apps/web/src/routes/b/+page.svelte
++++ b/apps/web/src/routes/b/+page.svelte
+@@ -24,7 +24,25 @@
+   import { browser } from '$app/environment';
+   import { page } from '$app/stores';
+   import { goto } from '$app/navigation';
+-  import { faCloudBolt, faPause, faPlay, faSpinner } from '@fortawesome/free-solid-svg-icons';
++  import {
++    faArrowsUpDown,
++    faBook,
++    faBookmark,
++    faBookOpenReader,
++    faChartLine,
++    faCloudBolt,
++    faCog,
++    faFlag,
++    faImages,
++    faList,
++    faPause,
++    faPlay,
++    faRotateLeft,
++    faSpinner
++  } from '@fortawesome/free-solid-svg-icons';
++  import AnimeAppSpeedDial, {
++    type SpeedDialAction
++  } from '$lib/components/animeapp-speed-dial.svelte';
+   import BookReader from '$lib/components/book-reader/book-reader.svelte';
+   import type {
+     AutoScroller,
+@@ -184,6 +202,56 @@
+ 
+   let showSpinner = true;
+   let showHeader = false;
++
++  // AnimeApp: the reader menu is a speed dial at the top left (no bar sliding in from the
++  // top). It fades out while you read and stays tappable.
++  $: readerMenuActions = [
++    ...($sectionData$?.length
++      ? [
++          {
++            label: 'Daftar isi',
++            icon: faList,
++            run: () => {
++              pauseTracker();
++              tocIsOpen$.next(true);
++            }
++          }
++        ]
++      : []),
++    { label: 'Pasang penanda', icon: faBookmark, run: () => bookmarkPage() },
++    ...(hasBookmarkData
++      ? [{ label: 'Kembali ke penanda', icon: faRotateLeft, run: () => scrollToBookmark() }]
++      : []),
++    ...(bookCharCount
++      ? [{ label: 'Lompat ke posisi', icon: faArrowsUpDown, run: () => handleJump() }]
++      : []),
++    {
++      label: 'Galeri gambar',
++      icon: faImages,
++      run: () => (showReaderImageGallery = true)
++    },
++    { label: 'Tandai selesai dibaca', icon: faFlag, run: () => completeBook() },
++    {
++      label: 'Statistik buku ini',
++      icon: faChartLine,
++      run: () => {
++        if ($rawBookData$) {
++          $preFilteredTitlesForStatistics$ = new Set([$rawBookData$.title]);
++        }
++        leaveReader(mergeEntries.STATISTICS.routeId, false);
++      }
++    },
++    {
++      label: 'Pengaturan',
++      icon: faCog,
++      run: () => leaveReader(mergeEntries.SETTINGS.routeId, false)
++    },
++    {
++      label: 'Kembali ke rak buku',
++      icon: faBook,
++      run: () => leaveReader(mergeEntries.MANAGE.routeId)
++    }
++  ] as SpeedDialAction[];
+   let isBookmarkScreen = false;
+   let showFooter = true;
+   let exploredCharCount = 0;
+@@ -1580,7 +1648,13 @@
+ 
+ {$collectReaderImageGallerySpoilerToggles$ ?? ''}
+ {$handleUpdateImageGalleryPictureSpoilers$ ?? ''}
+-<button class="fixed inset-x-0 top-0 z-10 h-8 w-full" on:click={() => (showHeader = true)} />
++<AnimeAppSpeedDial
++  placement="top-left"
++  icon={faBookOpenReader}
++  title="Menu buku"
++  idleFade
++  actions={readerMenuActions}
++/>
+ {#if showHeader}
+   <div
+     class="elevation-4 writing-horizontal-tb fixed inset-x-0 top-0 z-10 w-full"

@@ -28,6 +28,7 @@ git apply ..\patches\ttsu-anki-deck.patch      # satu pilihan deck Anki untuk Re
 git apply ..\patches\ttsu-speed-dial.patch     # tombol + (speed dial) di rak buku, tahan buku untuk memilih, urutan rak di tab User
 git apply ..\patches\ttsu-simple-settings.patch  # nama pengaturan berbahasa Indonesia, saklar On/Off, tanpa kilatan putih
 git apply ..\patches\ttsu-modern-settings.patch  # pengaturan berupa kartu, pilihan berupa chip
+git apply ..\patches\ttsu-reader-menu.patch     # menu buku = speed dial kiri atas yang memudar; warna buku tidak tertimpa
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
