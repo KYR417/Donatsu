@@ -52,6 +52,9 @@ class MainActivity : ComponentActivity() {
     private var pickingForPlayer = false
     private val mediaLibrary by lazy { MediaLibrary(applicationContext) }
     private val torrents by lazy { TorrentStreamer(applicationContext) }
+    /** Dark / light / follow the phone (chosen in the User tab). */
+    private val appTheme by lazy { AppTheme(applicationContext) { runOnUiThread(::applyTheme) } }
+    private lateinit var container: LinearLayout
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
     private val pickFiles =
@@ -125,11 +128,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Light status-bar icons on the black bars around the reader.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
+        applySystemBars()
 
         isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(isDebuggable)
@@ -161,7 +160,6 @@ class MainActivity : ComponentActivity() {
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
-        playerWebView.setBackgroundColor(Color.rgb(17, 24, 39))
         // Watch history: videos stay playable after the app was closed (see MediaLibrary).
         playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
         // Online: play from a magnet link while it downloads (see TorrentStreamer).
@@ -176,9 +174,8 @@ class MainActivity : ComponentActivity() {
             addView(playerPage)
         }
         bottomNav = BottomNav(this, ::showPage)
-        val container = LinearLayout(this).apply {
+        container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(bottomNav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -201,6 +198,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContentView(root)
+        applyTheme()
         updateBottomNav()
 
         // The phone's Back button: leave fullscreen; on the Player or User tab go back inside it,
@@ -240,7 +238,10 @@ class MainActivity : ComponentActivity() {
         settings.allowFileAccess = false
         settings.mediaPlaybackRequiresUserGesture = false
 
+        // Dark / light theme, for every page and frame of ours (see AppTheme).
+        addJavascriptInterface(appTheme, AppTheme.JS_NAME)
         if (hasStartScripts) {
+            WebViewCompat.addDocumentStartJavaScript(this, AppTheme.START_SCRIPT, ourOrigins)
             WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
             // Must run before any Yomitan code, in every frame of our origins.
             WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
@@ -441,7 +442,7 @@ class MainActivity : ComponentActivity() {
     /** The User tab's WebView, made on first use (saves memory until it is needed). */
     private fun userView(): WebView = userWebView
         ?: createLocalWebView(onHistoryChanged = ::onUserHistoryChanged).also {
-            it.setBackgroundColor(Color.rgb(17, 24, 39))
+            it.setBackgroundColor(appTheme.palette.page)
             it.visibility = View.GONE
             pages.addView(it)
             userWebView = it
@@ -516,6 +517,42 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    /** Status and navigation bar icons: light on the dark theme, dark on the light theme. */
+    private fun applySystemBars() {
+        if (appTheme.isDark) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            )
+        } else {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            )
+        }
+    }
+
+    /** Puts the current theme on the native bars and on every page. */
+    private fun applyTheme() {
+        val palette = appTheme.palette
+        if (fullscreenView == null) applySystemBars()
+        container.setBackgroundColor(palette.page)
+        pages.setBackgroundColor(palette.page)
+        bottomNav.applyTheme(palette)
+        BottomNav.applyTheme(playerPage, palette)
+        val script = AppTheme.script(appTheme.resolvedName)
+        for (view in listOfNotNull(webView, playerWebView, userWebView)) {
+            if (view !== webView) view.setBackgroundColor(palette.page)
+            view.evaluateJavascript(script, null)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // "Ikut perangkat": the phone switched between dark and light.
+        if (appTheme.mode == "system") applyTheme()
     }
 
     override fun onDestroy() {

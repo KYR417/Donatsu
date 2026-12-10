@@ -23,6 +23,7 @@ git apply ..\patches\ttsu-dictionary-tab.patch   # tab "Dictionary" di Settings 
 git apply ..\patches\ttsu-smooth-transitions.patch   # animasi halus saat pindah halaman
 git apply ..\patches\ttsu-animeapp-look.patch   # ikon Phosphor; rak buku, Settings, Statistics gelap
 git apply ..\patches\ttsu-user-tab.patch   # Settings/Statistics pindah ke tab User
+git apply ..\patches\ttsu-aurora-theme.patch   # gaya aurora, gelap dan terang
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -39,6 +40,20 @@ cd ..\android
 
 APK hasil build: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Tampilan: aurora, gelap / terang / ikut HP
+
+Latar gradasi aurora (biru, ungu, merah muda, hijau; diam, tanpa animasi supaya ringan) dengan
+permukaan kaca tembus pandang. Pilih tema di tab User → Tampilan aplikasi: **Gelap**, **Terang**,
+atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah mode gelap/terang).
+
+- `AppTheme.kt` menyimpan pilihan dan memberi tahu semua halaman lewat
+  `<html data-animeapp-theme="dark|light">`; bar bawah, bar atas Player, dan ikon status bar
+  ikut berganti.
+- Player, User, Tentang: `assets/player/theme.css`. Rak buku, Settings, Statistics ttsu:
+  `ttsu-aurora-theme.patch` (app.scss).
+- Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
+  Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
+
 ## Menu bawah: Player · Reader · User
 
 Tiga tab seperti jidoujisho. **User** berisi semua pengaturan (`assets/player/user.html`):
@@ -51,7 +66,7 @@ Pengaturan yang diubah di tab User langsung berlaku di Reader (lewat event `stor
 ## Player (halaman video)
 
 Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
-`android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu: tema gelap abu-abu, satu warna aksen biru muda (#93c5fd), ikon Phosphor.
+`android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu: gaya aurora (lihat Tampilan di atas), ikon Phosphor.
 
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
 - **Riwayat tontonan** di layar awal Player: video yang pernah dibuka bisa ditonton lagi tanpa

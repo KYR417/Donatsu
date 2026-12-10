@@ -1,0 +1,182 @@
+/*
+ * AnimeApp look: an aurora gradient behind glass surfaces, in dark and light.
+ * The app sets <html data-animeapp-theme="dark|light"> (AppTheme.kt); dark is the default.
+ * Loaded after player.css / user.css: it re-points their grey scale, so the pages keep using
+ * --gray-100 (text) … --gray-900 (page) and follow the theme.
+ * The same colours are in ttsu's app.scss (book shelf, Settings, Statistics).
+ */
+:root {
+  color-scheme: dark;
+  --aurora-base: #0b1020;
+  --aurora:
+    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.3), transparent 70%),
+    radial-gradient(55% 42% at 92% 6%, rgba(139, 92, 246, 0.34), transparent 70%),
+    radial-gradient(60% 45% at 0% 88%, rgba(236, 72, 153, 0.14), transparent 70%),
+    radial-gradient(75% 50% at 78% 100%, rgba(16, 185, 129, 0.18), transparent 70%);
+  --accent: #93c5fd;
+  --accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a5b4fc 55%, #c4b5fd 100%);
+  --accent-ink: #0b1020;
+  --accent-glow: rgba(139, 92, 246, 0.45);
+  --glass: rgba(30, 41, 59, 0.5);
+  --glass-strong: rgba(17, 22, 42, 0.92);
+  --glass-border: rgba(148, 163, 184, 0.18);
+  --selected-tint: rgba(147, 197, 253, 0.16);
+  --error-text: #fca5a5;
+
+  --gray-100: #f1f5f9;
+  --gray-200: #e2e8f0;
+  --gray-300: #cbd5e1;
+  --gray-400: #94a3b8;
+  --gray-500: #64748b;
+  --gray-600: rgba(148, 163, 184, 0.32);
+  --gray-700: rgba(51, 65, 85, 0.55);
+  --gray-800: rgba(30, 41, 59, 0.5);
+  --gray-900: rgba(11, 16, 32, 0.55);
+  --blue-300: var(--accent);
+}
+
+html[data-animeapp-theme='light'] {
+  color-scheme: light;
+  --aurora-base: #f5f7ff;
+  --aurora:
+    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.28), transparent 70%),
+    radial-gradient(55% 42% at 92% 6%, rgba(167, 139, 250, 0.32), transparent 70%),
+    radial-gradient(60% 45% at 0% 88%, rgba(244, 114, 182, 0.2), transparent 70%),
+    radial-gradient(75% 50% at 78% 100%, rgba(52, 211, 153, 0.2), transparent 70%);
+  --accent: #4f46e5;
+  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #a855f7 100%);
+  --accent-ink: #fff;
+  --accent-glow: rgba(99, 102, 241, 0.4);
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(100, 116, 139, 0.2);
+  --selected-tint: rgba(79, 70, 229, 0.12);
+  --error-text: #b91c1c;
+
+  --gray-100: #0f172a;
+  --gray-200: #1e293b;
+  --gray-300: #334155;
+  --gray-400: #64748b;
+  --gray-500: #94a3b8;
+  --gray-600: rgba(100, 116, 139, 0.3);
+  --gray-700: rgba(255, 255, 255, 0.72);
+  --gray-800: rgba(255, 255, 255, 0.55);
+  --gray-900: rgba(255, 255, 255, 0.7);
+}
+
+/* The video, its controls and the white card sheet keep their own fixed colours. */
+.stage,
+.sheet {
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --gray-900: #111827;
+  --blue-300: #93c5fd;
+}
+
+/* ---- Aurora background (static: no animation, nothing to redraw) ---- */
+html { background: var(--aurora-base) !important; }
+body { background: transparent !important; color: var(--gray-100); }
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--aurora);
+}
+
+/* ---- Shared controls ---- */
+.button { background: var(--glass); border-color: var(--glass-border); }
+.button:active { background: var(--gray-600); }
+.button.primary {
+  background: var(--accent-gradient);
+  border-color: transparent;
+  color: var(--accent-ink);
+  box-shadow: 0 8px 24px -10px var(--accent-glow);
+}
+.button.primary:active { filter: brightness(1.08); background: var(--accent-gradient); }
+
+.magnet-form input { background: var(--glass); border-color: var(--glass-border); }
+.magnet-form input:focus { border-color: var(--accent); }
+
+.history-detail.error { color: var(--error-text); }
+.history-menu,
+.toast {
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--gray-100);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.toast.error { background: #991b1b; border-color: transparent; color: #fff; }
+
+/* ---- Player panel: glass over the aurora ---- */
+.panel { background: var(--glass); border-color: var(--glass-border); }
+.tabs { background: transparent; border-bottom: 1px solid var(--glass-border); }
+.tab { color: var(--gray-300); }
+.tab.active { background: var(--selected-tint); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.search { background: var(--glass); border-color: var(--glass-border); }
+.line { border-bottom-color: var(--glass-border); }
+.line.active { background: var(--selected-tint); }
+.line.active .line-text { color: var(--gray-100); }
+.toggle { border-color: var(--glass-border); background: var(--glass); }
+.toggle.selected { background: var(--selected-tint); border-color: var(--accent); color: var(--gray-100); }
+.sync-quick { border-color: var(--glass-border); background: var(--glass); }
+
+/* ---- User tab and About: rows grouped on glass cards ---- */
+.user h2,
+.about h2 { color: var(--accent); }
+.user .menu,
+.about .menu {
+  margin: 0 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--glass);
+  overflow: hidden;
+}
+.about .menu { margin: 0; }
+.user .menu li + li,
+.about .menu li + li { border-top: 1px solid var(--glass-border); }
+.user .menu a:active,
+.about .menu a:active { background: var(--selected-tint); }
+.about .menu a { padding: 10px 16px; }
+.menu .icon { color: var(--accent); }
+
+/* Theme choice (User tab): three segments on one glass card. */
+.theme-choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 12px;
+  padding: 6px;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--glass);
+}
+.theme-choice button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--gray-300);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.theme-choice button[aria-pressed='true'] {
+  background: var(--accent-gradient);
+  color: var(--accent-ink);
+  font-weight: 600;
+  box-shadow: 0 6px 18px -8px var(--accent-glow);
+}
+
+/* Icon buttons outside the video (history "⋮", subtitle rows) follow the text colour. */
+.history-more,
+.line .icon-button { color: var(--gray-300); }

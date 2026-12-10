@@ -5,11 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>User</title>
     <link rel="stylesheet" href="user.css" />
+    <link rel="stylesheet" href="theme.css" />
     <script type="module" src="user.js"></script>
   </head>
   <body>
     <!-- The User tab: every setting of the app, one list. Each row opens its page in this tab. -->
     <main class="user">
+      <section id="theme-section" hidden>
+        <h2>Tampilan aplikasi</h2>
+        <div class="theme-choice" role="group" aria-label="Tema">
+          <button type="button" data-mode="dark">Gelap</button>
+          <button type="button" data-mode="light">Terang</button>
+          <button type="button" data-mode="system">Ikut HP</button>
+        </div>
+      </section>
+
       <section>
         <h2>Membaca</h2>
         <ul class="menu">

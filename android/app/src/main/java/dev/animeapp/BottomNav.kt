@@ -26,9 +26,11 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
     var selected = AppPage.READER
         private set
 
+    private var idleColor = Color.rgb(148, 163, 184)
+    private var activeColor = Color.rgb(147, 197, 253)
+
     init {
         view.orientation = LinearLayout.HORIZONTAL
-        view.setBackgroundColor(BAR_COLOR)
         view.elevation = dp(8).toFloat()
         addItem(AppPage.PLAYER, R.drawable.ic_nav_player, "Player")
         addItem(AppPage.READER, R.drawable.ic_nav_reader, "Reader")
@@ -66,18 +68,32 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
     fun select(page: AppPage) {
         selected = page
         for ((itemPage, views) in items) {
-            val color = if (itemPage == page) ACTIVE_COLOR else IDLE_COLOR
+            val color = if (itemPage == page) activeColor else idleColor
             views.first.imageTintList = ColorStateList.valueOf(color)
             views.second.setTextColor(color)
         }
     }
 
+    /** Colours of the current theme (see AppTheme). */
+    fun applyTheme(palette: AppTheme.Palette) {
+        view.setBackgroundColor(palette.bar)
+        idleColor = palette.idle
+        activeColor = palette.active
+        select(selected)
+    }
+
     companion object {
-        /** Same grey as ttsu's top bar. */
-        val BAR_COLOR = Color.rgb(55, 65, 81)
-        private val IDLE_COLOR = Color.rgb(156, 163, 175)
-        /** The app's accent (blue-300), like the selected options in the Player and Settings. */
-        private val ACTIVE_COLOR = Color.rgb(147, 197, 253)
+        private const val TOP_BAR = "animeapp-top-bar"
+        private const val TOP_LABEL = "animeapp-top-label"
+        private const val TOP_ICON = "animeapp-top-icon"
+
+        /** Colours the Player page made by [playerPage] for the current theme. */
+        fun applyTheme(playerPage: View, palette: AppTheme.Palette) {
+            playerPage.setBackgroundColor(palette.page)
+            playerPage.findViewWithTag<View>(TOP_BAR)?.setBackgroundColor(palette.bar)
+            playerPage.findViewWithTag<TextView>(TOP_LABEL)?.setTextColor(palette.text)
+            playerPage.findViewWithTag<ImageView>(TOP_ICON)?.imageTintList = ColorStateList.valueOf(palette.text)
+        }
 
         /** The Player page: a top bar with "Local media", and asbplayer ([content]) below. */
         fun playerPage(context: Context, content: View, onLocalMedia: () -> Unit): View {
@@ -87,7 +103,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
             val topBar = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundColor(BAR_COLOR)
+                tag = TOP_BAR
                 elevation = dp(4).toFloat()
                 setPadding(dp(8), 0, dp(8), 0)
             }
@@ -102,12 +118,15 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                 context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
                 setBackgroundResource(ripple.resourceId)
                 addView(
-                    ImageView(context).apply { setImageResource(R.drawable.ic_local_media) },
+                    ImageView(context).apply {
+                        setImageResource(R.drawable.ic_local_media)
+                        tag = TOP_ICON
+                    },
                     LinearLayout.LayoutParams(dp(26), dp(26)),
                 )
                 addView(TextView(context).apply {
                     text = "Local media"
-                    setTextColor(Color.WHITE)
+                    tag = TOP_LABEL
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                     setPadding(dp(10), 0, 0, 0)
                 })
@@ -117,7 +136,6 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
 
             return LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.rgb(17, 24, 39))
                 addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
                 addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             }

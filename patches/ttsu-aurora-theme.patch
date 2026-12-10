@@ -1,0 +1,114 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index c95196bf..b0b016b5 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -10,31 +10,93 @@
+   scrollbar-color: #c1c1c1 #c1c1c100;
+ }
+ 
+-/* AnimeApp: dark book shelf, Settings and Statistics, matching the Player (gray-900 page,
+-   gray-100 text, accent blue-300). ttsu's light Tailwind colours are remapped here; inline
+-   styles (theme previews) still win. */
++/* AnimeApp: book shelf, Settings and Statistics in the app's aurora look (same colours as
++   the Player, assets/player/theme.css). The app sets <html data-animeapp-theme="dark|light">;
++   dark is the default. These pages put the class animeapp-dark-ui on <body> (the name is
++   older than the light theme). ttsu's Tailwind colours are remapped; inline styles (theme
++   previews) still win. The book itself keeps the reader theme chosen in Settings. */
+ body.animeapp-dark-ui {
+-  --font-color: #f3f4f6;
+-  --background-color: #111827;
++  --aa-base: #0b1020;
++  --aa-aurora:
++    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.3), transparent 70%),
++    radial-gradient(55% 42% at 92% 6%, rgba(139, 92, 246, 0.34), transparent 70%),
++    radial-gradient(60% 45% at 0% 88%, rgba(236, 72, 153, 0.14), transparent 70%),
++    radial-gradient(75% 50% at 78% 100%, rgba(16, 185, 129, 0.18), transparent 70%);
++  --aa-accent: #93c5fd;
++  --aa-text: #f1f5f9;
++  --aa-muted: #94a3b8;
++  --aa-glass: rgba(30, 41, 59, 0.5);
++  --aa-bar: rgba(17, 22, 42, 0.78);
++  --aa-menu: rgba(17, 22, 42, 0.95);
++  --aa-border: rgba(148, 163, 184, 0.22);
++  --aa-selected: rgba(147, 197, 253, 0.16);
++  --font-color: var(--aa-text);
++  --background-color: var(--aa-base);
++  color-scheme: dark;
+   scrollbar-color: #4b5563 transparent;
+ }
+-body.animeapp-dark-ui .bg-white { background-color: #1f2937; }
+-body.animeapp-dark-ui .text-black { color: #f3f4f6; }
+-body.animeapp-dark-ui .text-gray-500 { color: #9ca3af; }
++html[data-animeapp-theme='light'] body.animeapp-dark-ui {
++  --aa-base: #f5f7ff;
++  --aa-aurora:
++    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.28), transparent 70%),
++    radial-gradient(55% 42% at 92% 6%, rgba(167, 139, 250, 0.32), transparent 70%),
++    radial-gradient(60% 45% at 0% 88%, rgba(244, 114, 182, 0.2), transparent 70%),
++    radial-gradient(75% 50% at 78% 100%, rgba(52, 211, 153, 0.2), transparent 70%);
++  --aa-accent: #4f46e5;
++  --aa-text: #0f172a;
++  --aa-muted: #64748b;
++  --aa-glass: rgba(255, 255, 255, 0.58);
++  --aa-bar: rgba(255, 255, 255, 0.8);
++  --aa-menu: rgba(255, 255, 255, 0.96);
++  --aa-border: rgba(100, 116, 139, 0.24);
++  --aa-selected: rgba(79, 70, 229, 0.12);
++  color-scheme: light;
++  scrollbar-color: #c1c1c1 transparent;
++}
++/* The aurora: a fixed layer behind the page (static, nothing to redraw while scrolling). */
++body.animeapp-dark-ui::before {
++  content: '';
++  position: fixed;
++  inset: 0;
++  z-index: -1;
++  pointer-events: none;
++  background: var(--aa-aurora);
++}
++/* Top bars and menus: glass. */
++body.animeapp-dark-ui .bg-gray-700 {
++  background-color: var(--aa-bar);
++  color: var(--aa-text);
++  -webkit-backdrop-filter: blur(16px);
++  backdrop-filter: blur(16px);
++}
++body.animeapp-dark-ui [slot='content'].bg-gray-700 { background-color: var(--aa-menu); }
++body.animeapp-dark-ui .bg-gray-700.text-white { color: var(--aa-text); }
++body.animeapp-dark-ui .bg-white { background-color: var(--aa-glass); }
++body.animeapp-dark-ui .text-black { color: var(--aa-text); }
++body.animeapp-dark-ui .text-gray-100 { color: var(--aa-text); }
++/* Active tab (Settings, Statistics) and hovered menu row: accent tint, not a black block. */
++body.animeapp-dark-ui .bg-gray-900,
++body.animeapp-dark-ui .hover\:bg-gray-900:hover { background-color: var(--aa-selected); color: var(--aa-accent); }
++body.animeapp-dark-ui .text-gray-500 { color: var(--aa-muted); }
+ body.animeapp-dark-ui .border-gray-400,
+-body.animeapp-dark-ui .border-gray-200 { border-color: #4b5563; }
++body.animeapp-dark-ui .border-gray-200 { border-color: var(--aa-border); }
+ body.animeapp-dark-ui .border-black,
+-body.animeapp-dark-ui .focus\:border-black:focus { border-color: #93c5fd; }
+-body.animeapp-dark-ui .hover\:text-black:hover { color: #fff; }
++body.animeapp-dark-ui .focus\:border-black:focus { border-color: var(--aa-accent); }
++body.animeapp-dark-ui .hover\:text-black:hover { color: var(--aa-text); }
+ body.animeapp-dark-ui .text-blue-700,
+-body.animeapp-dark-ui .hover\:text-blue-700:hover { color: #93c5fd; }
+-/* Selected option: tinted with the accent, like the Player's toggles. */
+-body.animeapp-dark-ui button.border-blue-300.bg-gray-700 { background-color: rgba(147, 197, 253, 0.16); }
++body.animeapp-dark-ui .hover\:text-blue-700:hover { color: var(--aa-accent); }
++/* Selected option: tinted with the accent. */
++body.animeapp-dark-ui button.border-blue-300 { border-color: var(--aa-accent); }
++body.animeapp-dark-ui button.border-blue-300.bg-gray-700 {
++  background-color: var(--aa-selected);
++  -webkit-backdrop-filter: none;
++  backdrop-filter: none;
++}
+ body.animeapp-dark-ui input,
+ body.animeapp-dark-ui select,
+ body.animeapp-dark-ui textarea { color: inherit; background-color: transparent; }
+-body.animeapp-dark-ui input::placeholder { color: #6b7280; }
+-body.animeapp-dark-ui option { background-color: #1f2937; }
++body.animeapp-dark-ui input::placeholder { color: var(--aa-muted); }
++body.animeapp-dark-ui option { background-color: var(--aa-base); color: var(--aa-text); }
+ 
+ .book-cover {
+   overflow-clip-margin: unset;

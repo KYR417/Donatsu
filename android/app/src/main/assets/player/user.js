@@ -29,3 +29,23 @@ for (const el of document.querySelectorAll('#version-line, .version')) {
 }
 const about = document.getElementById('about-link');
 if (about && version) about.href = `about.html?v=${encodeURIComponent(version)}`;
+
+// App theme (User tab): dark, light, or follow the phone. Saved by the app (AppTheme.kt),
+// which also recolours every page and the bars.
+const themeBridge = window.AnimeAppTheme;
+const themeSection = document.getElementById('theme-section');
+if (themeBridge && themeSection) {
+  themeSection.hidden = false;
+  const buttons = themeSection.querySelectorAll('button[data-mode]');
+  const show = () => {
+    const mode = themeBridge.mode();
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      themeBridge.set(button.dataset.mode);
+      show();
+    });
+  }
+  show();
+}
