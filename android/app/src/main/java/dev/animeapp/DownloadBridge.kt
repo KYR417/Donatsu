@@ -20,7 +20,7 @@ import java.io.OutputStream
  * Methods marked @JavascriptInterface are called from the WebView's JavaScript
  * on a background thread, one at a time.
  */
-class DownloadBridge(private val context: Context) {
+class DownloadBridge(private val context: Context, private val language: AppLanguage) {
 
     companion object {
         const val JS_NAME = "AnimeAppBridge"
@@ -76,7 +76,7 @@ class DownloadBridge(private val context: Context) {
             file.stream.close()
             val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
             context.contentResolver.update(file.uri, values, null, null)
-            toast("Tersimpan: Download/$FOLDER/${file.name}")
+            toast(language.pick("Tersimpan", "Saved") + ": Download/$FOLDER/${file.name}")
         } catch (e: Exception) {
             context.contentResolver.delete(file.uri, null, null)
             fail("finishDownload", e)
@@ -89,13 +89,13 @@ class DownloadBridge(private val context: Context) {
         runCatching { file.stream.close() }
         runCatching { context.contentResolver.delete(file.uri, null, null) }
         Log.w(TAG, "Download cancelled: $reason")
-        toast("Gagal menyimpan file")
+        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
     }
 
     @JavascriptInterface
     fun reportError(message: String) {
         Log.w(TAG, "Download error: $message")
-        toast("Gagal menyimpan file")
+        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
     }
 
     private fun sanitize(fileName: String): String {
@@ -105,7 +105,7 @@ class DownloadBridge(private val context: Context) {
 
     private fun fail(where: String, e: Exception) {
         Log.e(TAG, "$where failed", e)
-        toast("Gagal menyimpan file")
+        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
     }
 
     private fun toast(text: String) {

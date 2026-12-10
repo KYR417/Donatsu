@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val mediaLibrary by lazy { MediaLibrary(applicationContext) }
     private val torrents by lazy { TorrentStreamer(applicationContext) }
     /** Dark / light / follow the phone (chosen in the User tab). */
+    private val appLanguage by lazy { AppLanguage(applicationContext) { runOnUiThread(::applyLanguage) } }
     private val appTheme by lazy { AppTheme(applicationContext) { runOnUiThread(::applyTheme) } }
     private lateinit var container: LinearLayout
 
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var ourOrigins: Set<String>
     private lateinit var downloadsScript: String
     private lateinit var yomitanShim: String
+    private lateinit var i18nScript: String
     private var hasStartScripts = false
     private var isDebuggable = false
 
@@ -147,6 +149,7 @@ class MainActivity : ComponentActivity() {
         ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin, playerServer.origin)
 
         downloadsScript = readAsset("animeapp/downloads.js")
+        i18nScript = readAsset("animeapp/i18n.js")
         // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
         yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
@@ -157,7 +160,7 @@ class MainActivity : ComponentActivity() {
 
         webView = createLocalWebView(onHistoryChanged = ::onReaderHistoryChanged)
         // Export / backup files from ttsu are saved through this bridge.
-        webView.addJavascriptInterface(DownloadBridge(applicationContext), DownloadBridge.JS_NAME)
+        webView.addJavascriptInterface(DownloadBridge(applicationContext, appLanguage), DownloadBridge.JS_NAME)
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
@@ -241,8 +244,11 @@ class MainActivity : ComponentActivity() {
 
         // Dark / light theme, for every page and frame of ours (see AppTheme).
         addJavascriptInterface(appTheme, AppTheme.JS_NAME)
+        // Indonesian / English (see AppLanguage).
+        addJavascriptInterface(appLanguage, AppLanguage.JS_NAME)
         if (hasStartScripts) {
             WebViewCompat.addDocumentStartJavaScript(this, AppTheme.START_SCRIPT, ourOrigins)
+            WebViewCompat.addDocumentStartJavaScript(this, i18nScript, ourOrigins)
             WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
             // Must run before any Yomitan code, in every frame of our origins.
             WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
@@ -545,6 +551,12 @@ class MainActivity : ComponentActivity() {
             view.setBackgroundColor(palette.page)
             view.evaluateJavascript(script, null)
         }
+    }
+
+    /** Switches every page to the language chosen in the User tab. */
+    private fun applyLanguage() {
+        val script = AppLanguage.script(appLanguage.current)
+        for (view in listOfNotNull(webView, playerWebView, userWebView)) view.evaluateJavascript(script, null)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {

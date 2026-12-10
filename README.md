@@ -73,6 +73,10 @@ atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah mode gelap/terang).
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
+**Bahasa:** pilih **Indonesia** atau **English** di tab User → Bahasa; semua halaman langsung
+berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi daftar terjemahan.
+Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu.
+
 ## Menu bawah: Player · Reader · User
 
 Tiga tab seperti jidoujisho. **User** berisi semua pengaturan (`assets/player/user.html`):

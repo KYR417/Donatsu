@@ -30,6 +30,26 @@ for (const el of document.querySelectorAll('#version-line, .version')) {
 const about = document.getElementById('about-link');
 if (about && version) about.href = `about.html?v=${encodeURIComponent(version)}`;
 
+// App language (User tab): Indonesian or English. Saved by the app (AppLanguage.kt), which
+// also switches every page (assets/animeapp/i18n.js).
+const languageBridge = window.AnimeAppLanguage;
+const languageSection = document.getElementById('language-section');
+if (languageBridge && languageSection) {
+  languageSection.hidden = false;
+  const buttons = languageSection.querySelectorAll('button[data-language]');
+  const show = () => {
+    const language = languageBridge.get();
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.language === language));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      languageBridge.set(button.dataset.language);
+      show();
+    });
+  }
+  show();
+}
+
 // App theme (User tab): dark, light, or follow the phone. Saved by the app (AppTheme.kt),
 // which also recolours every page and the bars.
 const themeBridge = window.AnimeAppTheme;
