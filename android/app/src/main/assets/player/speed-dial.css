@@ -1,10 +1,9 @@
 /* Room for the app's floating button (native, FloatingDial.kt), and the magnet link sheet. */
 /* Room at the end of the list so the + never covers the last item. */
-.panel .adjust-body { padding-bottom: 104px; }
 .lines { padding-bottom: 90px; }
 body.has-history .start { padding-bottom: 104px; }
 
-/* Magnet link sheet (themed, unlike the white card sheet). */
+/* Magnet link sheet . */
 .magnet-sheet {
   width: min(560px, 100%);
   background: var(--glass-strong);

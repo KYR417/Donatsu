@@ -1,6 +1,6 @@
 /*
- * AnimeApp look: Discord's colours, in dark and light: flat greys, blurple (#5865f2) for what
- * is chosen. The app sets <html data-animeapp-theme="dark|light"> (AppTheme.kt); dark is the
+ * AnimeApp look: Discord's colours, in dark and light: flat greys, and one accent colour
+ * (blurple, unless another is chosen in Setelan). The app sets <html data-animeapp-theme="dark|light"> (AppTheme.kt); dark is the
  * default. Loaded after player.css / user.css: it re-points their grey scale, so the pages
  * keep using --gray-100 (text) … --gray-900 (page) and follow the theme.
  * The same colours are in ttsu's app.scss (book shelf, Settings, Statistics).
@@ -8,9 +8,14 @@
 :root {
   color-scheme: dark;
   --page: #313338;
-  --accent: #949cf7; /* blurple light enough for text and lines */
-  --accent-fill: #5865f2;
-  --accent-ink: #fff;
+  /* The two colours chosen in Setelan; the app puts --user-* on <html> (AppTheme.kt). */
+  --accent-fill: var(--user-accent, #5865f2);
+  --accent-ink: var(--user-ink, #fff);
+  --seek: var(--user-seek, var(--accent-fill));
+  --accent: color-mix(in srgb, var(--accent-fill) 60%, white); /* light enough for text and lines */
+  --sheet: #2b2d31;
+  --field: #1e1f22;
+  --button: #4e5058;
   --glass: #2b2d31; /* cards */
   --glass-strong: #111214; /* menus and messages */
   --glass-border: rgba(255, 255, 255, 0.07);
@@ -32,7 +37,10 @@
 html[data-animeapp-theme='light'] {
   color-scheme: light;
   --page: #fff;
-  --accent: #4752c4;
+  --accent: color-mix(in srgb, var(--accent-fill) 80%, black);
+  --sheet: #fff;
+  --field: #f2f3f5;
+  --button: #e3e5e8;
   --glass: #f2f3f5;
   --glass-strong: #fff;
   --glass-border: rgba(6, 6, 7, 0.1);
@@ -50,9 +58,8 @@ html[data-animeapp-theme='light'] {
   --gray-900: #fff;
 }
 
-/* The video, its controls and the white card sheet keep their own fixed colours. */
-.stage,
-.sheet {
+/* The video and its controls keep their own fixed colours. */
+.stage {
   --gray-100: #f3f4f6;
   --gray-200: #e5e7eb;
   --gray-300: #d1d5db;
@@ -62,7 +69,7 @@ html[data-animeapp-theme='light'] {
   --gray-700: #374151;
   --gray-800: #1f2937;
   --gray-900: #111827;
-  --blue-300: #949cf7;
+  --blue-300: var(--accent);
 }
 
 html { background: var(--page) !important; }
@@ -95,9 +102,6 @@ body { background: transparent !important; color: var(--gray-100); }
 html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebedef; --panel-border: rgba(6, 6, 7, 0.1); }
 .panel { background: var(--panel); }
 .panel .icon-button.dark { color: var(--gray-100); }
-.toggle { border-color: var(--glass-border); background: var(--glass); }
-.toggle.selected { background: var(--selected-tint); border-color: var(--accent); color: var(--gray-100); }
-
 /* ---- User tab and About: rows grouped on cards ---- */
 .user .menu,
 .about .menu {
@@ -159,3 +163,26 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebed
 
 /* Language: two choices instead of three. */
 .theme-choice.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Colours (User tab): the app's and the time bar's. */
+.color-card { padding: 0 16px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--glass); }
+.color-row { padding: 14px 0; }
+.color-row + .color-row { border-top: 1px solid var(--glass-border); }
+.color-row h3 { margin: 0 0 12px; font-size: 16px; line-height: 22px; font-weight: 500; }
+.swatches { display: grid; grid-template-columns: repeat(5, 38px); justify-content: space-between; gap: 14px 10px; }
+@media (min-width: 560px) { .swatches { grid-template-columns: repeat(10, 38px); } }
+.swatch { position: relative; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--c); cursor: pointer; transition: transform 0.16s; }
+.swatch:active { transform: scale(0.88); }
+.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--glass), 0 0 0 5px var(--gray-100); }
+.swatch.mix { background: conic-gradient(#ed4245, #f0b232, #23a55a, #1f8bff, #9b59b6, #ed4245); }
+.swatch.mix[aria-pressed='true']::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--c); }
+.color-same { display: block; min-height: 38px; margin-bottom: 14px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--button); color: var(--gray-100); font: inherit; font-size: 14px; }
+.color-same[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); font-weight: 600; }
+.color-mix { margin-top: 14px; }
+.color-mix label { display: block; font-size: 13px; line-height: 18px; color: var(--gray-400); }
+.color-mix .steps.hue { --rail: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.color-mix .steps.hue .steps-rail::after { display: none; }
+/* What the time bar will look like. */
+.seek-sample { position: relative; height: 16px; margin: 0 0 16px; }
+.seek-sample::before { content: ''; position: absolute; inset: 6px 0; border-radius: 2px; background: linear-gradient(to right, var(--seek) 60%, var(--gray-600) 0); }
+.seek-sample::after { content: ''; position: absolute; left: calc(60% - 8px); width: 16px; height: 16px; border-radius: 50%; background: var(--seek); }

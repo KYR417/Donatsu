@@ -163,7 +163,7 @@ class FloatingDial(
 
     fun applyTheme(palette: AppTheme.Palette) {
         dark = palette.dark
-        fab.applyTheme()
+        fab.applyTheme(palette)
         scrim.setBackgroundColor(if (dark) Color.argb(150, 0, 0, 0) else Color.argb(60, 0, 0, 0))
     }
 
@@ -291,7 +291,7 @@ class FloatingDial(
     private fun row(item: Item, index: Int): View {
         val surface = if (dark) Color.rgb(43, 45, 49) else Color.WHITE
         val border = if (dark) Color.argb(22, 255, 255, 255) else Color.argb(26, 6, 6, 7)
-        val accent = if (dark) Color.rgb(219, 222, 225) else Color.rgb(71, 82, 196)
+        val accent = if (dark) Color.rgb(219, 222, 225) else Color.rgb(78, 80, 88)
         fun pill(radius: Int) = GradientDrawable().apply {
             cornerRadius = dp(radius).toFloat()
             setColor(surface)
@@ -383,9 +383,9 @@ class FloatingDial(
 
         private fun radius() = dp(16) + (width / 2f - dp(16)) * opened
 
-        fun applyTheme() {
-            ink.color = Color.WHITE
-            fill.color = AppTheme.ACCENT
+        fun applyTheme(palette: AppTheme.Palette) {
+            ink.color = palette.active // what is on the app's colour
+            fill.color = palette.accent
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 outlineSpotShadowColor = Color.BLACK
                 outlineAmbientShadowColor = Color.BLACK

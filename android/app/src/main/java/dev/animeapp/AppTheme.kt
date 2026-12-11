@@ -16,20 +16,27 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
 
     companion object {
         const val JS_NAME = "AnimeAppTheme"
-        /** Discord's blurple: what is chosen, and the floating button. */
-        val ACCENT = Color.rgb(88, 101, 242)
+        /** The app's colour until another is chosen: Discord's blurple. */
+        private const val ACCENT = "#5865f2"
+        private val HEX = Regex("#[0-9a-f]{6}")
 
         private val MODES = setOf("system", "dark", "light")
 
+        /** The chosen colours as CSS variables on <html> (see theme.css). */
+        private const val COLORS_SCRIPT =
+            "(function(){try{var s=document.documentElement.style,c=JSON.parse(window.AnimeAppTheme.colors());" +
+                "s.setProperty('--user-accent',c.accent);s.setProperty('--user-ink',c.ink);" +
+                "if(c.seek)s.setProperty('--user-seek',c.seek);else s.removeProperty('--user-seek');}catch(e){}})();"
+
         /** Sets the theme on a page already loaded (the start script covers new pages). */
         fun script(resolved: String) =
-            "document.documentElement.dataset.animeappTheme='$resolved';" +
+            "document.documentElement.dataset.animeappTheme='$resolved';" + COLORS_SCRIPT +
                 "window.dispatchEvent(new Event('animeapp-theme'));"
 
         /** At document start, in every frame: the theme before anything is drawn. */
         const val START_SCRIPT =
             "(function(){try{var t=window.AnimeAppTheme&&window.AnimeAppTheme.resolved();" +
-                "document.documentElement.dataset.animeappTheme=t||'dark';}catch(e){}})();"
+                "document.documentElement.dataset.animeappTheme=t||'dark';}catch(e){}})();" + COLORS_SCRIPT
     }
 
     /** Native colours for one theme (the web pages use matching CSS). */
@@ -39,6 +46,7 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
         val bar: Int,
         val idle: Int,
         val active: Int,
+        val accent: Int,
         val text: Int,
     )
 
@@ -47,6 +55,18 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
     /** "system", "dark" or "light". */
     var mode: String = prefs.getString("theme", "system").takeIf { it in MODES } ?: "system"
         private set
+
+    /** The app's colour, "#rrggbb": what is chosen, the floating button. */
+    @Volatile
+    private var accent: String = prefs.getString("accent", null)?.takeIf(HEX::matches) ?: ACCENT
+
+    /** The colour of the video's time bar; "" is the app's colour. */
+    @Volatile
+    private var seek: String = prefs.getString("seek", null)?.takeIf(HEX::matches) ?: ""
+
+    /** Text and icons on the app's colour: white, or dark on a light colour. */
+    private val ink: Int
+        get() = if (Color.luminance(Color.parseColor(accent)) > 0.42f) Color.rgb(30, 31, 34) else Color.WHITE
 
     val isDark: Boolean
         get() = when (mode) {
@@ -65,7 +85,8 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
                 page = Color.rgb(49, 51, 56),
                 bar = Color.rgb(30, 31, 34),
                 idle = Color.rgb(163, 168, 177),
-                active = Color.WHITE,
+                active = ink,
+                accent = Color.parseColor(accent),
                 text = Color.rgb(242, 243, 245),
             )
         } else {
@@ -74,7 +95,8 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
                 page = Color.rgb(255, 255, 255),
                 bar = Color.rgb(242, 243, 245),
                 idle = Color.rgb(92, 94, 102),
-                active = Color.WHITE,
+                active = ink,
+                accent = Color.parseColor(accent),
                 text = Color.rgb(30, 31, 34),
             )
         }
@@ -86,6 +108,21 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
 
     @JavascriptInterface
     fun resolved(): String = resolvedName
+
+    /** The colours for the pages. */
+    @JavascriptInterface
+    fun colors(): String =
+        """{"accent":"$accent","seek":"$seek","ink":"${String.format("#%06x", ink and 0xFFFFFF)}"}"""
+
+    /** Chooses the app's colour and the time bar's ("" = the app's). */
+    @JavascriptInterface
+    fun setColors(newAccent: String, newSeek: String) {
+        if (!HEX.matches(newAccent) || (newSeek != "" && !HEX.matches(newSeek))) return
+        accent = newAccent
+        seek = newSeek
+        prefs.edit().putString("accent", accent).putString("seek", seek).apply()
+        onChange()
+    }
 
     /** Chooses the theme: "system", "dark" or "light". */
     @JavascriptInterface

@@ -1,0 +1,54 @@
+/* Slider with steps (steps.js). */
+.steps { position: relative; flex: 1; min-width: 0; }
+.steps input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  background: none;
+  outline: 0;
+  touch-action: pan-y;
+}
+.steps input::-webkit-slider-runnable-track { background: none; }
+.steps input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s;
+}
+.steps input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.steps input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+/* The rail runs from the middle of the knob at one end to its middle at the other. */
+.steps-rail { position: absolute; top: 15px; left: 11px; right: 11px; height: 6px; }
+.steps-rail::before,
+.steps-rail::after { content: ''; position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.steps-rail::before { left: -8px; right: -8px; background: var(--rail, var(--gray-600)); }
+.steps-rail::after { left: calc(var(--from) * 100%); width: calc((var(--to) - var(--from)) * 100%); background: var(--accent-fill); }
+.steps-rail i { position: absolute; z-index: 1; top: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--gray-400); }
+.steps-rail i.on { background: var(--accent-ink); }
+.steps-names { position: relative; height: 26px; margin: 0 11px; }
+.steps-names button {
+  position: absolute;
+  top: 0;
+  padding: 3px 6px;
+  transform: translateX(-50%);
+  border: 0;
+  background: none;
+  color: var(--gray-400);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.steps-names button.first { transform: none; margin-left: -11px; padding-left: 2px; }
+.steps-names button.last { left: auto !important; right: -11px; transform: none; padding-right: 2px; }
+.steps-names button.on { color: var(--gray-100); font-weight: 600; }

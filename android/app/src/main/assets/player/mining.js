@@ -2,8 +2,8 @@
 // sent to AnkiDroid through the app's bridge (window.animeappAnkiInvoke, from yomitan-shim.js).
 
 const PICTURE_MAX_WIDTH = 960;
-const AUDIO_PAD_BEFORE = 0.15; // seconds of audio kept before/after the line
-const AUDIO_PAD_AFTER = 0.25;
+export const AUDIO_PAD_BEFORE = 0.15; // seconds of audio kept before/after the line
+export const AUDIO_PAD_AFTER = 0.25;
 const AUDIO_RATE = 24000; // mono WAV, plenty for speech
 
 export function hasAnkiBridge() {
@@ -129,14 +129,16 @@ function resample(chunks, fromRate, toRate) {
 }
 
 /**
- * Plays [start, end] of a hidden copy of the video into Web Audio (not the speakers) and
- * records it. Takes as long as the line itself. `audioContext` must be made during the tap.
+ * Plays [start, end] of a hidden copy of the video into Web Audio (not the speakers) and hands
+ * over the sound piece by piece: onChunk(mono samples, rate, time in s of the first piece).
+ * Takes as long as the stretch itself. `audioContext` must be made during the tap.
  */
-async function recordAudio(video, audioContext, start, end, onProgress, signal) {
+async function recordAudio(video, audioContext, start, end, onChunk, signal) {
   const source = audioContext.createMediaElementSource(video);
   const recorder = audioContext.createScriptProcessor(4096, 2, 1);
-  const chunks = [];
   let recording = false;
+  let heard = false;
+  let from = start;
   recorder.onaudioprocess = (event) => {
     if (!recording) return;
     const input = event.inputBuffer;
@@ -144,7 +146,8 @@ async function recordAudio(video, audioContext, start, end, onProgress, signal) 
     const right = input.numberOfChannels > 1 ? input.getChannelData(1) : left;
     const mono = new Float32Array(left.length);
     for (let i = 0; i < left.length; i++) mono[i] = (left[i] + right[i]) / 2;
-    chunks.push(mono);
+    heard = true;
+    onChunk(mono, audioContext.sampleRate, from);
   };
   source.connect(recorder);
   recorder.connect(audioContext.destination); // silent: nothing is written to the output
@@ -156,10 +159,10 @@ async function recordAudio(video, audioContext, start, end, onProgress, signal) 
     const playing = once(video, 'playing');
     await video.play();
     await playing;
+    from = video.currentTime;
     recording = true;
     await new Promise((resolve) => {
       const tick = () => {
-        onProgress?.(Math.min(1, (video.currentTime - start) / (end - start)));
         if (video.currentTime >= end || video.ended || video.paused || signal?.aborted) resolve();
         else setTimeout(tick, 30);
       };
@@ -172,8 +175,7 @@ async function recordAudio(video, audioContext, start, end, onProgress, signal) 
     recorder.disconnect();
   }
   if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
-  if (chunks.length === 0) throw new Error('Suara tidak terekam.');
-  return encodeWav(resample(chunks, audioContext.sampleRate, AUDIO_RATE), AUDIO_RATE);
+  if (!heard) throw new Error('Suara tidak terekam.');
 }
 
 /** Runs `use` with a hidden copy of the video (so the one on screen is not disturbed). */
@@ -209,14 +211,27 @@ export async function capturePicture({ mainVideo, src, startMs, endMs }) {
   });
 }
 
-/** WAV audio of [startMs, endMs] (with a little padding). Takes as long as the clip itself. */
-export async function recordClip({ src, startMs, endMs, audioContext, onProgress, signal }) {
+/** Records the sound of [startMs, endMs]; see recordAudio for onChunk. */
+export async function recordStretch({ src, startMs, endMs, audioContext, onChunk, signal }) {
   return withCopy(src, (copy) => {
-    const end = endMs / 1000 + AUDIO_PAD_AFTER;
-    const clipEnd = Number.isFinite(copy.duration) ? Math.min(copy.duration, end) : end;
-    const clipStart = Math.max(0, startMs / 1000 - AUDIO_PAD_BEFORE);
-    return recordAudio(copy, audioContext, clipStart, clipEnd, onProgress, signal);
+    const end = endMs / 1000;
+    const stop = Number.isFinite(copy.duration) ? Math.min(copy.duration, end) : end;
+    return recordAudio(copy, audioContext, Math.max(0, startMs / 1000), stop, onChunk, signal);
   });
+}
+
+/** WAV of [start, end] (s) out of recorded chunks that begin at `from` (s). */
+export function cutWav(chunks, rate, from, start, end) {
+  const first = Math.max(0, Math.round((start - from) * rate));
+  const last = Math.max(first, Math.round((end - from) * rate));
+  const pieces = [];
+  let offset = 0;
+  for (const chunk of chunks) {
+    const piece = chunk.subarray(Math.max(0, first - offset), Math.max(0, last - offset));
+    if (piece.length > 0) pieces.push(piece);
+    offset += chunk.length;
+  }
+  return encodeWav(resample(pieces, rate, AUDIO_RATE), AUDIO_RATE);
 }
 
 // ---------------------------------------------------------------------------

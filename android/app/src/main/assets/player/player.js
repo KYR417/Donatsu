@@ -18,7 +18,18 @@ import {
   updateEntry,
 } from './library.js';
 import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
-import { addSentenceNote, capturePicture, completeNote, hasAnkiBridge, lastAddedNote, recordClip } from './mining.js';
+import {
+  addSentenceNote,
+  AUDIO_PAD_AFTER,
+  AUDIO_PAD_BEFORE,
+  capturePicture,
+  completeNote,
+  cutWav,
+  hasAnkiBridge,
+  lastAddedNote,
+  recordStretch,
+} from './mining.js';
+import { stepSlider } from './steps.js';
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -730,20 +741,26 @@ video.addEventListener('playing', startFrames);
 video.addEventListener('seeked', () => state.cues.length > 0 && updateSubtitles());
 video.addEventListener('timeupdate', () => video.paused && state.cues.length > 0 && updateSubtitles());
 
+const speedRange = $('#speed-range');
+const drawSpeed = stepSlider(
+  speedRange,
+  [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => ({ value, label: value % 0.5 === 0 ? `${String(value).replace('.', ',')}x` : '' })),
+);
+
 function applySpeed(speed) {
   settings.speed = speed;
   video.playbackRate = speed;
   $('#speed-button').textContent = `${String(speed).replace('.', ',')}x`;
-  for (const b of document.querySelectorAll('[data-speed]')) b.classList.toggle('selected', Number(b.dataset.speed) === speed);
+  $('#speed-value').textContent = `${String(speed).replace('.', ',')}x`;
+  speedRange.value = String(speed);
+  drawSpeed();
   saveSettings();
 }
 $('#speed-button').addEventListener('click', () => {
   applySpeed(SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length]);
   showControls();
 });
-for (const b of document.querySelectorAll('[data-speed]')) {
-  b.addEventListener('click', () => applySpeed(Number(b.dataset.speed)));
-}
+speedRange.addEventListener('input', () => applySpeed(Number(speedRange.value)));
 
 function applySubtitlesVisible(visible) {
   settings.subtitles = visible;
@@ -773,6 +790,8 @@ const SIZE_MIN = 14;
 const SIZE_MAX = 60;
 const OLD_SIZES = { s: 20, m: 26, l: 34 }; // settings saved by older versions
 
+const drawSize = stepSlider($('#size-range'));
+
 function applySize(size) {
   size = Math.round(Number(OLD_SIZES[size] ?? size) || 26);
   size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, size));
@@ -780,6 +799,7 @@ function applySize(size) {
   body.style.setProperty('--subtitle-size', `${size}px`);
   body.style.setProperty('--subtitle-size-chosen', `${size}px`);
   $('#size-range').value = String(size);
+  drawSize();
   $('#size-value').textContent = `${size} px`;
   saveSettings();
 }
@@ -788,14 +808,27 @@ for (const b of document.querySelectorAll('[data-size-step]')) {
   b.addEventListener('click', () => applySize(settings.size + Number(b.dataset.sizeStep)));
 }
 
+const BACKGROUNDS = ['none', 'light', 'dark'];
+const backgroundRange = $('#background-range');
+const drawBackground = stepSlider(backgroundRange, ['Tanpa latar', 'Tipis', 'Gelap'].map((label, value) => ({ value, label })));
+
 function applySubtitleBackground(kind) {
-  settings.subtitleBg = ['dark', 'light', 'none'].includes(kind) ? kind : 'dark';
+  settings.subtitleBg = BACKGROUNDS.includes(kind) ? kind : 'dark';
   body.classList.remove('subtitle-bg-dark', 'subtitle-bg-light', 'subtitle-bg-none');
   body.classList.add(`subtitle-bg-${settings.subtitleBg}`);
-  for (const b of document.querySelectorAll('[data-subtitle-bg]')) b.classList.toggle('selected', b.dataset.subtitleBg === settings.subtitleBg);
+  backgroundRange.value = String(BACKGROUNDS.indexOf(settings.subtitleBg));
+  drawBackground();
   saveSettings();
 }
-for (const b of document.querySelectorAll('[data-subtitle-bg]')) b.addEventListener('click', () => applySubtitleBackground(b.dataset.subtitleBg));
+backgroundRange.addEventListener('input', () => applySubtitleBackground(BACKGROUNDS[backgroundRange.value]));
+
+// A dot per second. The buttons beside it also go past its ends.
+const offsetRange = $('#offset-range');
+const drawOffset = stepSlider(
+  offsetRange,
+  Array.from({ length: 11 }, (_, i) => ({ value: (i - 5) * 1000, label: { 0: '−5', 5: '0', 10: '+5' }[i] })),
+  { from: 0 },
+);
 
 function applyOffset(ms) {
   const changed = Math.round(ms) !== state.offsetMs;
@@ -803,8 +836,12 @@ function applyOffset(ms) {
   if (changed && state.historyId) void updateEntry(state.historyId, { offsetMs: state.offsetMs });
   const seconds = (state.offsetMs / 1000).toFixed(1).replace('.', ',');
   $('#offset-value').textContent = `${state.offsetMs > 0 ? '+' : ''}${seconds} dtk`;
+  offsetRange.value = String(state.offsetMs);
+  drawOffset();
+  $('#offset-reset').hidden = state.offsetMs === 0;
   updateSubtitles(true);
 }
+offsetRange.addEventListener('input', () => applyOffset(Number(offsetRange.value)));
 for (const b of document.querySelectorAll('[data-offset]')) {
   b.addEventListener('click', () => applyOffset(state.offsetMs + Number(b.dataset.offset)));
 }
@@ -821,13 +858,18 @@ const SYNC_HINTS = {
   audio: 'Cocokkan dengan suara orang bicara di video. Lebih lama, kurang tepat saat ada lagu.',
 };
 
+const SYNC_MODES = ['auto', 'subtitle', 'audio'];
+const syncRange = $('#sync-range');
+const drawSync = stepSlider(syncRange, ['Otomatis', 'Subtitle video', 'Suara'].map((label, value) => ({ value, label })));
+
 function applySyncMode(mode) {
   settings.syncMode = SYNC_HINTS[mode] ? mode : 'auto';
-  for (const b of document.querySelectorAll('[data-sync-mode]')) b.classList.toggle('selected', b.dataset.syncMode === settings.syncMode);
+  syncRange.value = String(SYNC_MODES.indexOf(settings.syncMode));
+  drawSync();
   $('#sync-hint').textContent = SYNC_HINTS[settings.syncMode] + (state.syncSourceNote ? ` ${state.syncSourceNote}` : '');
   saveSettings();
 }
-for (const b of document.querySelectorAll('[data-sync-mode]')) b.addEventListener('click', () => applySyncMode(b.dataset.syncMode));
+syncRange.addEventListener('input', () => applySyncMode(SYNC_MODES[syncRange.value]));
 
 async function describeSyncSource() {
   const file = state.videoFile;
@@ -981,7 +1023,9 @@ $('#search-close').addEventListener('click', closeSearch);
 // Mining: make an Anki card from a scene (picture + sentence + audio), Entei-style preview
 // ---------------------------------------------------------------------------
 
-const RANGE_STEP_MS = 250;
+const CLIP_ROOM_MS = 1500; // also recorded before and after the line, to drag the ends into
+const CLIP_SHORTEST_MS = 300;
+const PEAK_SECONDS = 0.02; // the drawn sound: loudest sample in every 20 ms
 const sheet = $('#sheet-backdrop');
 const preview = new Audio();
 let sheetBusy = false;
@@ -992,11 +1036,12 @@ const mine = {
   startMs: 0,
   endMs: 0,
   picture: null,
-  audio: null,
   audioUrl: null,
   pictureReady: null,
-  recording: null, // promise of the audio being recorded
-  waiting: false, // range changed, recording not started yet
+  room: { start: 0, end: 1 }, // what is recorded and shown (ms): the clip and CLIP_ROOM_MS around it
+  track: null, // the recording so far: { chunks, rate, from (s), length (samples), peaks }
+  done: false, // recording ended
+  error: '',
   abort: null,
   audioContext: null,
   recordTimer: 0,
@@ -1008,6 +1053,7 @@ function closeSheet() {
   mine.abort?.abort();
   clearTimeout(mine.recordTimer);
   preview.pause();
+  mine.track = null;
 }
 $('#sheet-close').addEventListener('click', closeSheet);
 sheet.addEventListener('click', (event) => {
@@ -1039,12 +1085,88 @@ function formatMs(ms) {
   return `${formatTime(Math.floor(tenths / 10))}.${tenths % 10}`;
 }
 
+/** The clip's place in the room around it, its length, and whether it can be played. */
 function showRange() {
-  $('#mine-start').textContent = formatMs(mine.startMs);
-  $('#mine-end').textContent = formatMs(mine.endMs);
+  const ready = clipReady();
+  $('#mine-play').disabled = !ready;
   $('[data-range="prev"]').disabled = mine.first <= 0;
   $('[data-range="next"]').disabled = mine.last >= state.cues.length - 1;
+  for (const [handle, ms] of [[$('#clip-start'), mine.startMs], [$('#clip-end'), mine.endMs]]) {
+    handle.style.left = `${roomPlace(ms) * 100}%`;
+    handle.setAttribute('aria-valuetext', formatMs(ms));
+  }
+  const status = $('#clip-status');
+  status.hidden = ready;
+  $('#clip-length').hidden = !ready;
+  if (!ready) {
+    const percent = Math.round(Math.max(0, Math.min(1, roomPlace(recordedMs()))) * 100);
+    status.textContent = mine.done ? `Suara gagal: ${mine.error}` : `Merekam… ${percent}%`;
+  }
+  $('#clip-length').textContent = `${((mine.endMs - mine.startMs) / 1000).toFixed(1).replace('.', ',')} dtk`;
+  drawSoon();
 }
+
+const roomPlace = (ms) => (ms - mine.room.start) / (mine.room.end - mine.room.start);
+const videoEndMs = () => (Number.isFinite(video.duration) ? video.duration * 1000 : Infinity);
+
+/** How far the recording has come (ms in the video). */
+const recordedMs = () => (mine.track ? (mine.track.from + mine.track.length / mine.track.rate) * 1000 : mine.room.start);
+const clipReady = () =>
+  Boolean(mine.track) && (recordedMs() >= mine.endMs + AUDIO_PAD_AFTER * 1000 || (mine.done && !mine.error));
+
+function clipWav() {
+  if (!clipReady()) return null;
+  const { chunks, rate, from } = mine.track;
+  return cutWav(chunks, rate, from, mine.startMs / 1000 - AUDIO_PAD_BEFORE, mine.endMs / 1000 + AUDIO_PAD_AFTER);
+}
+
+// The sound drawn as bars, coloured inside the clip.
+let drawRequest = 0;
+function drawSoon() {
+  drawRequest ||= requestAnimationFrame(() => {
+    drawRequest = 0;
+    drawClip();
+  });
+}
+function drawClip() {
+  const canvas = $('#clip-canvas');
+  const { clientWidth: width, clientHeight: height } = canvas;
+  if (!width) return;
+  const scale = devicePixelRatio;
+  if (canvas.width !== Math.round(width * scale)) canvas.width = Math.round(width * scale);
+  if (canvas.height !== Math.round(height * scale)) canvas.height = Math.round(height * scale);
+  const style = getComputedStyle(canvas);
+  const inside = getComputedStyle($('#clip-wave')).color;
+  const outside = style.borderTopColor;
+  const pen = canvas.getContext('2d');
+  pen.setTransform(scale, 0, 0, scale, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  const { start, end } = mine.room;
+  const peaks = mine.track?.peaks || [];
+  let loudest = 0.05;
+  for (const peak of peaks) loudest = Math.max(loudest, peak || 0);
+  const bars = Math.floor(width / 5);
+  const toPeak = (ms) => (mine.track ? Math.floor((ms / 1000 - mine.track.from) / PEAK_SECONDS) : -1);
+  for (let i = 0; i < bars; i++) {
+    const a = start + ((end - start) * i) / bars;
+    const b = start + ((end - start) * (i + 1)) / bars;
+    let peak = 0;
+    for (let j = Math.max(0, toPeak(a)); j <= toPeak(b); j++) peak = Math.max(peak, peaks[j] || 0);
+    const tall = Math.max(3, (peak / loudest) * (height - 8));
+    const middle = (a + b) / 2;
+    pen.fillStyle = middle >= mine.startMs && middle <= mine.endMs ? inside : outside;
+    pen.beginPath();
+    pen.roundRect(((i + 0.5) * width) / bars - 1.5, (height - tall) / 2, 3, tall, 1.5);
+    pen.fill();
+  }
+  if (!preview.paused) {
+    const now = mine.startMs + (preview.currentTime - AUDIO_PAD_BEFORE) * 1000;
+    pen.fillStyle = style.color;
+    pen.fillRect(roomPlace(Math.max(mine.startMs, Math.min(mine.endMs, now))) * width - 1, 0, 2, height);
+    drawSoon();
+  }
+}
+new ResizeObserver(drawSoon).observe($('#clip-canvas'));
 
 function openMiningSheet(index) {
   const cue = state.cues[index];
@@ -1062,16 +1184,11 @@ function openMiningSheet(index) {
   mine.startMs = cueStart(cue);
   mine.endMs = cueEnd(cue);
   $('#mine-sentence').value = cue.text;
-  showRange();
   setSheetStatus('');
   sheet.hidden = false;
+  dropRecording();
 
   mine.picture = null;
-  mine.audio = null;
-  mine.recording = null;
-  mine.waiting = false;
-  $('#mine-play').disabled = true;
-  $('#mine-audio-status').textContent = '';
   $('#mine-picture').hidden = true;
   $('#mine-picture-status').hidden = false;
   $('#mine-picture-status').textContent = 'Mengambil gambar…';
@@ -1094,79 +1211,126 @@ function openMiningSheet(index) {
   void showChoices();
 }
 
-function startRecording() {
-  clearTimeout(mine.recordTimer);
-  mine.waiting = false;
+/** Forgets the sound: another clip, or the clip grew past what was recorded. */
+function dropRecording() {
   mine.abort?.abort();
-  const abort = new AbortController();
-  mine.abort = abort;
-  mine.audio = null;
+  clearTimeout(mine.recordTimer);
   preview.pause();
-  $('#mine-play').disabled = true;
-  const status = $('#mine-audio-status');
-  status.textContent = 'Merekam suara… 0%';
-  mine.recording = recordClip({
-    src: state.videoUrl,
-    startMs: mine.startMs,
-    endMs: mine.endMs,
-    audioContext: mine.audioContext,
-    signal: abort.signal,
-    onProgress: (p) => {
-      if (!abort.signal.aborted) status.textContent = `Merekam suara… ${Math.round(p * 100)}%`;
-    },
-  }).then(
-    (wav) => {
-      if (abort.signal.aborted) return null;
-      mine.audio = wav;
-      if (mine.audioUrl) URL.revokeObjectURL(mine.audioUrl);
-      mine.audioUrl = URL.createObjectURL(wav);
-      $('#mine-play').disabled = false;
-      status.textContent = `Suara siap (${((mine.endMs - mine.startMs) / 1000).toFixed(1).replace('.', ',')} dtk)`;
-      return wav;
-    },
-    (error) => {
-      if (!abort.signal.aborted) status.textContent = `Suara gagal: ${error.message}`;
-      return null;
-    },
-  );
+  mine.track = null;
+  mine.done = false;
+  mine.error = '';
+  mine.room = { start: Math.max(0, mine.startMs - CLIP_ROOM_MS), end: Math.min(videoEndMs(), mine.endMs + CLIP_ROOM_MS) };
+  showRange();
 }
 
-/** After the range changes: record again once the user stops tapping. */
+function startRecording() {
+  dropRecording();
+  const abort = new AbortController();
+  mine.abort = abort;
+  const finish = (error) => {
+    if (abort.signal.aborted) return;
+    mine.done = true;
+    mine.error = error?.message || '';
+    showRange();
+  };
+  recordStretch({
+    src: state.videoUrl,
+    startMs: mine.room.start,
+    endMs: mine.room.end,
+    audioContext: mine.audioContext,
+    signal: abort.signal,
+    onChunk(samples, rate, from) {
+      if (abort.signal.aborted) return;
+      mine.track ??= { chunks: [], rate, from, length: 0, peaks: [] };
+      const { chunks, peaks, length } = mine.track;
+      chunks.push(samples);
+      for (let i = 0; i < samples.length; i++) {
+        const bin = Math.floor((length + i) / rate / PEAK_SECONDS);
+        peaks[bin] = Math.max(peaks[bin] || 0, Math.abs(samples[i]));
+      }
+      mine.track.length += samples.length;
+      showRange();
+    },
+  }).then(() => finish(), finish);
+}
+
+/** Records again, once the user stops tapping. */
 function recordSoon() {
-  mine.abort?.abort();
-  mine.audio = null;
-  mine.waiting = true;
-  $('#mine-play').disabled = true;
-  $('#mine-audio-status').textContent = 'Menunggu…';
-  clearTimeout(mine.recordTimer);
-  mine.recordTimer = setTimeout(startRecording, 700);
+  dropRecording();
+  mine.recordTimer = setTimeout(startRecording, 500);
 }
 
 for (const button of document.querySelectorAll('[data-range]')) {
   button.addEventListener('click', () => {
-    const action = button.dataset.range;
-    if (action === 'prev' && mine.first > 0) mine.first -= 1;
-    if (action === 'next' && mine.last < state.cues.length - 1) mine.last += 1;
-    if (action === 'prev' || action === 'next') {
-      const lines = state.cues.slice(mine.first, mine.last + 1);
-      mine.startMs = cueStart(lines[0]);
-      mine.endMs = Math.max(...lines.map(cueEnd));
-      $('#mine-sentence').value = lines.map((cue) => cue.text).join('\n');
-    }
-    if (action === 'start-') mine.startMs = Math.max(0, mine.startMs - RANGE_STEP_MS);
-    if (action === 'start+') mine.startMs = Math.min(mine.endMs - RANGE_STEP_MS, mine.startMs + RANGE_STEP_MS);
-    if (action === 'end-') mine.endMs = Math.max(mine.startMs + RANGE_STEP_MS, mine.endMs - RANGE_STEP_MS);
-    if (action === 'end+') mine.endMs += RANGE_STEP_MS;
-    showRange();
+    if (button.dataset.range === 'prev') mine.first = Math.max(0, mine.first - 1);
+    else mine.last = Math.min(state.cues.length - 1, mine.last + 1);
+    const lines = state.cues.slice(mine.first, mine.last + 1);
+    mine.startMs = cueStart(lines[0]);
+    mine.endMs = Math.max(...lines.map(cueEnd));
+    $('#mine-sentence').value = lines.map((cue) => cue.text).join('\n');
     recordSoon();
   });
 }
 
+/** Puts one end of the clip at `ms`, in steps of 0.1 s. */
+function moveEnd(which, ms) {
+  ms = Math.round(ms / 100) * 100;
+  if (which === 'start') mine.startMs = Math.max(mine.room.start, Math.min(mine.endMs - CLIP_SHORTEST_MS, ms));
+  else mine.endMs = Math.min(mine.room.end, Math.max(mine.startMs + CLIP_SHORTEST_MS, ms));
+  preview.pause();
+  showRange();
+}
+/** At the edge of what was recorded: record more, so it can be dragged on. */
+function endMoved() {
+  const atStart = mine.room.start > 0 && mine.startMs - mine.room.start < 100;
+  const atEnd = mine.room.end < videoEndMs() && mine.room.end - mine.endMs < 100;
+  if (atStart || atEnd) recordSoon();
+}
+for (const which of ['start', 'end']) {
+  const handle = $(`#clip-${which}`);
+  let grip = null; // how far beside the clip's end the finger is
+  const fingerMs = (event) => {
+    const box = $('#clip-wave').getBoundingClientRect();
+    return mine.room.start + ((event.clientX - box.left) / box.width) * (mine.room.end - mine.room.start);
+  };
+  handle.addEventListener('pointerdown', (event) => {
+    handle.setPointerCapture(event.pointerId);
+    grip = fingerMs(event) - (which === 'start' ? mine.startMs : mine.endMs);
+    event.preventDefault();
+  });
+  handle.addEventListener('pointermove', (event) => {
+    if (grip !== null) moveEnd(which, fingerMs(event) - grip);
+  });
+  for (const name of ['pointerup', 'pointercancel']) {
+    handle.addEventListener(name, () => {
+      if (grip === null) return;
+      grip = null;
+      endMoved();
+    });
+  }
+  handle.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: -100, ArrowRight: 100 }[event.key];
+    if (!step) return;
+    moveEnd(which, (which === 'start' ? mine.startMs : mine.endMs) + step);
+    endMoved();
+  });
+}
+
 $('#mine-play').addEventListener('click', () => {
-  if (!mine.audioUrl) return;
+  if (!preview.paused) return preview.pause();
+  const wav = clipWav();
+  if (!wav) return;
+  if (mine.audioUrl) URL.revokeObjectURL(mine.audioUrl);
+  mine.audioUrl = URL.createObjectURL(wav);
   preview.src = mine.audioUrl;
   void preview.play();
 });
+for (const name of ['play', 'pause', 'ended']) {
+  preview.addEventListener(name, () => {
+    setIcon($('#mine-play'), preview.paused ? 'play' : 'pause');
+    drawSoon();
+  });
+}
 
 async function showChoices() {
   $('#sheet-choices').replaceChildren();
@@ -1183,18 +1347,18 @@ async function showChoices() {
   const choices = [];
   if (last) {
     const complete = choiceButton(
-      `Lengkapi kartu terakhir: ${last.label.slice(0, 30)}`,
+      `Lengkapi: ${last.label.slice(0, 30)}`,
       last.hasPicture
-        ? 'Kartu ini sudah punya gambar adegan; gambarnya akan diganti dan suaranya ditambah.'
-        : 'Tambahkan gambar dan suara ini ke kartu yang baru saja kamu buat dari kamus.',
+        ? 'Gambar diganti, suara ditambah'
+        : 'Gambar dan suara ditambah',
       !last.hasPicture,
     );
     complete.addEventListener('click', () => saveMined((media, sentence) => completeNote(last, media, sentence, state.videoName)));
     choices.push(complete);
   }
   const sentence = choiceButton(
-    'Buat kartu kalimat baru',
-    'Kalimat ini menjadi kartu baru, dengan gambar dan suaranya.',
+    'Kartu baru',
+    'Kalimat, gambar, dan suara',
     !last || last.hasPicture,
   );
   sentence.addEventListener('click', () => saveMined((media, text) => addSentenceNote(media, text, state.videoName)));
@@ -1218,18 +1382,16 @@ async function saveMined(save) {
   sheetBusy = true;
   for (const b of document.querySelectorAll('.choice')) b.disabled = true;
   try {
-    if (!mine.audio) {
-      setSheetStatus('Menunggu suara selesai direkam…');
-      if (mine.waiting) startRecording(); // the range was just changed: record now
-      await mine.pictureReady; // recording starts after the picture
-      await mine.recording;
-    }
-    if (!mine.audio && !mine.picture) throw new Error('Gambar dan suara belum ada.');
+    if (!clipReady()) setSheetStatus('Menunggu suara selesai direkam…');
+    await mine.pictureReady; // recording starts after the picture
+    while (!clipReady() && !mine.done) await new Promise((resolve) => setTimeout(resolve, 80));
+    const audio = clipWav();
+    if (!audio && !mine.picture) throw new Error('Gambar dan suara belum ada.');
     setSheetStatus('Menyimpan ke AnkiDroid…');
-    await save({ picture: mine.picture, audio: mine.audio }, sentence);
+    await save({ picture: mine.picture, audio }, sentence);
     sheetBusy = false;
     closeSheet();
-    toast(mine.audio ? 'Kartu tersimpan di AnkiDroid ✓' : 'Kartu tersimpan (tanpa suara)');
+    toast(audio ? 'Kartu tersimpan di AnkiDroid ✓' : 'Kartu tersimpan (tanpa suara)');
   } catch (error) {
     sheetBusy = false;
     setSheetStatus(`Gagal: ${error.message}`);
@@ -1297,6 +1459,7 @@ const pickMedia = { label: 'Buka video', icon: ICONS.video, tap: true, run: () =
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
+  hidden: () => !$('#player').hidden && settings.panel && !$('#tab-adjust').hidden, // it would cover the sliders
   small: () => !$('#player').hidden, // beside the search field, when that is open
   nav: () => ($('#player').hidden ? undefined : false), // no bottom bar over a video
   // Without the subtitle panel the video's own buttons are at the bottom right.

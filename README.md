@@ -35,6 +35,7 @@ git apply ..\patches\ttsu-motion.patch  # gerakan halus di rak buku, panel, dial
 git apply ..\patches\ttsu-one-dial.patch  # menu tombol mengambang diserahkan ke aplikasi
 git apply ..\patches\ttsu-short-names.patch  # nama menu yang lebih singkat
 git apply ..\patches\ttsu-discord-theme.patch  # warna ala Discord, menggantikan aurora
+git apply ..\patches\ttsu-user-colors.patch  # warna aplikasi bisa dipilih di Setelan
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

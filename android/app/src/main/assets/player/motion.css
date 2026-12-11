@@ -12,7 +12,8 @@
 .button,
 .toggle,
 .choice,
-.mini-button,
+.clip-play,
+.step-button,
 .theme-choice button,
 .history-open,
 .user .menu a,
@@ -21,7 +22,8 @@
 }
 .icon-button:active,
 .text-button:active,
-.mini-button:active { transform: scale(0.88); }
+.clip-play:active,
+.step-button:active { transform: scale(0.88); }
 .button:active,
 .toggle:active,
 .choice:active,

@@ -1,5 +1,6 @@
 // The User tab (user.html) and the About page (about.html).
 import { USER_ICONS } from './user-icons.js';
+import { stepSlider } from './steps.js';
 
 // ttsu's local address; its settings pages open inside the User tab.
 const TTSU_ORIGIN = 'https://appassets.androidplatform.net';
@@ -92,4 +93,113 @@ if (themeBridge && themeSection) {
     });
   }
   show();
+}
+
+// The two colours (User tab): the app's, and the time bar's (which can be the app's). Saved by
+// the app (AppTheme.kt), which also recolours every page and the bars.
+const COLORS = ['#5865f2', '#1f8bff', '#1abc9c', '#23a55a', '#f0b232', '#f47b3a', '#ff0033', '#eb459e', '#9b59b6'];
+const colorSection = document.getElementById('color-section');
+
+/** "#rrggbb" of hue (0-360), saturation and lightness (0-100), and back. */
+function fromHsl(h, s, l) {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const part = (n) => {
+    const k = (n + h / 30) % 12;
+    const value = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * value).toString(16).padStart(2, '0');
+  };
+  return `#${part(0)}${part(8)}${part(4)}`;
+}
+function toHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const most = Math.max(r, g, b);
+  const spread = most - Math.min(r, g, b);
+  const l = most - spread / 2;
+  let h = 0;
+  if (spread) h = most === r ? ((g - b) / spread) % 6 : most === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+  const s = spread ? spread / (1 - Math.abs(2 * l - 1)) : 0;
+  return [(h * 60 + 360) % 360, s * 100, l * 100];
+}
+
+if (themeBridge?.colors && colorSection) {
+  colorSection.hidden = false;
+  const chosen = JSON.parse(themeBridge.colors()); // { accent, seek ('' = the app's), ink }
+  const save = () => themeBridge.setColors(chosen.accent, chosen.seek);
+  const rows = [];
+  const refresh = () => rows.forEach((show) => show());
+
+  function element(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function colorRow(key, title) {
+    const row = element('div', 'color-row');
+    row.append(element('h3', '', title));
+    const mixer = element('div', 'color-mix');
+    mixer.hidden = true;
+    const choose = (color) => {
+      mixer.hidden = true;
+      chosen[key] = color;
+      save();
+      refresh();
+    };
+    let same = null;
+    if (key === 'seek') {
+      same = element('button', 'color-same', 'Ikut aplikasi');
+      same.addEventListener('click', () => choose(''));
+      row.append(element('div', 'seek-sample'), same);
+    }
+    const swatches = element('div', 'swatches');
+    const buttons = COLORS.map((color) => {
+      const button = element('button', 'swatch');
+      button.style.setProperty('--c', color);
+      button.setAttribute('aria-label', color);
+      button.addEventListener('click', () => choose(color));
+      return [color, button];
+    });
+    const mix = element('button', 'swatch mix');
+    mix.title = 'Warna lain';
+    swatches.append(...buttons.map(([, button]) => button), mix);
+
+    // Any other colour, from three sliders.
+    const sliders = [['Rona', 0, 360], ['Kepekatan', 0, 100], ['Kecerahan', 20, 80]].map(([name, min, max]) => {
+      const label = element('label', '', name);
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'range', min, max, step: 5 });
+      label.append(input);
+      mixer.append(label);
+      return { input, draw: stepSlider(input) };
+    });
+    sliders[0].input.parentElement.classList.add('hue');
+    for (const { input } of sliders) {
+      input.addEventListener('input', () => {
+        chosen[key] = fromHsl(...sliders.map((slider) => Number(slider.input.value)));
+        document.documentElement.style.setProperty(`--user-${key}`, chosen[key]);
+        refresh();
+      });
+      input.addEventListener('change', save);
+    }
+    mix.addEventListener('click', () => {
+      mixer.hidden = !mixer.hidden;
+      toHsl(chosen[key] || chosen.accent).forEach((value, i) => {
+        sliders[i].input.value = String(value);
+        sliders[i].draw();
+      });
+    });
+    row.append(swatches, mixer);
+
+    rows.push(() => {
+      const color = chosen[key];
+      for (const [preset, button] of buttons) button.setAttribute('aria-pressed', String(preset === color));
+      same?.setAttribute('aria-pressed', String(!color));
+      mix.setAttribute('aria-pressed', String(Boolean(color) && !COLORS.includes(color)));
+      mix.style.setProperty('--c', color || 'transparent');
+    });
+    return row;
+  }
+  document.getElementById('color-card').append(colorRow('accent', 'Warna aplikasi'), colorRow('seek', 'Bar waktu video'));
+  refresh();
 }

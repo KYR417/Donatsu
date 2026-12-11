@@ -6,6 +6,7 @@
     <title>Player</title>
     <link rel="stylesheet" href="player.css" />
     <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="steps.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="speed-dial.css" />
     <script src="shadow-roots.js"></script>
@@ -117,12 +118,8 @@
           <div class="adjust-body">
           <section class="setting">
             <h2>Sinkron otomatis</h2>
+            <input id="sync-range" type="range" min="0" max="2" step="1" aria-label="Sinkron otomatis" />
             <p class="hint" id="sync-hint"></p>
-            <div class="toggle-row" id="sync-modes">
-              <button class="toggle" data-sync-mode="auto">Otomatis</button>
-              <button class="toggle" data-sync-mode="subtitle">Subtitle video</button>
-              <button class="toggle" data-sync-mode="audio">Suara</button>
-            </div>
             <div class="sync-actions">
               <button id="sync-run" class="button primary"><span data-icon="rotateRight"></span><span>Sinkronkan</span></button>
               <button id="sync-undo" class="link-button" hidden>Kembalikan waktu asli</button>
@@ -130,41 +127,39 @@
             <p class="value" id="sync-status" hidden></p>
           </section>
           <section class="setting">
-            <h2>Waktu subtitle</h2>
-            <p class="hint">Geser kalau subtitle muncul terlalu cepat atau terlambat.</p>
-            <div class="toggle-row even">
-              <button class="toggle" data-offset="-500">−0,5 dtk</button>
-              <button class="toggle" data-offset="-100">−0,1 dtk</button>
-              <button class="toggle" data-offset="100">+0,1 dtk</button>
-              <button class="toggle" data-offset="500">+0,5 dtk</button>
+            <div class="setting-head">
+              <h2>Waktu subtitle</h2>
+              <button id="offset-reset" class="link-button">Reset</button>
+              <span id="offset-value" class="setting-value">0,0 dtk</span>
             </div>
-            <p class="value">Geser: <span id="offset-value">0,0 dtk</span> <button id="offset-reset" class="link-button">Reset</button></p>
+            <div class="step-row">
+              <button class="step-button" data-offset="-100" title="Lebih cepat">−</button>
+              <input id="offset-range" type="range" min="-5000" max="5000" step="100" aria-label="Waktu subtitle" />
+              <button class="step-button" data-offset="100" title="Lebih lambat">+</button>
+            </div>
+            <p class="hint">Geser kalau subtitle muncul terlalu cepat atau terlambat.</p>
           </section>
           <section class="setting">
             <h2>Tampilan subtitle</h2>
             <div class="subtitle-sample-box"><span class="subtitle-sample scan-disable">字幕の見本です</span></div>
-            <p class="hint">Ukuran huruf</p>
-            <div class="size-row">
-              <button class="toggle size-step" data-size-step="-2" title="Perkecil">A−</button>
-              <input id="size-range" type="range" min="14" max="60" step="1" aria-label="Ukuran huruf subtitle" />
-              <button class="toggle size-step" data-size-step="2" title="Perbesar">A+</button>
-              <span id="size-value" class="size-value"></span>
+            <div class="setting-head">
+              <h3>Ukuran huruf</h3>
+              <span id="size-value" class="setting-value"></span>
             </div>
-            <p class="hint">Latar di belakang tulisan</p>
-            <div class="toggle-row" id="background-options">
-              <button class="toggle" data-subtitle-bg="dark">Gelap</button>
-              <button class="toggle" data-subtitle-bg="light">Tipis</button>
-              <button class="toggle" data-subtitle-bg="none">Tanpa latar</button>
+            <div class="step-row">
+              <button class="step-button" data-size-step="-2" title="Perkecil">A−</button>
+              <input id="size-range" type="range" min="14" max="60" step="2" aria-label="Ukuran huruf subtitle" />
+              <button class="step-button" data-size-step="2" title="Perbesar">A+</button>
             </div>
+            <h3 class="spaced">Latar di belakang tulisan</h3>
+            <input id="background-range" type="range" min="0" max="2" step="1" aria-label="Latar di belakang tulisan" />
           </section>
           <section class="setting">
-            <h2>Kecepatan</h2>
-            <div class="toggle-row" id="speed-options">
-              <button class="toggle" data-speed="0.75">0,75x</button>
-              <button class="toggle" data-speed="1">1x</button>
-              <button class="toggle" data-speed="1.25">1,25x</button>
-              <button class="toggle" data-speed="1.5">1,5x</button>
+            <div class="setting-head">
+              <h2>Kecepatan</h2>
+              <span id="speed-value" class="setting-value">1x</span>
             </div>
+            <input id="speed-range" type="range" min="0.5" max="2" step="0.25" aria-label="Kecepatan" />
           </section>
           </div>
         </div>
@@ -174,9 +169,9 @@
     <!-- Card-making sheet (mining): preview of the picture, sentence and audio, then where to save.
          "scan-disable": no dictionary lookups when tapping in it. -->
     <div id="sheet-backdrop" class="sheet-backdrop scan-disable" hidden>
-      <div class="sheet" role="dialog" aria-labelledby="sheet-title">
+      <div class="sheet card-sheet" role="dialog" aria-labelledby="sheet-title">
         <div class="sheet-header">
-          <h2 id="sheet-title">Buat kartu dari adegan ini</h2>
+          <h2 id="sheet-title">Buat kartu</h2>
           <button id="sheet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
         </div>
         <div class="mine-body">
@@ -185,32 +180,25 @@
             <span id="mine-picture-status">Mengambil gambar…</span>
           </figure>
           <div class="mine-fields">
-            <label class="mine-label" for="mine-sentence">Kalimat</label>
-            <textarea id="mine-sentence" rows="2" placeholder="Kalimat"></textarea>
-            <div class="mine-label">Potongan suara</div>
-            <div class="mine-range">
-              <button class="mini-button" data-range="prev" title="Ikutkan baris sebelumnya">+ Sebelum</button>
-              <span class="range-edge">
-                <button class="mini-button" data-range="start-" title="Mulai lebih awal">−</button>
-                <span id="mine-start" class="range-time">0:00.0</span>
-                <button class="mini-button" data-range="start+" title="Mulai lebih lambat">+</button>
-              </span>
-              <span class="range-dash">–</span>
-              <span class="range-edge">
-                <button class="mini-button" data-range="end-" title="Selesai lebih awal">−</button>
-                <span id="mine-end" class="range-time">0:00.0</span>
-                <button class="mini-button" data-range="end+" title="Selesai lebih lambat">+</button>
-              </span>
-              <button class="mini-button" data-range="next" title="Ikutkan baris sesudahnya">+ Sesudah</button>
-            </div>
-            <div class="mine-audio">
-              <button id="mine-play" class="mini-button" disabled><span data-icon="play"></span> Dengar</button>
-              <span id="mine-audio-status"></span>
+            <textarea id="mine-sentence" rows="2" placeholder="Kalimat" aria-label="Kalimat"></textarea>
+            <!-- The clip: play it, drag its two ends, or take in the line before / after. -->
+            <div class="clip" role="group" aria-label="Potongan suara">
+              <button id="mine-play" class="clip-play" title="Dengar" data-icon="play" disabled></button>
+              <div id="clip-wave" class="clip-wave">
+                <canvas id="clip-canvas"></canvas>
+                <div id="clip-start" class="clip-handle at-start" role="slider" tabindex="0" aria-label="Mulai"></div>
+                <div id="clip-end" class="clip-handle at-end" role="slider" tabindex="0" aria-label="Selesai"></div>
+              </div>
+              <div class="clip-foot">
+                <button class="clip-more" data-range="prev" title="Ikutkan baris sebelumnya">+ Sebelum</button>
+                <span class="clip-info"><span id="clip-status" hidden></span><span id="clip-length"></span></span>
+                <button class="clip-more" data-range="next" title="Ikutkan baris sesudahnya">+ Sesudah</button>
+              </div>
             </div>
           </div>
         </div>
-        <div id="sheet-choices" class="sheet-choices"></div>
         <p id="sheet-status" class="sheet-status" hidden></p>
+        <div id="sheet-choices" class="sheet-choices"></div>
       </div>
     </div>
 

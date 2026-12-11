@@ -1,0 +1,27 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index f9af3c6..4bd66a7 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -17,9 +17,10 @@
+    previews) still win. The book itself keeps the reader theme chosen in Settings. */
+ body.animeapp-dark-ui {
+   --aa-base: #313338;
+-  --aa-accent: #949cf7;
+-  --aa-accent-fill: #5865f2;
+-  --aa-accent-ink: #ffffff;
++  /* The colour chosen in the app (AppTheme.kt puts --user-* on <html>). */
++  --aa-accent-fill: var(--user-accent, #5865f2);
++  --aa-accent-ink: var(--user-ink, #ffffff);
++  --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 60%, white);
+   --aa-on: #23a55a;
+   --aa-text: #f2f3f5;
+   --aa-muted: #a3a8b1;
+@@ -37,7 +38,7 @@ body.animeapp-dark-ui {
+ }
+ html[data-animeapp-theme='light'] body.animeapp-dark-ui {
+   --aa-base: #ffffff;
+-  --aa-accent: #4752c4;
++  --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 80%, black);
+   --aa-text: #1e1f22;
+   --aa-muted: #5c5e66;
+   --aa-glass: #f2f3f5;

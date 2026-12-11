@@ -88,7 +88,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                 if (palette.dark) Color.argb(28, 255, 255, 255) else Color.argb(20, 15, 23, 42),
             )
         }
-        pill.highlight.color = AppTheme.ACCENT
+        pill.highlight.color = palette.accent
         pill.tint(selected)
         pill.invalidate()
     }
