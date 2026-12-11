@@ -24,7 +24,7 @@ import android.widget.ImageView
 class PageMotion(private val activity: Activity, private val host: FrameLayout) {
 
     /** What lies above the pages (in the window) and must not be in their pictures. */
-    var mask: () -> Rect? = { null }
+    var mask: () -> List<Rect> = { emptyList() }
 
     private val handler = Handler(Looper.getMainLooper())
     private val pictures = mutableListOf<ImageView>()
@@ -152,37 +152,29 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         }
     }
 
-    /** Shows or hides the bottom bar; its room on screen changes at once, only its looks move. */
-    fun setBarVisible(bar: View, overlay: FrameLayout, visible: Boolean) {
-        if (visible == (bar.visibility == View.VISIBLE)) return
+    private var barVisible = true
+
+    /** Slides the bottom bar in or out; it lies over the pages, so these stay as they are. */
+    fun setBarVisible(bar: View, visible: Boolean) {
+        if (visible == barVisible) return
+        barVisible = visible
         bar.animate().cancel()
-        bar.alpha = 1f
-        bar.translationY = 0f
-        if (!ValueAnimator.areAnimatorsEnabled() || bar.width == 0 || bar.height == 0) {
-            bar.visibility = if (visible) View.VISIBLE else View.GONE
-            return
-        }
-        if (visible) {
+        val away = bar.height + host.rootView.height - barBottom(bar)
+        if (!ValueAnimator.areAnimatorsEnabled() || bar.height == 0) {
+            bar.translationY = 0f
+            bar.alpha = 1f
+            bar.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        } else if (visible) {
             bar.visibility = View.VISIBLE
-            bar.alpha = 0f
-            bar.translationY = bar.height.toFloat()
-            bar.animate().translationY(0f).alpha(1f).setDuration(MOVE_MS).setInterpolator(EASE).start()
-            return
+            bar.animate().translationY(0f).alpha(1f).setDuration(MOVE_MS).setInterpolator(EASE).withEndAction(null).start()
+        } else {
+            bar.animate().translationY(away.toFloat()).alpha(0f).setDuration(HIDE_MS).setInterpolator(EASE)
+                .withEndAction { bar.visibility = View.INVISIBLE }.start()
         }
-        val bitmap = Bitmap.createBitmap(bar.width, bar.height, Bitmap.Config.ARGB_8888)
-        bar.draw(Canvas(bitmap))
-        val at = IntArray(2).also(bar::getLocationInWindow)
-        val origin = IntArray(2).also(overlay::getLocationInWindow)
-        val picture = ImageView(activity).apply {
-            setImageBitmap(bitmap)
-            translationX = (at[0] - origin[0]).toFloat()
-            translationY = (at[1] - origin[1]).toFloat()
-        }
-        overlay.addView(picture, FrameLayout.LayoutParams(bitmap.width, bitmap.height))
-        bar.visibility = View.GONE
-        picture.animate().translationYBy(bar.height.toFloat()).alpha(0f).setDuration(FADE_MS).setInterpolator(EASE)
-            .withEndAction { overlay.removeView(picture) }.start()
     }
+
+    /** The bar's lower edge in its window when it is not moved away. */
+    private fun barBottom(bar: View): Int = (bar.parent as View).let { IntArray(2).also(it::getLocationInWindow)[1] } + bar.bottom
 
     private fun show(picture: ImageView) {
         pictures += picture
@@ -200,13 +192,13 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         if (!enabled) return done(null)
         val at = IntArray(2).also(host::getLocationInWindow)
         val area = Rect(at[0], at[1], at[0] + host.width, at[1] + host.height)
-        val hole = mask()?.apply { offset(-at[0], -at[1]) }
+        val holes = mask().onEach { it.offset(-at[0], -at[1]) }
         try {
             val bitmap = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
-            val patch = hole?.let(::drawPart)
+            val patches = holes.mapNotNull { hole -> drawPart(hole)?.let { hole to it } }
             PixelCopy.request(activity.window, area, bitmap, { result ->
                 if (result == PixelCopy.SUCCESS) {
-                    if (hole != null && patch != null) {
+                    for ((hole, patch) in patches) {
                         Canvas(bitmap).drawBitmap(patch, hole.left.toFloat(), hole.top.toFloat(), null)
                         patch.recycle()
                     }
@@ -238,6 +230,7 @@ class PageMotion(private val activity: Activity, private val host: FrameLayout) 
         const val LOOKS_READY = "!location.host.startsWith('appassets') || document.body.classList.contains('animeapp-dark-ui')"
         const val FADE_MS = 220L
         const val MOVE_MS = 360L
+        const val HIDE_MS = 260L
         const val SLIDE_MS = 380L
 
         /** Starts quickly and settles softly. */

@@ -58,7 +58,8 @@ class FloatingDial(
     }
 
     /** What the page shown now wants; see dial.js. */
-    data class State(val hidden: Boolean = false, val idle: Boolean = false, val icon: String? = null, val lift: Int = 0)
+    /** [nav]: the page lets the bottom bar show (it hides while scrolling down). */
+    data class State(val hidden: Boolean = false, val idle: Boolean = false, val icon: String? = null, val lift: Int = 0, val nav: Boolean = true)
 
     /** Lets a page report its [State] (one for each WebView). */
     class Host(
@@ -74,7 +75,8 @@ class FloatingDial(
         fun toast(text: String) = onToast(text)
 
         @JavascriptInterface
-        fun update(hidden: Boolean, idle: Boolean, icon: String?, lift: Int) = onUpdate(State(hidden, idle, icon, lift))
+        fun update(hidden: Boolean, idle: Boolean, icon: String?, lift: Int, nav: Boolean) =
+            onUpdate(State(hidden, idle, icon, lift, nav))
     }
 
     private val fab = Fab()
@@ -99,6 +101,7 @@ class FloatingDial(
 
     private var state = State()
     private var topLeft = false
+    private var raised = 0
     private var keyboard = false
     private var dark = true
     private var placed = false
@@ -133,14 +136,18 @@ class FloatingDial(
         return Rect(at[0] - margin, at[1] - margin, at[0] + size + margin, at[1] + size + margin)
     }
 
-    /** The page shown now and where it wants the button ([topLeft]: while reading a book). */
-    fun show(next: State, topLeft: Boolean) {
-        val moved = topLeft != this.topLeft || (!topLeft && next.lift != state.lift)
+    /**
+     * The page shown now and where it wants the button ([topLeft]: while reading a book;
+     * [raised]: px higher, above the bottom bar).
+     */
+    fun show(next: State, topLeft: Boolean, raised: Int) {
+        val moved = topLeft != this.topLeft || (!topLeft && (next.lift != state.lift || raised != this.raised))
         val wasShown = shown
         val changed = next != state || moved
         state = next
         this.topLeft = topLeft
-        if (moved) place(true)
+        this.raised = raised
+        if (moved && shown && wasShown) place(true)
         if (wasShown != shown) showOrHide()
         if (changed) {
             fab.setIcon(next.icon)
@@ -165,6 +172,7 @@ class FloatingDial(
     private fun showOrHide() {
         if (!shown) close()
         fab.animate().cancel()
+        if (shown && placed) place(false) // it may have to be elsewhere than when it went
         if (shown) {
             fab.visibility = VISIBLE
             val scale = restScale
@@ -193,7 +201,7 @@ class FloatingDial(
         val left = (a[0] - o[0]).toFloat()
         val top = (a[1] - o[1]).toFloat()
         val x = if (topLeft) left + dp(12) else left + anchor.width - dp(20 + SIZE)
-        val y = if (topLeft) top + dp(12) else top + anchor.height - dp(20 + SIZE + state.lift)
+        val y = if (topLeft) top + dp(12) else top + anchor.height - dp(20 + SIZE + state.lift) - raised
         fab.pivotX = 0f
         fab.pivotY = 0f
         fab.animate().cancel()

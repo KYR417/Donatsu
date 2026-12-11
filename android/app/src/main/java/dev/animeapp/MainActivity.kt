@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -27,10 +28,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import android.view.Gravity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
@@ -178,7 +181,7 @@ class MainActivity : ComponentActivity() {
         playerPage = BottomNav.playerPage(this, playerWebView)
             .apply { visibility = View.GONE }
 
-        // Main screen: the pages on top, the Player / Reader bar at the bottom.
+        // Main screen: the pages; the Player / Reader / User bar floats over them (in root).
         pages = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(webView)
@@ -189,7 +192,6 @@ class MainActivity : ComponentActivity() {
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(bottomNav.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         // Keep the pages out from under the status bar / navigation bar.
         // (A WebView ignores its own padding, so the padding goes on a container.)
@@ -198,6 +200,7 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            bottomNav.view.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, 0, bars.right, bars.bottom) }
             if (::dial.isInitialized) dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
             WindowInsetsCompat.CONSUMED
         }
@@ -206,9 +209,13 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         dial = FloatingDial(this, pages, ::loadDialItems, ::chooseDialItem)
-        motion.mask = dial::areaInWindow
+        motion.mask = { listOfNotNull(navAreaInWindow(), dial.areaInWindow()) }
         root = FrameLayout(this).apply {
             addView(container)
+            addView(
+                bottomNav.view,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
+            )
             addView(dial)
             addView(fullscreenLayer)
         }
@@ -471,14 +478,15 @@ class MainActivity : ComponentActivity() {
         return url.takeIf { Uri.parse(it).let { u -> u.scheme == "https" && u.host in hosts } }
     }
 
-    /** The bar shows everywhere except while reading a book in the Reader tab. */
-    private fun updateBottomNav() {
-        if (!::bottomNav.isInitialized) return
-        val uri = webView.url?.let(Uri::parse)
-        val path = uri?.path?.trimEnd('/') ?: ""
-        val onBookList = uri == null || (uri.host == LocalAssetServer.TTSU_HOST && (path == "/manage" || path.isEmpty()))
-        motion.setBarVisible(bottomNav.view, root, onBookList || bottomNav.selected != AppPage.READER)
-        updateDial()
+    /** The bar's place follows the page on screen: away while it is scrolled, watched or read. */
+    private fun updateBottomNav() = updateDial()
+
+    /** The bar's place in the window, while it is to be seen. */
+    private fun navAreaInWindow(): Rect? {
+        val bar = bottomNav.view
+        if (bar.visibility != View.VISIBLE) return null
+        val at = IntArray(2).also(bar::getLocationInWindow)
+        return Rect(at[0], at[1], at[0] + bar.width, at[1] + bar.height)
     }
 
     private fun currentWebView(): WebView? = when (bottomNav.selected) {
@@ -487,14 +495,17 @@ class MainActivity : ComponentActivity() {
         AppPage.USER -> userWebView
     }
 
-    /** The floating button follows the page on screen: its icon, and top left while reading. */
+    /** Bar and floating button follow the page on screen; the button is top left while reading. */
     private fun updateDial() {
         if (!::dial.isInitialized) return
         val view = currentWebView()
         val reading = view === webView && Uri.parse(webView.url ?: "").run {
             host == LocalAssetServer.TTSU_HOST && path?.trimEnd('/') == "/b"
         }
-        dial.show(dialStates[view] ?: FloatingDial.State(), topLeft = reading)
+        val state = dialStates[view] ?: FloatingDial.State()
+        val nav = state.nav && !reading
+        motion.setBarVisible(bottomNav.view, nav)
+        dial.show(state, topLeft = reading, raised = if (nav) bottomNav.view.height else 0)
     }
 
     private fun loadDialItems(done: (List<FloatingDial.Item>) -> Unit) {
@@ -640,6 +651,10 @@ class MainActivity : ComponentActivity() {
         if (current == AppPage.PLAYER) pauseVideo()
         val incoming = pageView(page)
         bottomNav.select(page)
+        // The bar was just used, or the page is new: it stays until the page is scrolled.
+        val incomingWeb = currentWebView()
+        dialStates[incomingWeb]?.let { dialStates[incomingWeb!!] = it.copy(nav = true) }
+        incomingWeb?.evaluateJavascript("window.animeAppNav && animeAppNav.show()", null)
         val show = { incoming.visibility = View.VISIBLE }
         val settle = {
             for (view in listOfNotNull(playerPage, webView, userWebView)) {

@@ -21,3 +21,9 @@ body.has-history .start { padding-bottom: 104px; }
 /* The keyboard covers the bottom of the screen: the magnet sheet sits near the top. */
 #magnet-backdrop { align-items: flex-start; padding: 12vh 12px 0; }
 #magnet-backdrop .magnet-sheet { border-radius: 16px; border-bottom: 1px solid var(--glass-border); }
+
+/* The app's bottom bar floats over the page (data-animeapp-nav: it is there now, see dial.js). */
+.overlay-bottom { transition: opacity 0.2s, transform 0.2s, bottom 0.25s ease; }
+html[data-animeapp-nav] body.panel-closed:not(.fullscreen) .overlay-bottom { bottom: 74px; }
+html[data-animeapp-nav] body.panel-closed:not(.fullscreen) .subtitle-overlay { bottom: calc(6% + 138px); }
+html[data-animeapp-nav] .toast { bottom: 98px; }

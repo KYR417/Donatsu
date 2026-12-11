@@ -1249,6 +1249,8 @@ const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: (
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
+  // Without the list there is nothing to scroll: the bottom bar comes and goes with the controls.
+  nav: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? body.classList.contains('controls-visible') : undefined),
   // Without the subtitle panel the video's own buttons are at the bottom right.
   lift: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? 76 : 0),
   actions() {

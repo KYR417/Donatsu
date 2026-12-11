@@ -33,7 +33,7 @@ enum class AppPage { PLAYER, READER, USER }
  * The floating bar at the bottom of the main screen: Player, Reader and User (all settings).
  * A rounded pill with a highlight behind the current tab; tap a tab, or slide a finger along
  * the bar and the highlight follows it (the page switches when the finger lifts).
- * Shown everywhere except while reading a book.
+ * It floats over the pages: it goes while the user scrolls down, watches or reads a book.
  * [onSelect]: a tab was tapped, also when it is the current one.
  */
 class BottomNav(private val context: Context, private val onSelect: (AppPage) -> Unit) {

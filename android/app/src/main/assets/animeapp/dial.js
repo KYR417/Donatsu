@@ -3,7 +3,8 @@
 //   window.animeAppDial = { actions: () => [{label, icon: [w, h, svgPath], run, tap?}],
 //                           icon?: [w, h, svgPath], idle?: () => boolean, hidden?: () => boolean,
 //                           lift?: () => number (px higher than usual),
-//                           watching?: () => boolean (a video is open) }
+//                           watching?: () => boolean (a video is open),
+//                           nav?: () => boolean | undefined (whether the bottom bar shows; undefined: by scrolling) }
 // (tap: the action needs a real tap, e.g. to open the file picker). Pages in the User tab
 // that don't, get the shortcuts below.
 (function () {
@@ -121,11 +122,74 @@
 
   const lift = () => Number(dial()?.lift?.()) || 0;
 
-  /** Is something (a dialog, a side panel, the dictionary popup) where the button is? */
-  function covered() {
+  // ---- The bottom bar: scrolling down hides it, scrolling up brings it back ----
+  // Only scrolling by finger counts: the subtitle list also scrolls by itself.
+  const NAV_HEIGHT = 74;
+  let nav = true;
+  let navPage = location.pathname;
+  let wasWatching = false;
+  let touchedAt = 0;
+  let touchX = 0;
+  let touchY = 0;
+  const scrolledTo = new WeakMap();
+
+  function setNav(visible) {
+    nav = visible;
+    report();
+  }
+  window.animeAppNav = { show: () => setNav(true) };
+
+  const passive = { capture: true, passive: true };
+  addEventListener('touchstart', (event) => {
+    touchedAt = Date.now();
+    ({ clientX: touchX, clientY: touchY } = event.touches[0]);
+  }, passive);
+  addEventListener('touchmove', (event) => {
+    touchedAt = Date.now();
+    const { clientX, clientY } = event.touches[0];
+    // Pulling down also works where nothing scrolls (a list already at its top, the video).
+    if (clientY - touchY > 48 && clientY - touchY > 2 * Math.abs(clientX - touchX)) setNav(true);
+  }, passive);
+  addEventListener('scroll', (event) => {
+    const area = event.target === document ? document.scrollingElement : event.target;
+    if (!area) return;
+    const before = scrolledTo.get(area) ?? { top: area.scrollTop, height: area.scrollHeight };
+    const now = { top: area.scrollTop, height: area.scrollHeight };
+    const moved = now.top - before.top;
+    if (Date.now() - touchedAt > 1500) {
+      scrolledTo.set(area, now);
+    } else if (now.top <= 8) {
+      scrolledTo.set(area, now);
+      if (moved < 0) setNav(true);
+    } else if (Math.abs(moved) > 12) { // less: a trembling finger
+      scrolledTo.set(area, now);
+      setNav(moved < 0);
+    } else if (!scrolledTo.has(area)) {
+      scrolledTo.set(area, now);
+    }
+  }, passive);
+  addEventListener('play', (event) => {
+    if (event.target.tagName === 'VIDEO' && dial()?.watching?.()) setNav(false);
+  }, true);
+
+  function navVisible(hidden) {
+    if (navPage !== location.pathname) {
+      navPage = location.pathname;
+      nav = true;
+    }
+    const watching = Boolean(dial()?.watching?.());
+    if (watching !== wasWatching) {
+      wasWatching = watching;
+      nav = !watching;
+    }
+    return !hidden && !isBook() && (dial()?.nav?.() ?? nav);
+  }
+
+  /** Is something (a dialog, a side panel, the dictionary popup) there, [up] px above the bottom? */
+  function covered(up) {
     if (!document.body) return false;
     const x = isBook() ? 36 : innerWidth - 50;
-    const y = isBook() ? 36 : innerHeight - 50 - lift();
+    const y = isBook() ? 36 : innerHeight - up;
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit.closest('.toast')) return false;
     // The popup hides in a shadow root: what is hit is a host that lies elsewhere.
@@ -144,14 +208,18 @@
 
   let last = '';
   function report() {
+    if (!document.documentElement) return;
     const own = dial();
-    const hidden = Boolean(own?.hidden?.()) || covered();
+    const away = Boolean(own?.hidden?.());
+    const bar = navVisible(away || covered(NAV_HEIGHT / 2));
+    document.documentElement.toggleAttribute('data-animeapp-nav', bar);
+    const hidden = away || covered(50 + lift() + (bar ? NAV_HEIGHT : 0));
     const idle = Boolean(own?.idle?.());
     const icon = own?.icon ? own.icon.join(',') : null;
-    const now = JSON.stringify([hidden, idle, icon, lift()]);
+    const now = JSON.stringify([hidden, idle, icon, lift(), bar]);
     if (now === last) return;
     last = now;
-    host.update(hidden, idle, icon, lift());
+    host.update(hidden, idle, icon, lift(), bar);
   }
   report();
   setInterval(report, 200);
