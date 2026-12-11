@@ -659,7 +659,7 @@ class MainActivity : ComponentActivity() {
         bottomNav.select(page)
         // The bar was just used, or the page is new: it stays until the page is scrolled.
         val incomingWeb = currentWebView()
-        dialStates[incomingWeb]?.let { dialStates[incomingWeb!!] = it.copy(nav = true) }
+        dialStates[incomingWeb]?.let { dialStates[incomingWeb!!] = it.copy(nav = !it.small) } // never over a video
         incomingWeb?.evaluateJavascript("window.animeAppNav && animeAppNav.show()", null)
         val show = { incoming.visibility = View.VISIBLE }
         val settle = {

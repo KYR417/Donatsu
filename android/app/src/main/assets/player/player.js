@@ -529,7 +529,6 @@ linesList.addEventListener('wheel', () => (state.userScrolledAt = Date.now()), {
 
 $('#search').addEventListener('input', () => {
   const query = $('#search').value.trim();
-  $('#search-close').hidden = query === '';
   for (const li of linesList.children) {
     li.hidden = query !== '' && !state.cues[Number(li.dataset.index)].text.includes(query);
   }
@@ -963,10 +962,16 @@ $('#gear-button').addEventListener('click', () => {
   else void openAdjust();
 });
 
+async function openSearch() {
+  showAdjust(false);
+  $('#search-bar').hidden = false;
+  if (!settings.panel) await togglePanel();
+  $('#search').focus();
+}
 function closeSearch() {
   $('#search').blur();
   $('#search').value = '';
-  $('#search-close').hidden = true;
+  $('#search-bar').hidden = true;
   for (const li of linesList.children) li.hidden = false;
   updateSubtitles(true);
 }
@@ -1278,7 +1283,7 @@ window.addEventListener('animeapp-back', (event) => {
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
   else if ($('#history-menu')) closeHistoryMenu();
   else if (!$('#player').hidden && settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
-  else if (!$('#player').hidden && settings.panel && $('#search').value) closeSearch();
+  else if (!$('#player').hidden && settings.panel && !$('#search-bar').hidden) closeSearch();
   else if (!$('#player').hidden) void goHome();
   else return;
   event.preventDefault();
@@ -1292,9 +1297,8 @@ const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: (
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
-  small: () => !$('#player').hidden, // it sits beside the search field, like a button of the panel
-  // Without the list there is nothing to scroll: the bottom bar comes and goes with the controls.
-  nav: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? body.classList.contains('controls-visible') : undefined),
+  small: () => !$('#player').hidden, // beside the search field, when that is open
+  nav: () => ($('#player').hidden ? undefined : false), // no bottom bar over a video
   // Without the subtitle panel the video's own buttons are at the bottom right.
   lift: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? 76 : 0),
   actions() {
@@ -1314,6 +1318,7 @@ window.animeAppDial = {
     }
     return [
       { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
+      ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
       {
         label: settings.panel ? 'Sembunyikan daftar subtitle' : 'Tampilkan daftar subtitle',
         icon: ICONS.closedCaptioning,

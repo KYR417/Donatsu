@@ -23,16 +23,4 @@ body.has-history .start { padding-bottom: 104px; }
 #magnet-backdrop .magnet-sheet { border-radius: 16px; border-bottom: 1px solid var(--glass-border); }
 
 /* The app's bottom bar floats over the page (data-animeapp-nav: it is there now, see dial.js). */
-.overlay-bottom { transition: opacity 0.2s, transform 0.2s, bottom 0.25s ease; }
-html[data-animeapp-nav] body.panel-closed:not(.fullscreen) .overlay-bottom { bottom: 74px; }
-html[data-animeapp-nav] body.panel-closed:not(.fullscreen) .subtitle-overlay { bottom: 144px; }
-/* The search field makes way for the bar. */
-html[data-animeapp-nav] .panel-foot { transform: translateY(-74px); box-shadow: 0 37px 0 var(--panel), 0 74px 0 var(--panel); }
 html[data-animeapp-nav] .toast { bottom: 98px; }
-html[data-animeapp-nav] body.panel-closed:not(.fullscreen) .overlay-center { bottom: 74px; }
-/* Phone sideways: the bar also reaches over the video's controls beside the list. */
-@media (orientation: landscape) {
-  html[data-animeapp-nav] body:not(.fullscreen) .overlay-bottom,
-  html[data-animeapp-nav] body:not(.fullscreen) .overlay-center { bottom: 74px; }
-  html[data-animeapp-nav] body:not(.fullscreen) .subtitle-overlay { bottom: 144px; }
-}

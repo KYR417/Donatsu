@@ -377,7 +377,7 @@ body:not(.controls-visible) .round-button { pointer-events: none; }
 .panel-title p:empty { display: none; }
 .panel-bar .icon-button { font-size: 22px; opacity: 1; }
 .adjust-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 14px 24px; }
-/* Search, where a chat has its message field; the app's floating button sits at its right. */
+/* Search (from the floating button), where a chat has its message field; the app's floating button sits at its right. */
 .panel-foot {
   flex: none;
   position: relative;
@@ -385,7 +385,6 @@ body:not(.controls-visible) .round-button { pointer-events: none; }
   padding: 10px 72px 10px 12px;
   border-top: 1px solid var(--panel-border);
   background: var(--panel);
-  transition: transform 0.25s ease;
 }
 .search {
   display: flex;

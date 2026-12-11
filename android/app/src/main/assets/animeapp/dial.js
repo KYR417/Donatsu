@@ -138,7 +138,12 @@
     nav = visible;
     report();
   }
-  window.animeAppNav = { show: () => setNav(true) };
+  window.animeAppNav = {
+    show() {
+      last = ''; // the app has just shown the bar by itself: tell it again
+      setNav(true);
+    },
+  };
 
   const passive = { capture: true, passive: true };
   addEventListener('touchstart', (event) => {
