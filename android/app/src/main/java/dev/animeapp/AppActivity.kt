@@ -33,6 +33,7 @@ import android.view.Gravity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.webkit.WebViewCompat
@@ -69,6 +70,13 @@ class AppActivity : ComponentActivity() {
     private val appName by lazy { AppName(applicationContext) { runOnUiThread(::applyName) } }
     private val appTheme by lazy { AppTheme(applicationContext) { runOnUiThread(::applyTheme) } }
     private lateinit var container: LinearLayout
+
+    /** What the status bar, the navigation bar and the camera take of the screen. */
+    private var edges = Insets.NONE
+    /** The phone has navigation buttons at the bottom, not gestures. */
+    private var hasButtons = false
+    private var bookFillsScreen = false
+    private val bookEdges by lazy { BookEdges(resources.displayMetrics.density) { runOnUiThread { webView.evaluateJavascript(it, null) } } }
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
     private val pickFiles =
@@ -163,7 +171,7 @@ class AppActivity : ComponentActivity() {
         ourOrigins = setOf(ttsuServer.origin, yomitanServer.origin, playerServer.origin)
 
         downloadsScript = readAsset("animeapp/downloads.js")
-        i18nScript = readAsset("animeapp/i18n.js")
+        i18nScript = readAsset("animeapp/i18n-ja.js") + readAsset("animeapp/i18n.js")
         dialScript = readAsset("animeapp/dial.js")
         // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
         yomitanShim = readAsset("animeapp/yomitan-shim.js")
@@ -175,6 +183,8 @@ class AppActivity : ComponentActivity() {
 
         webView = createLocalWebView(onHistoryChanged = ::onReaderHistoryChanged)
         // Export / backup files from ttsu are saved through this bridge.
+        webView.addJavascriptInterface(bookEdges, BookEdges.JS_NAME)
+        if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(webView, BookEdges.START_SCRIPT, ourOrigins)
         webView.addJavascriptInterface(DownloadBridge(applicationContext, appLanguage), DownloadBridge.JS_NAME)
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
@@ -198,18 +208,24 @@ class AppActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        // Keep the pages out from under the status bar / navigation bar.
-        // (A WebView ignores its own padding, so the padding goes on a container.)
-        ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        // Keep the pages out from under the status bar / navigation bar; only a book fills the screen.
+        ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
+            // As if the bars were there, also while a book or a film hides them.
+            val system = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val bars = Insets.max(system, cutout)
+            edges = bars
+            hasButtons = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement()).run { maxOf(left, right, bottom) } > 0
+            bookEdges.set(camera = cutout, bars = bars)
+            fitPages()
             bottomNav.view.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, 0, bars.right, bars.bottom) }
             // The Player's search field is at the bottom: the keyboard pushes it up.
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             playerPage.setPadding(0, 0, 0, (keyboard - bars.bottom).coerceAtLeast(0))
-            if (::dial.isInitialized) dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
+            if (::dial.isInitialized) {
+                dial.setEdges(bars)
+                dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
+            }
             WindowInsetsCompat.CONSUMED
         }
         fullscreenLayer = FrameLayout(this).apply {
@@ -273,7 +289,7 @@ class AppActivity : ComponentActivity() {
 
         // Dark / light theme, for every page and frame of ours (see AppTheme).
         addJavascriptInterface(appTheme, AppTheme.JS_NAME)
-        // Indonesian / English (see AppLanguage).
+        // Indonesian / English / Japanese (see AppLanguage).
         addJavascriptInterface(appLanguage, AppLanguage.JS_NAME)
         addJavascriptInterface(appName, AppName.JS_NAME)
         // The floating button (see FloatingDial).
@@ -470,6 +486,7 @@ class AppActivity : ComponentActivity() {
         fullscreenCallback = null
         fullscreenLayer.removeView(shown)
         fullscreenLayer.visibility = View.GONE
+        barsHidden = false
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         callback?.onCustomViewHidden()
@@ -509,16 +526,52 @@ class AppActivity : ComponentActivity() {
     private fun updateDial() {
         if (!::dial.isInitialized) return
         val view = currentWebView()
-        val reading = view === webView && Uri.parse(webView.url ?: "").run {
-            host == LocalAssetServer.TTSU_HOST && path?.trimEnd('/') == "/b"
-        }
+        val reading = view === webView && isBook(webView.url)
+        fitPages()
+        fillScreen(reading)
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
         // Around a video the dark theme is darker, like the subtitle list (--panel in theme.css).
         val watching = state.small && appTheme.isDark
-        container.setBackgroundColor(if (watching) Color.rgb(30, 31, 34) else appTheme.palette.page)
+        pages.setBackgroundColor(if (watching) Color.rgb(30, 31, 34) else appTheme.palette.page)
         motion.setBarVisible(bottomNav.view, nav)
         dial.show(state, topLeft = reading, raised = if (nav) bottomNav.view.height else 0)
+    }
+
+    private fun isBook(url: String?) = Uri.parse(url ?: "").run {
+        host == LocalAssetServer.TTSU_HOST && path?.trimEnd('/') == "/b"
+    }
+
+    /** A book gets the whole screen, the other pages what the bars leave. */
+    private fun fitPages() {
+        val url = webView.url
+        // On its way from a book to the settings, the Reader comes back to the book at once.
+        if (!isSettingsPage(url?.let(Uri::parse))) bookFillsScreen = isBook(url)
+        for (page in listOfNotNull(webView, playerPage, userWebView)) {
+            val free = if (page === webView && bookFillsScreen) Insets.NONE else edges
+            val layout = page.layoutParams as? FrameLayout.LayoutParams ?: continue
+            if (Insets.of(layout.leftMargin, layout.topMargin, layout.rightMargin, layout.bottomMargin) == free) continue
+            page.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(free.left, free.top, free.right, free.bottom) }
+        }
+    }
+
+    private var barsHidden = false
+
+    /**
+     * While reading, the clock goes. The line for gestures stays (Back would need two swipes
+     * without it); navigation buttons would lie on the text, so they go too.
+     */
+    private fun fillScreen(reading: Boolean) {
+        if (fullscreenView != null || reading == barsHidden) return
+        barsHidden = reading
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            if (reading) {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(if (hasButtons) WindowInsetsCompat.Type.systemBars() else WindowInsetsCompat.Type.statusBars())
+            } else {
+                show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
     }
 
     private fun loadDialItems(done: (List<FloatingDial.Item>) -> Unit) {
@@ -599,6 +652,7 @@ class AppActivity : ComponentActivity() {
             it.visibility = View.INVISIBLE
             pages.addView(it)
             userWebView = it
+            fitPages()
             it.loadUrl(userListUrl)
         }
 
@@ -724,7 +778,6 @@ class AppActivity : ComponentActivity() {
         val palette = appTheme.palette
         if (fullscreenView == null) applySystemBars()
         container.setBackgroundColor(palette.page)
-        pages.setBackgroundColor(palette.page)
         bottomNav.applyTheme(palette)
         dial.applyTheme(palette)
         BottomNav.applyTheme(playerPage, palette)

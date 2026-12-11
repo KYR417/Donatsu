@@ -20,12 +20,16 @@
   const isPlayer = () => location.origin === PLAYER && /^\/(index\.html)?$/.test(location.pathname);
   const isUserList = () => location.origin === PLAYER && location.pathname === '/user.html';
 
-  const english = () => {
+  /** In the app's language (Japanese: from i18n.js). */
+  const word = (id, en) => {
+    let language = 'id';
     try {
-      return window.AnimeAppLanguage.get() === 'en';
+      language = window.AnimeAppLanguage.get();
     } catch (e) {
-      return false;
+      /* keep Indonesian */
     }
+    if (language === 'en') return en;
+    return (language === 'ja' && window.AnimeAppI18n?.translate(id)) || id;
   };
   const go = (url) => () => {
     location.href = url;
@@ -39,7 +43,7 @@
       ['Tampilan baca', 'Reading view', 'M90.86,50.89a12,12,0,0,0-21.72,0l-64,136a12,12,0,0,0,21.71,10.22L42.44,164h75.12l15.58,33.11a12,12,0,0,0,21.72-10.22ZM53.74,140,80,84.18,106.27,140ZM200,84c-13.85,0-24.77,3.86-32.45,11.48a12,12,0,1,0,16.9,17c3-3,8.26-4.52,15.55-4.52,11,0,20,7.18,20,16v4.39A47.28,47.28,0,0,0,200,124c-24.26,0-44,17.94-44,40s19.74,40,44,40a47.18,47.18,0,0,0,22-5.38A12,12,0,0,0,244,192V124C244,101.94,224.26,84,200,84Zm0,96c-11,0-20-7.18-20-16s9-16,20-16,20,7.18,20,16S211,180,200,180Z', go(TTSU + '/settings?tab=Reader')],
     ]
       .filter(Boolean)
-      .map(([id, en, path, run]) => ({ label: english() ? en : id, icon: [256, 256, path], run }));
+      .map(([id, en, path, run]) => ({ label: word(id, en), icon: [256, 256, path], run }));
 
   const ownPage = () => isBook() || isShelf() || isPlayer();
   const dial = () => window.animeAppDial || (ownPage() ? null : { icon: SETTINGS_ICON, actions: shortcuts });
@@ -47,7 +51,7 @@
   // ---- Which Anki deck new cards go to: offered while reading or watching ----
   const CARDS = [256, 256, 'M180,72H36A20,20,0,0,0,16,92V204a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V92A20,20,0,0,0,180,72Zm-4,128H40V96H176ZM240,52V176a12,12,0,0,1-24,0V56H64a12,12,0,0,1,0-24H220A20,20,0,0,1,240,52Z'];
   const CHECK = [256, 256, 'M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z'];
-  const say = (id, en) => host.toast(english() ? en : id);
+  const say = (id, en) => host.toast(word(id, en));
 
   async function anki(action, params = {}) {
     const answer = JSON.parse(await window.animeappAnkiInvoke(JSON.stringify({ action, params, version: 2 })));
@@ -67,7 +71,7 @@
       },
     }));
   }
-  const deckAction = () => ({ label: english() ? 'Change deck' : 'Ganti dek', icon: CARDS, raw: true, menu: decks });
+  const deckAction = () => ({ label: word('Ganti dek', 'Change deck'), icon: CARDS, raw: true, menu: decks });
 
   async function attempt(work) {
     try {
@@ -194,8 +198,9 @@
   /** Is something (a dialog, a side panel, the dictionary popup) there, [up] px above the bottom? */
   function covered(up) {
     if (!document.body) return false;
-    const x = isBook() ? 36 : innerWidth - 50;
-    const y = isBook() ? 36 : innerHeight - up;
+    const edges = window.animeAppBars || { left: 0, top: 0 }; // a book lies under the bars too
+    const x = isBook() ? edges.left + 36 : innerWidth - 50;
+    const y = isBook() ? edges.top + 36 : innerHeight - up;
     const hit = document.elementFromPoint(x, y);
     if (!hit || hit.closest('.toast')) return false;
     // The popup hides in a shadow root: what is hit is a host that lies elsewhere.

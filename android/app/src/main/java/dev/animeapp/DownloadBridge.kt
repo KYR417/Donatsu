@@ -76,7 +76,7 @@ class DownloadBridge(private val context: Context, private val language: AppLang
             file.stream.close()
             val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
             context.contentResolver.update(file.uri, values, null, null)
-            toast(language.pick("Tersimpan", "Saved") + ": Download/$FOLDER/${file.name}")
+            toast(language.pick("Tersimpan", "Saved", "保存しました") + ": Download/$FOLDER/${file.name}")
         } catch (e: Exception) {
             context.contentResolver.delete(file.uri, null, null)
             fail("finishDownload", e)
@@ -89,13 +89,13 @@ class DownloadBridge(private val context: Context, private val language: AppLang
         runCatching { file.stream.close() }
         runCatching { context.contentResolver.delete(file.uri, null, null) }
         Log.w(TAG, "Download cancelled: $reason")
-        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
+        toast(language.pick("Gagal menyimpan file", "Could not save the file", "ファイルを保存できませんでした"))
     }
 
     @JavascriptInterface
     fun reportError(message: String) {
         Log.w(TAG, "Download error: $message")
-        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
+        toast(language.pick("Gagal menyimpan file", "Could not save the file", "ファイルを保存できませんでした"))
     }
 
     private fun sanitize(fileName: String): String {
@@ -105,7 +105,7 @@ class DownloadBridge(private val context: Context, private val language: AppLang
 
     private fun fail(where: String, e: Exception) {
         Log.e(TAG, "$where failed", e)
-        toast(language.pick("Gagal menyimpan file", "Could not save the file"))
+        toast(language.pick("Gagal menyimpan file", "Could not save the file", "ファイルを保存できませんでした"))
     }
 
     private fun toast(text: String) {

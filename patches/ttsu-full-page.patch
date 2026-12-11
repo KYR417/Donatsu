@@ -1,0 +1,49 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index 7dba280..e0fbd94 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -808,3 +808,29 @@ body.animeapp-dark-ui [role='banner']:active { transform: scale(0.97); }
+   body.animeapp-dark-ui .aa-empty,
+   body.animeapp-dark-ui [data-popover] > div { animation: none; }
+ }
++
++/* The book fills the whole screen (the app hides the status bar). Its text keeps clear of the
++   camera, what stands in the corners also of the screen's round corners. The app sets
++   --animeapp-cutout-*. */
++div.animeapp-page {
++  padding: max(2rem, calc(var(--animeapp-cutout-top, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem))
++    max(2rem, calc(var(--animeapp-cutout-bottom, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++}
++@media (min-width: 768px) {
++  div.animeapp-page {
++    padding-left: max(2rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++    padding-right: max(2rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++  }
++}
++#ttu-page-footer { padding-left: max(0.75rem, var(--animeapp-cutout-left, 0px)); }
++#ttu-page-footer > .fixed {
++  bottom: 0.75rem;
++  right: max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++}
++/* Contents, reading tracker, pictures: panels over the book. */
++.writing-horizontal-tb.fixed.top-0.left-0.h-full {
++  padding-top: var(--animeapp-cutout-top, 0px);
++  padding-left: var(--animeapp-cutout-left, 0px);
++}
+diff --git a/apps/web/src/lib/components/book-reader/book-reader.svelte b/apps/web/src/lib/components/book-reader/book-reader.svelte
+index 0544f56..5e38ba8 100644
+--- a/apps/web/src/lib/components/book-reader/book-reader.svelte
++++ b/apps/web/src/lib/components/book-reader/book-reader.svelte
+@@ -280,7 +280,9 @@
+     The reader is currently blurred due to an external application (e. g. exstatic)
+   </div>
+ {/if}
+-<div bind:this={$containerEl$} class="{pxReader} py-8">
++<!-- AnimeApp: a book fills the whole screen; its text keeps clear of the camera. -->
++<svelte:window on:animeapp-edges={() => height$.next(height)} />
++<div bind:this={$containerEl$} class="{pxReader} py-8 animeapp-page">
+   {#if viewMode === ViewMode.Continuous}
+     <BookReaderContinuous
+       {htmlContent}

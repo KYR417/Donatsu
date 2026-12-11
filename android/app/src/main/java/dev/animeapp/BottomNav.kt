@@ -71,9 +71,9 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
 
     /** The tabs' names, in the app's language. */
     fun applyLanguage(language: AppLanguage) {
-        pill.setLabel(AppPage.PLAYER, language.pick("Tonton", "Watch"))
-        pill.setLabel(AppPage.READER, language.pick("Baca", "Read"))
-        pill.setLabel(AppPage.USER, language.pick("Setelan", "Settings"))
+        pill.setLabel(AppPage.PLAYER, language.pick("Tonton", "Watch", "見る"))
+        pill.setLabel(AppPage.READER, language.pick("Baca", "Read", "読む"))
+        pill.setLabel(AppPage.USER, language.pick("Setelan", "Settings", "設定"))
     }
 
     /** Colours of the current theme (see AppTheme). */

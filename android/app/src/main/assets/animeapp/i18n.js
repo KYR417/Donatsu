@@ -1,4 +1,4 @@
-// The app's language: Indonesian ("id") or English ("en"), chosen in the User tab.
+// The app's language: Indonesian ("id"), English ("en") or Japanese ("ja"), chosen in the User tab.
 //
 // The app injects this script into every page of ours (Player, User tab, ttsu) before
 // anything is drawn. It looks up each visible text in PAIRS below and replaces it when it is in
@@ -8,6 +8,7 @@
 // PAIRS: [Indonesian, English, other English spellings...].
 //   {d} a number (decimal comma in Indonesian, decimal point in English)
 //   {x} any text (translated too, if it is listed)
+// The Japanese is in i18n-ja.js, which the app runs just before this.
 (function () {
   if (window.AnimeAppI18n || location.hostname.startsWith('yomitan.')) return;
 
@@ -273,6 +274,8 @@
     ["Tutup daftar isi", "Close table of contents", "Close Table of Contents"],
     ["Tutup galeri gambar", "Close image gallery", "Close Image Gallery"],
     ["Lihat gambar", "Show image", "Show Image"],
+    ["Progres bab:", "Chapter progress:", "Chapter Progress:"],
+    ["Bagian awal", "Preface"],
     ["Gambar sebelumnya", "Previous image", "Previous Image"],
     ["Gambar berikutnya", "Next image", "Next Image"],
     ["Selesai membaca buku", "Complete book", "Complete Book"],
@@ -735,12 +738,13 @@
   const ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'alt'];
 
   // By the language to show: exact texts, and rules for texts with {d} or {x} in them.
-  const tables = { id: new Map(), en: new Map() };
-  const patterns = { id: [], en: [] };
+  const tables = { id: new Map(), en: new Map(), ja: new Map() };
+  const patterns = { id: [], en: [], ja: [] };
 
   const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  function addRule(target, from, to) {
+  /** [swap]: the numbers are written the other way (see swapNumber). */
+  function addRule(target, from, to, swap) {
     if (from === to) return;
     if (!/\{[dx]\}/.test(from)) {
       if (!tables[target].has(from)) tables[target].set(from, to);
@@ -755,18 +759,30 @@
         return part === '{d}' ? '([+−-]?[\\d.,]+)' : '(.+?)';
       })
       .join('');
-    patterns[target].push({ regex: new RegExp(`^${source}$`), kinds, to });
+    patterns[target].push({ regex: new RegExp(`^${source}$`), kinds, to, swap });
   }
 
   for (const [indonesian, english, ...others] of PAIRS) {
-    addRule('en', indonesian, english);
-    for (const form of others) addRule('en', form, english);
-    for (const form of [english, ...others]) addRule('id', form, indonesian);
+    addRule('en', indonesian, english, true);
+    for (const form of others) addRule('en', form, english, true);
+    for (const form of [english, ...others]) addRule('id', form, indonesian, true);
   }
+
+  // Numbers are written as in English.
+  const japanese = new Map(window.AnimeAppJapanese || []);
+  delete window.AnimeAppJapanese;
+  for (const [indonesian, ...others] of PAIRS) {
+    const text = japanese.get(indonesian);
+    if (text === undefined) continue;
+    for (const form of others) addRule('ja', form, text, false);
+    addRule('ja', indonesian, text, true);
+  }
+  for (const [indonesian, text] of japanese) addRule('ja', indonesian, text, true);
 
   let language = 'id';
   try {
     language = (window.AnimeAppLanguage && window.AnimeAppLanguage.get()) || 'id';
+    if (!tables[language]) language = 'id';
   } catch (e) {
     /* keep Indonesian */
   }
@@ -778,14 +794,15 @@
   function lookup(text) {
     const exact = tables[language].get(text);
     if (exact !== undefined) return exact;
-    for (const { regex, kinds, to } of patterns[language]) {
+    for (const { regex, kinds, to, swap } of patterns[language]) {
       const match = regex.exec(text);
       if (!match) continue;
       let i = 0;
       return to.replace(/\{[dx]\}/g, () => {
         const kind = kinds[i];
         i += 1;
-        return kind === '{d}' ? swapNumber(match[i]) : translate(match[i]);
+        if (kind === '{x}') return translate(match[i]);
+        return swap ? swapNumber(match[i]) : match[i];
       });
     }
     if (text.includes(' · ')) return text.split(' · ').map(translate).join(' · ');
@@ -809,15 +826,34 @@
   function translateText(node) {
     const parent = node.parentElement;
     if (!parent || parent.closest(SKIP)) return;
-    const result = translate(node.data);
+    const result = translate(sourceOf(node, '', node.data));
+    remember(node, '', node.data, result);
     if (result !== node.data) node.data = result;
+  }
+
+  // What a text said before it was translated, as long as it still says what we made of it: from
+  // Japanese there is no way back otherwise. Text node or element -> {name: [before, after]}.
+  const translated = new WeakMap();
+
+  function sourceOf(node, name, now) {
+    const [before, after] = translated.get(node)?.[name] || [];
+    return after === now ? before : now;
+  }
+
+  function remember(node, name, now, result) {
+    const source = sourceOf(node, name, now);
+    const known = translated.get(node) || {};
+    if (source === result) delete known[name];
+    else known[name] = [source, result];
+    translated.set(node, known);
   }
 
   function translateAttributes(element) {
     for (const name of ATTRIBUTES) {
       const value = element.getAttribute(name);
       if (!value) continue;
-      const result = translate(value);
+      const result = translate(sourceOf(element, name, value));
+      remember(element, name, value, result);
       if (result !== value) element.setAttribute(name, result);
     }
   }
@@ -883,9 +919,9 @@
       return language;
     },
     translate,
-    /** Switches this page to "id" or "en" at once (called by the app). */
+    /** Switches this page to "id", "en" or "ja" at once (called by the app). */
     set(next) {
-      if (next !== 'id' && next !== 'en') return;
+      if (!tables[next]) return;
       language = next;
       if (document.documentElement) {
         setPageLanguage();

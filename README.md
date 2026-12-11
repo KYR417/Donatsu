@@ -4,7 +4,7 @@ Aplikasi Android untuk belajar bahasa Jepang dari anime dan light novel. Baca EP
 dengan subtitle, ketuk kata untuk melihat artinya, lalu simpan jadi kartu AnkiDroid. Semuanya
 berjalan di HP tanpa internet; internet hanya dipakai kalau memutar magnet link.
 
-Versi sekarang: **1.0**, untuk Android 10 ke atas.
+Versi sekarang: **1.1**, untuk Android 10 ke atas.
 
 ## Isi folder
 
@@ -41,6 +41,7 @@ git apply ..\patches\ttsu-discord-theme.patch  # warna ala Discord, menggantikan
 git apply ..\patches\ttsu-user-colors.patch  # warna aplikasi bisa dipilih di Setelan
 git apply ..\patches\ttsu-own-fonts.patch  # impor huruf sendiri, nama jenis kartu, tombol kamus
 git apply ..\patches\ttsu-real-books.patch  # buku timbul di rak, kartu kemajuan saat impor
+git apply ..\patches\ttsu-full-page.patch  # halaman buku mengisi seluruh layar
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -85,9 +86,10 @@ mode gelap/terang).
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
-**Bahasa:** pilih **Indonesia** atau **English** di Setelan → Bahasa; semua halaman langsung
+**Bahasa:** pilih **Indonesia**, **English**, atau **日本語** di Setelan → Bahasa; semua halaman langsung
 berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi daftar terjemahan.
-Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu.
+Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu, dan
+bahasa Jepangnya ke `assets/animeapp/i18n-ja.js`.
 
 ## Menu bawah: Tonton · Baca · Setelan
 

@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.Insets
 import androidx.core.graphics.PathParser
 import org.json.JSONArray
 import org.json.JSONObject
@@ -101,6 +102,7 @@ class FloatingDial(
     private var topLeft = false
     private var raised = 0
     private var keyboard = false
+    private var edges = Insets.NONE
     private var dark = true
     private var placed = false
     private val goIdle = Runnable { if (state.idle && !isOpen) fab.animate().alpha(IDLE_ALPHA).setDuration(600).start() }
@@ -153,6 +155,13 @@ class FloatingDial(
         }
     }
 
+    /** What the bars and the camera take of the screen: the button keeps clear of it. */
+    fun setEdges(next: Insets) {
+        if (next == edges) return
+        edges = next
+        place(false)
+    }
+
     /** Typing: the button makes room. */
     fun setKeyboard(visible: Boolean) {
         if (visible == keyboard) return
@@ -199,8 +208,8 @@ class FloatingDial(
         val left = (a[0] - o[0]).toFloat()
         val top = (a[1] - o[1]).toFloat()
         val margin = if (state.small) 8 else 20
-        val x = if (topLeft) left + dp(12) else left + anchor.width - dp(margin) - dp(SIZE) * restScale
-        val y = if (topLeft) top + dp(12) else top + anchor.height - dp(margin + state.lift) - dp(SIZE) * restScale - raised
+        val x = if (topLeft) left + edges.left + dp(12) else left + anchor.width - edges.right - dp(margin) - dp(SIZE) * restScale
+        val y = if (topLeft) top + edges.top + dp(12) else top + anchor.height - edges.bottom - dp(margin + state.lift) - dp(SIZE) * restScale - raised
         fab.pivotX = 0f
         fab.pivotY = 0f
         fab.animate().cancel()
@@ -248,7 +257,7 @@ class FloatingDial(
 
         val gap = dp(8)
         val size = dp(SIZE) * restScale
-        val room = if (topLeft) height - (fab.translationY + size).toInt() - gap * 2 else fab.translationY.toInt() - dp(40)
+        val room = if (topLeft) height - edges.bottom - (fab.translationY + size).toInt() - gap * 2 else fab.translationY.toInt() - edges.top - dp(16)
         rows.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
         menu.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, minOf(rows.measuredHeight, room)).apply {
             gravity = Gravity.TOP or Gravity.START

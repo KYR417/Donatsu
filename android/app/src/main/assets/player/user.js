@@ -58,7 +58,7 @@ function crossFade(change, settledMs) {
   transition.finished.then(tidy, tidy);
 }
 
-// App language (User tab): Indonesian or English. Saved by the app (AppLanguage.kt), which
+// App language (User tab): Indonesian, English or Japanese. Saved by the app (AppLanguage.kt), which
 // also switches every page (assets/animeapp/i18n.js).
 const languageBridge = window.AnimeAppLanguage;
 const languageSection = document.getElementById('language-section');
