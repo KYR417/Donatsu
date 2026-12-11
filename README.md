@@ -37,6 +37,7 @@ git apply ..\patches\ttsu-short-names.patch  # nama menu yang lebih singkat
 git apply ..\patches\ttsu-discord-theme.patch  # warna ala Discord, menggantikan aurora
 git apply ..\patches\ttsu-user-colors.patch  # warna aplikasi bisa dipilih di Setelan
 git apply ..\patches\ttsu-own-fonts.patch  # impor huruf sendiri, nama jenis kartu, tombol kamus
+git apply ..\patches\ttsu-real-books.patch  # buku timbul di rak, kartu kemajuan saat impor
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
