@@ -164,7 +164,9 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebed
 /* Language: two choices instead of three. */
 .theme-choice.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-/* Colours (User tab): the app's and the time bar's. */
+#color-menu { margin-top: 12px; }
+
+/* Colours (color.html): the app's and the time bar's. */
 .color-card { padding: 0 16px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--glass); }
 .color-row { padding: 14px 0; }
 .color-row + .color-row { border-top: 1px solid var(--glass-border); }
@@ -186,3 +188,9 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebed
 .seek-sample { position: relative; height: 16px; margin: 0 0 16px; }
 .seek-sample::before { content: ''; position: absolute; inset: 6px 0; border-radius: 2px; background: linear-gradient(to right, var(--seek) 60%, var(--gray-600) 0); }
 .seek-sample::after { content: ''; position: absolute; left: calc(60% - 8px); width: 16px; height: 16px; border-radius: 50%; background: var(--seek); }
+
+.page-head { display: flex; align-items: center; gap: 4px; margin: 0 0 24px -8px; }
+.page-head h1 { margin: 0; }
+.page-head .back { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; }
+.page-head .back:active { background: var(--selected-tint); }
+.page-head .icon { width: 22px; height: 22px; transform: scaleX(-1); }

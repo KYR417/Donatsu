@@ -190,6 +190,7 @@
     ["Gambar dan suara ditambah", "Picture and audio added"],
     ["Kartu baru", "New card"],
     ["Kalimat, gambar, dan suara", "Sentence, picture and audio"],
+    ["Warna aplikasi dan bar waktu video", "App colour and video time bar"],
     ["Warna aplikasi", "App colour"],
     ["Bar waktu video", "Video time bar"],
     ["Ikut aplikasi", "Same as the app"],

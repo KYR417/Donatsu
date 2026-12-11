@@ -337,8 +337,8 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
                 if (view === userWebView && request.isForMainFrame && request.url.host in ourHosts) {
-                    // ttsu's way out of Settings (its book shelf) leads to the User menu here.
-                    if (isShelf(request.url.toString())) backToUserList() else openInUser(request.url.toString())
+                    // ttsu's way out of Settings (its book shelf), or a link back, leads to the User menu.
+                    if (isShelf(request.url.toString()) || isUserList(request.url.toString())) backToUserList() else openInUser(request.url.toString())
                     return true
                 }
                 if (request.url.host in ourHosts) return false

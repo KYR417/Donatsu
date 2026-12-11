@@ -1,4 +1,4 @@
-// The User tab (user.html) and the About page (about.html).
+// The User tab (user.html), its colour page (color.html) and the About page (about.html).
 import { USER_ICONS } from './user-icons.js';
 import { stepSlider } from './steps.js';
 
@@ -22,6 +22,8 @@ for (const link of document.querySelectorAll('.menu a')) {
   if (link.dataset.icon) link.prepend(svg(USER_ICONS[link.dataset.icon], 'icon'));
   link.append(svg(USER_ICONS.caret, 'caret'));
 }
+
+document.querySelector('.back')?.append(svg(USER_ICONS.caret, 'icon'));
 
 // Version: the app passes it in the address (user.html?v=1.0).
 const version = new URLSearchParams(location.search).get('v') || '';
@@ -95,7 +97,7 @@ if (themeBridge && themeSection) {
   show();
 }
 
-// The two colours (User tab): the app's, and the time bar's (which can be the app's). Saved by
+// The two colours (color.html): the app's, and the time bar's (which can be the app's). Saved by
 // the app (AppTheme.kt), which also recolours every page and the bars.
 const COLORS = ['#5865f2', '#1f8bff', '#1abc9c', '#23a55a', '#f0b232', '#f47b3a', '#ff0033', '#eb459e', '#9b59b6'];
 const colorSection = document.getElementById('color-section');
