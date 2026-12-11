@@ -36,6 +36,7 @@ git apply ..\patches\ttsu-one-dial.patch  # menu tombol mengambang diserahkan ke
 git apply ..\patches\ttsu-short-names.patch  # nama menu yang lebih singkat
 git apply ..\patches\ttsu-discord-theme.patch  # warna ala Discord, menggantikan aurora
 git apply ..\patches\ttsu-user-colors.patch  # warna aplikasi bisa dipilih di Setelan
+git apply ..\patches\ttsu-own-fonts.patch  # impor huruf sendiri, nama jenis kartu, tombol kamus
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -152,8 +153,8 @@ bagian itu diunduh lebih dulu (di emulator ±10 detik). Subtitle dipilih lewat i
 Tombol "+" di popup kamus langsung membuat kartu di **AnkiDroid** (tanpa AnkiConnect).
 Tombol-tombol popup dibuat seukuran jempol (patch Yomitan, `ext/css/display.css`).
 AnkiDroid harus terpasang di HP. Nyalakan di tab User → Kartu Anki → Add to AnkiDroid.
-Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "AnimeApp" dan
-jenis kartu "AnimeApp Japanese".
+Pertama kali, aplikasi minta izin akses AnkiDroid, lalu membuat deck "Donatsu" dan
+jenis kartu "Donatsu" (namanya bisa diganti di Setelan).
 
 Tampilan kartunya meniru JP Mining Note dan ikut mode terang/gelap Anki:
 - Depan: kata saja (kartu kalimat dari Player: kalimatnya).

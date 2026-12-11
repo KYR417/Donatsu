@@ -30,6 +30,7 @@ class AnkiBridge(
     private val context: Context,
     /** Asks the user for AnkiDroid's database permission; blocks until answered. */
     private val requestPermission: () -> Boolean,
+    private val userFonts: UserFonts,
 ) {
     private val resolver: ContentResolver = context.contentResolver
 
@@ -52,6 +53,13 @@ class AnkiBridge(
             "version" -> { ensureReady(); return API_VERSION }
             "animeappStatus" -> return status()
             "apiReflect" -> return apiReflect(params)
+            "animeappFonts" -> return userFonts.list()
+            "animeappFontAdd" -> return userFonts.add(
+                params.getString("name"),
+                params.getString("extension"),
+                Base64.decode(params.getString("data"), Base64.DEFAULT),
+            )
+            "animeappFontRemove" -> { userFonts.remove(params.getString("name")); return JSONObject.NULL }
         }
         ensureReady()
         return when (action) {
@@ -79,6 +87,7 @@ class AnkiBridge(
             "sync" -> JSONObject.NULL
             "multi" -> multi(params.getJSONArray("actions"))
             "animeappSetup" -> setUpAnimeAppNoteType()
+            "animeappRenameModel" -> JSONObject().put("model", renameOurModel(params.getString("name")))
             "animeappSetDeck" -> { setChosenDeck(params.optString("deck")); JSONObject.NULL }
             "animeappSetCardFont" -> setCardFont(params)
             else -> throw IllegalArgumentException("unsupported action")
@@ -108,6 +117,7 @@ class AnkiBridge(
         .put("installed", isInstalled())
         .put("permission", hasPermission())
         .put("deck", prefs.getString(PREF_DECK, "").orEmpty())
+        .put("modelNames", JSONArray(ourModelNames()))
 
     // --- the chosen deck ------------------------------------------------------
     //
@@ -163,18 +173,74 @@ class AnkiBridge(
         return result
     }
 
+    private fun findModel(name: String): Model? =
+        models().firstOrNull { it.name == name }
+            // Each page's Yomitan remembers the name our note type had when it was chosen.
+            ?: if (name in ourModelNames()) ourModel() else null
+
     private fun modelByName(name: String) =
-        models().firstOrNull { it.name == name } ?: throw IllegalArgumentException("model was not found: $name")
+        findModel(name) ?: throw IllegalArgumentException("model was not found: $name")
 
     private fun modelById(id: Long, cache: MutableMap<Long, Model>) =
         cache.getOrPut(id) {
             models().firstOrNull { it.id == id } ?: Model(id, "", emptyList())
         }
 
-    /** Creates the "AnimeApp" deck and the "AnimeApp Japanese" note type if they are missing. */
+    // --- our own note type ----------------------------------------------------
+    //
+    // Found by its id, so that it may be renamed (in the settings, or in AnkiDroid itself).
+
+    private fun ourModelNames(): Set<String> =
+        setOf(DEFAULT_MODEL, LEGACY_MODEL) + prefs.getStringSet(PREF_MODEL_NAMES, emptySet()).orEmpty()
+
+    private fun ourModel(): Model? {
+        val all = models()
+        val id = prefs.getLong(PREF_MODEL_ID, 0)
+        val model = all.firstOrNull { it.id == id }
+            ?: ourModelNames().firstNotNullOfOrNull { name -> all.firstOrNull { it.name == name } }
+            ?: return null
+        remember(model)
+        // It was called "AnimeApp Japanese" before the app was called Donatsu.
+        if (model.name == LEGACY_MODEL && all.none { it.name == DEFAULT_MODEL }) {
+            runCatching { return rename(model, DEFAULT_MODEL) }
+                .onFailure { Log.w("AnkiBridge", "could not rename the note type", it) }
+        }
+        return model
+    }
+
+    private fun remember(model: Model) {
+        val names = prefs.getStringSet(PREF_MODEL_NAMES, emptySet()).orEmpty()
+        if (prefs.getLong(PREF_MODEL_ID, 0) == model.id && model.name in names) return
+        prefs.edit().putLong(PREF_MODEL_ID, model.id).putStringSet(PREF_MODEL_NAMES, names + model.name).apply()
+    }
+
+    /** AnkiDroid keeps the cards: only the name changes. */
+    private fun rename(model: Model, name: String): Model {
+        val uri = Uri.withAppendedPath(MODELS_URI, model.id.toString())
+        resolver.update(uri, ContentValues().apply { put("name", name) }, null, null)
+        val renamed = models().first { it.id == model.id }
+        check(renamed.name == name) { "AnkiDroid did not rename the note type" }
+        remember(renamed)
+        return renamed
+    }
+
+    private fun renameOurModel(name: String): String {
+        val model = ourModel() ?: throw IllegalStateException("the note type was not found")
+        val wanted = name.trim()
+        require(wanted.isNotEmpty()) { "the name is empty" }
+        if (wanted == model.name) return wanted
+        require(models().none { it.name == wanted }) { "Nama ini sudah dipakai jenis kartu lain" }
+        return rename(model, wanted).name
+    }
+
+    /** The deck for cards when none was chosen: the one from before the app was called Donatsu, if any. */
+    private fun defaultDeck(): String = if (LEGACY_DECK in decks()) LEGACY_DECK else DEFAULT_DECK
+
+    /** Creates the deck and our note type if they are missing. */
     private fun setUpAnimeAppNoteType(): JSONObject {
-        deckId(DEFAULT_DECK)
-        val model = models().firstOrNull { it.name == DEFAULT_MODEL } ?: run {
+        val deck = chosenDeck() ?: defaultDeck()
+        deckId(deck)
+        val model = ourModel() ?: run {
             val values = ContentValues().apply {
                 put("name", DEFAULT_MODEL)
                 put("field_names", DEFAULT_FIELDS.joinToString(FIELD_SEPARATOR))
@@ -190,7 +256,7 @@ class AnkiBridge(
                 put("answer_format", CARD_BACK)
             }
             resolver.update(Uri.withAppendedPath(modelUri, "templates/0"), template, null, null)
-            modelByName(DEFAULT_MODEL)
+            models().first { it.name == DEFAULT_MODEL }.also(::remember)
         }
         val modelUri = Uri.withAppendedPath(MODELS_URI, model.id.toString())
         // Older AnimeApp note types miss some fields: add them (at the end, the API cannot reorder).
@@ -210,7 +276,7 @@ class AnkiBridge(
         }.onFailure { Log.w("AnkiBridge", "could not update the card look", it) }
         val fields = models().firstOrNull { it.id == model.id }?.fields ?: model.fields
         return JSONObject()
-            .put("deck", chosenDeck() ?: DEFAULT_DECK)
+            .put("deck", deck)
             .put("model", model.name)
             .put("fields", JSONArray(fields))
     }
@@ -254,7 +320,7 @@ class AnkiBridge(
 
     /** Returns null if the note can be added, otherwise the reason. */
     private fun canAdd(note: JSONObject): String? {
-        val model = models().firstOrNull { it.name == note.optString("modelName") }
+        val model = findModel(note.optString("modelName"))
             ?: return "model was not found: ${note.optString("modelName")}"
         val fields = orderedFieldValues(model, note.getJSONObject("fields"))
         if (fields.first().isBlank()) return "cannot create note because it is empty"
@@ -268,7 +334,7 @@ class AnkiBridge(
     private fun addNote(note: JSONObject): Long {
         canAdd(note)?.let { throw IllegalStateException(it) }
         val model = modelByName(note.getString("modelName"))
-        val deckId = deckId(chosenDeck() ?: note.optString("deckName").ifEmpty { DEFAULT_DECK })
+        val deckId = deckId(chosenDeck() ?: note.optString("deckName").ifEmpty { defaultDeck() })
         val fields = orderedFieldValues(model, note.getJSONObject("fields"))
         val tags = note.optJSONArray("tags")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }.orEmpty()
 
@@ -325,11 +391,14 @@ class AnkiBridge(
 
     // --- media --------------------------------------------------------------
 
-    private fun storeMediaFile(fileName: String, base64: String): String {
+    private fun storeMediaFile(fileName: String, base64: String): String =
+        storeMediaFile(fileName, Base64.decode(base64, Base64.DEFAULT))
+
+    private fun storeMediaFile(fileName: String, bytes: ByteArray): String {
         val dir = File(context.cacheDir, "anki-media").apply { mkdirs() }
         val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val file = File(dir, safeName)
-        file.writeBytes(Base64.decode(base64, Base64.DEFAULT))
+        file.writeBytes(bytes)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         context.grantUriPermission(ANKI_PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
@@ -359,8 +428,8 @@ class AnkiBridge(
     /**
      * Uses a font from the app on AnimeApp cards. The font files are stored once in AnkiDroid's
      * media (names starting with "_" so Anki's "Check media" keeps them; they sync along).
-     * params: name, generic, faces: [{key, weight, data?}]. An empty name goes back to the
-     * default font. Returns {missing: [keys]} when some files must be sent with their data.
+     * params: name, generic, faces: [{key, weight, data?, file?}]; file: one of the user's own
+     * fonts (UserFonts). An empty name goes back to the default font. Returns {missing: [keys]} when some files must be sent with their data.
      */
     private fun setCardFont(params: JSONObject): JSONObject {
         val name = params.optString("name")
@@ -374,7 +443,11 @@ class AnkiBridge(
                 val key = face.getString("key").replace(Regex("[^A-Za-z0-9_-]"), "_")
                 val prefKey = PREF_FONT_FILE + key
                 var stored = prefs.getString(prefKey, null)
-                if (face.has("data")) {
+                val own = face.optString("file").takeIf { it.isNotEmpty() }?.let(userFonts::file)
+                if (own != null && stored == null) {
+                    stored = storeMediaFile("_animeapp_font_$key.${own.extension}", own.readBytes())
+                    prefs.edit().putString(prefKey, stored).apply()
+                } else if (face.has("data")) {
                     stored = storeMediaFile("_animeapp_font_$key.woff2", face.getString("data"))
                     prefs.edit().putString(prefKey, stored).apply()
                 }
@@ -383,14 +456,16 @@ class AnkiBridge(
                     continue
                 }
                 val weight = face.getString("weight")
+                val format = UserFonts.FORMATS[own?.extension] ?: "woff2"
                 css.append("@font-face { font-family: '$name'; font-weight: $weight; ")
-                    .append("src: url('$stored') format('woff2'); }\n")
+                    .append("src: url('$stored') format('$format'); }\n")
             }
             if (missing.length() > 0) return JSONObject().put("missing", missing)
-            css.append(".card { font-family: '$name', $generic; }")
+            // Everything on the card, the meaning too.
+            css.append(".card, .card .pitch, .card .definition, .card .extra { font-family: '$name', $generic; }")
         }
         prefs.edit().putString(PREF_CARD_FONT_CSS, css.toString()).apply()
-        models().firstOrNull { it.name == DEFAULT_MODEL }?.let { model ->
+        ourModel()?.let { model ->
             val values = ContentValues().apply { put("css", cardCss()) }
             resolver.update(Uri.withAppendedPath(MODELS_URI, model.id.toString()), values, null, null)
         }
@@ -459,8 +534,12 @@ class AnkiBridge(
         private const val PREF_CARD_FONT_CSS = "card_font_css"
         private const val PREF_DECK = "deck"
         private const val PREF_FONT_FILE = "font_file_"
-        const val DEFAULT_DECK = "AnimeApp"
-        const val DEFAULT_MODEL = "AnimeApp Japanese"
+        private const val PREF_MODEL_ID = "model_id"
+        private const val PREF_MODEL_NAMES = "model_names"
+        private const val DEFAULT_DECK = "Donatsu"
+        private const val LEGACY_DECK = "AnimeApp"
+        private const val DEFAULT_MODEL = "Donatsu"
+        private const val LEGACY_MODEL = "AnimeApp Japanese"
         // Fields: Audio is the sentence's sound and Picture a still from the video (both from the
         // Player). IsSentenceCard is filled in for the Player's sentence cards.
         private val DEFAULT_FIELDS = listOf(

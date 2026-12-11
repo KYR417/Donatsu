@@ -90,7 +90,8 @@ class MainActivity : ComponentActivity() {
 
     /** AnkiDroid requests run here, one at a time, off the UI thread. */
     private val ankiExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val ankiBridge by lazy { AnkiBridge(applicationContext, ::requestAnkiPermissionBlocking) }
+    private val ankiBridge by lazy { AnkiBridge(applicationContext, ::requestAnkiPermissionBlocking, userFonts) }
+    private val userFonts by lazy { UserFonts(applicationContext) }
     private var pendingAnkiPermission: CompletableFuture<Boolean>? = null
 
     /** Android's "Allow AnimeApp to access AnkiDroid?" dialog. */
@@ -311,6 +312,7 @@ class MainActivity : ComponentActivity() {
             ): WebResourceResponse? =
                 ttsuServer.handle(request.url)
                     ?: yomitanServer.handle(request.url)
+                    ?: userFonts.handle(request.url)
                     ?: (if (isPlayer(view)) mediaLibrary.handle(request.url, request) ?: torrents.handle(request.url, request) else null)
                     ?: playerServer.handle(request.url)
 

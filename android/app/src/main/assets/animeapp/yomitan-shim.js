@@ -301,6 +301,17 @@
     }
 
     // --- storage -------------------------------------------------------------
+    // Each page (Reader, Player, settings) has its own Yomitan backend, with the settings in
+    // memory. They share localStorage: when another page saves new settings, use them here too.
+    // (Saving the same settings again changes nothing there, so this does not go back and forth.)
+    window.addEventListener('storage', (event) => {
+      const backend = backendEndpoint();
+      if (event.key !== LOCAL_PREFIX + 'options' || !event.newValue || !backend || !backend.listening) return;
+      const value = JSON.parse(JSON.parse(event.newValue));
+      const sender = { id: EXTENSION_ID, frameId: 0, url: location.href, origin: location.origin };
+      // "from" is nobody: the answer is dropped.
+      backend.deliver({ t: 'msg', requestId: 0, from: 0, msg: { action: 'setAllSettings', params: { value, source: 'animeapp-sync' } }, sender });
+    });
     function readLocal(key) {
       const raw = localStorage.getItem(LOCAL_PREFIX + key);
       return raw === null ? undefined : JSON.parse(raw);

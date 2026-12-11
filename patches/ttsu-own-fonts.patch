@@ -1,0 +1,573 @@
+diff --git a/apps/web/src/lib/components/settings/settings-anki.svelte b/apps/web/src/lib/components/settings/settings-anki.svelte
+index 737e515..e215e63 100644
+--- a/apps/web/src/lib/components/settings/settings-anki.svelte
++++ b/apps/web/src/lib/components/settings/settings-anki.svelte
+@@ -6,12 +6,12 @@
+   import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
+   import { getAnimeAppYomitan, type AnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+   import {
+-    ANIMEAPP_MODEL,
+     applyCardFont,
+     getCardFontChoice,
+     setCardFontChoice
+   } from '$lib/data/animeapp-card-font';
+-  import { popupFonts } from '$lib/data/animeapp-popup-fonts';
++  import { allFonts, loadImportedFonts } from '$lib/data/animeapp-popup-fonts';
++  import SettingsFontImport from '$lib/components/settings/settings-font-import.svelte';
+ 
+   // AnimeApp: "Add to AnkiDroid" settings. Cards are added by Yomitan's "+" button,
+   // straight into AnkiDroid (no AnkiConnect needed).
+@@ -32,12 +32,20 @@
+   let model = '';
+   let deckNames: string[] = [];
+   let modelNames: string[] = [];
++  /** The names our own note type has, and had before it was renamed. */
++  let ourModelNames: string[] = [];
++  let isOurModel = false;
++
++  $: isOurModel = ourModelNames.includes(model);
++  // Also when the chosen font was deleted elsewhere on the page.
++  $: if ($allFonts) cardFont = getCardFontChoice();
+ 
+   onMount(() => {
+     load().catch(showError);
+   });
+ 
+   async function load() {
++    await loadImportedFonts(yomitan);
+     const full = await yomitan.api('optionsGetFull');
+     profileIndex = full.profileCurrent;
+     const anki = full.profiles[profileIndex].options.anki;
+@@ -49,23 +57,51 @@
+ 
+     const status = await yomitan.anki('animeappStatus');
+     ankiInstalled = status.installed;
++    ourModelNames = status.modelNames;
+     // The deck is kept by the app (one choice for the Reader and the Player), not per page.
+     if (status.deck) deck = status.deck;
+     else if (deck) await yomitan.anki('animeappSetDeck', { deck });
+     if (enabled && ankiInstalled) {
+-      await loadAnkiLists();
+-      if (model === ANIMEAPP_MODEL) {
++      if (ourModelNames.includes(model)) {
+         // A newer app version may have added fields to our note type: fill them in too.
+         const setup = await yomitan.anki('animeappSetup');
++        await useModelName(setup.model);
+         const current = Object.keys(cardFormat?.fields ?? {});
+         if (setup.fields.some((name: string) => !current.includes(name))) {
+           await chooseCardType(deck, model, setup.fields);
+         }
+       }
++      await loadAnkiLists();
+     }
+     ready = true;
+   }
+ 
++  /** Our note type was renamed: cards must be added under its new name. */
++  async function useModelName(name: string) {
++    if (name === model) return;
++    await modify([{ action: 'set', path: `cardFormats[${cardFormatIndex}].model`, value: name }]);
++    model = name;
++    if (!ourModelNames.includes(name)) ourModelNames = [...ourModelNames, name];
++  }
++
++  function onModelRename(event: Event) {
++    const input = event.target as HTMLInputElement;
++    const name = input.value.trim();
++    if (!name || name === model) {
++      input.value = model;
++      return;
++    }
++    run(async () => {
++      try {
++        const renamed = await yomitan.anki('animeappRenameModel', { name });
++        await useModelName(renamed.model);
++        await loadAnkiLists();
++      } finally {
++        input.value = model;
++      }
++    });
++  }
++
+   async function loadAnkiLists() {
+     [deckNames, modelNames] = await Promise.all([
+       yomitan.anki('deckNames'),
+@@ -106,24 +142,24 @@
+         ankiInstalled = status.installed;
+         if (!ankiInstalled) return;
+         if (!model || !deck) {
+-          // First time: create the "AnimeApp" deck and note type in AnkiDroid.
++          // First time: create the deck and note type in AnkiDroid.
+           const setup = await yomitan.anki('animeappSetup');
+           await chooseCardType(setup.deck, setup.model, setup.fields);
+-        } else if (model === ANIMEAPP_MODEL) {
++        } else if (ourModelNames.includes(model)) {
+           // Refreshes the card look and fields of our note type.
+           const setup = await yomitan.anki('animeappSetup');
+-          await chooseCardType(deck, model, setup.fields);
++          await chooseCardType(deck, setup.model, setup.fields);
+         }
++        ourModelNames = (await yomitan.anki('animeappStatus')).modelNames;
+         await loadAnkiLists();
+       }
+       await modify([{ action: 'set', path: 'enable', value }]);
+       enabled = value;
+-      if (value && model === ANIMEAPP_MODEL) await applyCardFont(yomitan);
++      if (value && ourModelNames.includes(model)) await applyCardFont(yomitan);
+     });
+   }
+ 
+-  function onCardFontChange(event: Event) {
+-    const value = (event.target as HTMLSelectElement).value;
++  function chooseCardFont(value: string) {
+     run(async () => {
+       setCardFontChoice(value);
+       cardFont = value;
+@@ -281,21 +317,38 @@
+       {/each}
+     </select>
+   </SettingsItemGroup>
+-  {#if model === ANIMEAPP_MODEL}
++  {#if isOurModel}
++    <SettingsItemGroup
++      title="Nama jenis kartu"
++      tooltip="Nama jenis kartu Donatsu di AnkiDroid. Kartu yang sudah ada ikut berganti nama."
++    >
++      <input
++        type="text"
++        class={selectClasses}
++        value={model}
++        maxlength="60"
++        disabled={busy}
++        on:change={onModelRename}
++      />
++    </SettingsItemGroup>
+     <SettingsItemGroup
+       title="Huruf kartu"
+       tooltip="Huruf teks Jepang di kartu AnkiDroid. File hurufnya ikut disalin ke Anki, jadi juga tampil di perangkat lain setelah Sync."
+     >
+-      <select class={selectClasses} value={cardFont} disabled={busy} on:change={onCardFontChange}>
++      <select class={selectClasses} value={cardFont} disabled={busy} on:change={(event) => chooseCardFont(event.currentTarget.value)}>
+         <option value="popup">Sama dengan huruf popup</option>
+         <option value="">Bawaan Anki</option>
+-        {#each popupFonts as font}
++        {#each $allFonts as font (font.name)}
+           <option value={font.name}>{font.name}</option>
+         {/each}
+       </select>
+       <p class="mt-2" style:font-family={cardFont && cardFont !== 'popup' ? `'${cardFont}'` : undefined}>
+         言葉を調べる・辞書の文字
+       </p>
++      <SettingsFontImport
++        selected={cardFont}
++        on:imported={(event) => chooseCardFont(event.detail)}
++      />
+     </SettingsItemGroup>
+   {/if}
+ {/if}
+diff --git a/apps/web/src/lib/components/settings/settings-dictionary.svelte b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+index c77b885..52ee04a 100644
+--- a/apps/web/src/lib/components/settings/settings-dictionary.svelte
++++ b/apps/web/src/lib/components/settings/settings-dictionary.svelte
+@@ -21,13 +21,15 @@
+   import { inputClasses } from '$lib/css-classes';
+   import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+   import {
++    allFonts,
+     findPopupFont,
+     fontFamilyOf,
+-    popupFonts,
++    loadImportedFonts,
+     withPopupFontCss
+   } from '$lib/data/animeapp-popup-fonts';
+   import { applyCardFont, getCardFontChoice } from '$lib/data/animeapp-card-font';
+   import { dialogManager } from '$lib/data/dialog-manager';
++  import SettingsFontImport from '$lib/components/settings/settings-font-import.svelte';
+   import SettingsAnki from '$lib/components/settings/settings-anki.svelte';
+ 
+   interface DictionarySettings {
+@@ -80,6 +82,7 @@
+ 
+   async function load() {
+     if (!yomitan) return;
++    await loadImportedFonts(yomitan);
+     const full = await yomitan.api('optionsGetFull');
+     const installed: DictionaryInfo[] = await yomitan.api('getDictionaryInfo');
+ 
+@@ -118,6 +121,10 @@
+     ready = true;
+   }
+ 
++  // The chosen imported font was deleted.
++  $: if (ready && popupFontName !== 'custom' && !$allFonts.some((f) => f.name === popupFontName)) {
++    popupFontName = '';
++  }
+   $: if (ready) saveIfChanged('general.enable', lookupEnabled);
+   $: if (ready) saveIfChanged('general.popupTheme', popupTheme);
+   // The popup's frame (border and shadow) follows the same theme.
+@@ -127,9 +134,12 @@
+   $: if (ready) saveNumber('general.popupHeight', popupHeight, 100, 2000);
+ 
+   function onPopupFontChange(event: Event) {
+-    const name = (event.target as HTMLSelectElement).value;
++    choosePopupFont((event.target as HTMLSelectElement).value);
++  }
++
++  function choosePopupFont(name: string) {
+     if (name === 'custom') return;
+-    const font = popupFonts.find((f) => f.name === name);
++    const font = $allFonts.find((f) => f.name === name);
+     const fontFamily = font ? fontFamilyOf(font) : '';
+     const css = withPopupFontCss(customPopupCss);
+     popupFontName = name;
+@@ -190,8 +200,8 @@
+   }
+ 
+   async function toggleDictionary(index: number, enabled: boolean) {
+-    dictionaries[index] = { ...dictionaries[index], enabled };
+-    dictionaries = dictionaries;
++    // A new list: the pages are compiled with "immutable", so a changed one is not redrawn.
++    dictionaries = dictionaries.map((d, i) => (i === index ? { ...d, enabled } : d));
+     await setProfileOption(`dictionaries[${index}].enabled`, enabled).catch(showError);
+   }
+ 
+@@ -423,7 +433,7 @@
+       on:change={onPopupFontChange}
+     >
+       <option value="">Huruf bawaan HP</option>
+-      {#each popupFonts as font (font.name)}
++      {#each $allFonts as font (font.name)}
+         <option value={font.name}>{font.name}</option>
+       {/each}
+       {#if popupFontName === 'custom'}
+@@ -432,12 +442,16 @@
+     </select>
+     <p
+       class="mt-2 text-xl"
+-      style:font-family={popupFonts.some((f) => f.name === popupFontName)
++      style:font-family={$allFonts.some((f) => f.name === popupFontName)
+         ? `'${popupFontName}'`
+         : 'inherit'}
+     >
+       言葉を調べる・辞書の文字
+     </p>
++    <SettingsFontImport
++      selected={popupFontName}
++      on:imported={(event) => choosePopupFont(event.detail)}
++    />
+   </SettingsItemGroup>
+   <SettingsItemGroup title="Ukuran huruf popup">
+     <input type="number" class={inputClasses} step="1" min="6" max="64" bind:value={fontSize} />
+diff --git b/apps/web/src/lib/components/settings/settings-font-import.svelte b/apps/web/src/lib/components/settings/settings-font-import.svelte
+new file mode 100644
+index 0000000..ca160b9
+--- /dev/null
++++ b/apps/web/src/lib/components/settings/settings-font-import.svelte
+@@ -0,0 +1,81 @@
++<script lang="ts">
++  import { faFileArrowUp, faSpinner, faTrash } from '@fortawesome/free-solid-svg-icons';
++  import { createEventDispatcher } from 'svelte';
++  import Fa from 'svelte-fa';
++  import Ripple from '$lib/components/ripple.svelte';
++  import { getAnimeAppYomitan } from '$lib/data/animeapp-yomitan';
++  import { applyCardFont, getCardFontChoice, setCardFontChoice } from '$lib/data/animeapp-card-font';
++  import { allFonts, importFont, removeFont } from '$lib/data/animeapp-popup-fonts';
++
++  // AnimeApp: adds the user's own font file (popup font and card font settings), and deletes it.
++
++  /** The font chosen in the list above: an imported one can be deleted. */
++  export let selected = '';
++
++  const dispatch = createEventDispatcher<{ imported: string; removed: string }>();
++  const yomitan = getAnimeAppYomitan();
++
++  let fileInput: HTMLInputElement;
++  let busy = false;
++  let errorText = '';
++
++  $: canRemove = $allFonts.some((font) => font.file && font.name === selected);
++
++  async function run(task: () => Promise<void>) {
++    if (busy) return;
++    busy = true;
++    errorText = '';
++    try {
++      await task();
++    } catch (error) {
++      errorText = error instanceof Error ? error.message : String(error);
++    } finally {
++      busy = false;
++    }
++  }
++
++  function onFile() {
++    const file = fileInput.files?.[0];
++    if (!file || !yomitan) return;
++    run(async () => {
++      try {
++        dispatch('imported', await importFont(yomitan, file));
++      } finally {
++        fileInput.value = '';
++      }
++    });
++  }
++
++  function onRemove() {
++    const name = selected;
++    if (!yomitan) return;
++    run(async () => {
++      await removeFont(yomitan, name);
++      if (getCardFontChoice() === name) setCardFontChoice('popup');
++      dispatch('removed', name);
++      await applyCardFont(yomitan);
++    });
++  }
++
++  const buttonClasses =
++    'm-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black disabled:opacity-50';
++</script>
++
++<div class="mt-3 flex flex-wrap items-center">
++  <button class={buttonClasses} disabled={busy} on:click={() => fileInput.click()}>
++    <Fa icon={busy ? faSpinner : faFileArrowUp} spin={busy} class="mr-2" />
++    Impor huruf
++    <Ripple />
++  </button>
++  {#if canRemove}
++    <button class={buttonClasses} disabled={busy} on:click={onRemove}>
++      <Fa icon={faTrash} class="mr-2" />
++      Hapus
++      <Ripple />
++    </button>
++  {/if}
++</div>
++<input bind:this={fileInput} type="file" accept=".ttf,.otf,.woff,.woff2" hidden on:change={onFile} />
++{#if errorText}
++  <p class="mt-2 text-red-500">{errorText}</p>
++{/if}
+diff --git a/apps/web/src/lib/data/animeapp-card-font.ts b/apps/web/src/lib/data/animeapp-card-font.ts
+index b7ad7d6..42562f2 100644
+--- a/apps/web/src/lib/data/animeapp-card-font.ts
++++ b/apps/web/src/lib/data/animeapp-card-font.ts
+@@ -1,11 +1,10 @@
+ /**
+- * AnimeApp: the font used on AnkiDroid cards of our "AnimeApp Japanese" note type.
++ * AnimeApp: the font used on AnkiDroid cards of our own note type (AnkiBridge.kt).
+  * The font files go into AnkiDroid's media, so cards look the same in Anki on a PC too.
+  */
+ import type { AnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+-import { findPopupFont, fontFaces, popupFonts, type PopupFont } from '$lib/data/animeapp-popup-fonts';
+-
+-export const ANIMEAPP_MODEL = 'AnimeApp Japanese';
++import { get } from 'svelte/store';
++import { allFonts, findPopupFont, fontFaces, type PopupFont } from '$lib/data/animeapp-popup-fonts';
+ 
+ /** 'popup' = same as the dictionary popup, '' = Anki's default font, or a font name. */
+ export type CardFontChoice = string;
+@@ -21,7 +20,7 @@ export function setCardFontChoice(choice: CardFontChoice) {
+ }
+ 
+ function faceKey(font: PopupFont, weight: string) {
+-  return `${font.name}-${weight.split(' ')[0]}`;
++  return font.file ? font.file.split('.')[0] : `${font.name}-${weight.split(' ')[0]}`;
+ }
+ 
+ async function toBase64(url: string) {
+@@ -36,7 +35,7 @@ async function toBase64(url: string) {
+ /** Which font the cards should use, or undefined for Anki's default font. */
+ async function chosenFont(yomitan: AnimeAppYomitan): Promise<PopupFont | undefined> {
+   const choice = getCardFontChoice();
+-  if (choice !== 'popup') return popupFonts.find((font) => font.name === choice);
++  if (choice !== 'popup') return get(allFonts).find((font) => font.name === choice);
+   const full = await yomitan.api('optionsGetFull');
+   return findPopupFont(full.profiles[full.profileCurrent].options.general.fontFamily ?? '');
+ }
+@@ -48,10 +47,12 @@ async function chosenFont(yomitan: AnimeAppYomitan): Promise<PopupFont | undefin
+ export async function applyCardFont(yomitan: AnimeAppYomitan) {
+   const full = await yomitan.api('optionsGetFull');
+   const anki = full.profiles[full.profileCurrent].options.anki;
+-  const usesOurModel = (anki.cardFormats as { model: string }[]).some(
+-    (format) => format.model === ANIMEAPP_MODEL
++  if (!anki.enable) return;
++  const { modelNames } = await yomitan.anki('animeappStatus');
++  const usesOurModel = (anki.cardFormats as { model: string }[]).some((format) =>
++    modelNames.includes(format.model)
+   );
+-  if (!anki.enable || !usesOurModel) return;
++  if (!usesOurModel) return;
+ 
+   const font = await chosenFont(yomitan);
+   if (!font) {
+@@ -61,9 +62,13 @@ export async function applyCardFont(yomitan: AnimeAppYomitan) {
+   const faces = fontFaces(font).map(({ weight, url }) => ({ key: faceKey(font, weight), weight, url }));
+   const request = (withData: Set<string>) =>
+     Promise.all(
+-      faces.map(async ({ key, weight, url }) =>
+-        withData.has(key) ? { key, weight, data: await toBase64(url) } : { key, weight }
+-      )
++      faces.map(async ({ key, weight, url }) => ({
++        key,
++        weight,
++        // The app has the user's own fonts already; the bundled ones are sent when missing.
++        ...(font.file ? { file: font.file } : {}),
++        ...(withData.has(key) ? { data: await toBase64(url) } : {})
++      }))
+     ).then((list) =>
+       yomitan.anki('animeappSetCardFont', { name: font.name, generic: font.generic, faces: list })
+     );
+diff --git a/apps/web/src/lib/data/animeapp-popup-fonts.ts b/apps/web/src/lib/data/animeapp-popup-fonts.ts
+index a0f9331..1b534e6 100644
+--- a/apps/web/src/lib/data/animeapp-popup-fonts.ts
++++ b/apps/web/src/lib/data/animeapp-popup-fonts.ts
+@@ -7,6 +7,7 @@
+  * names. Then they work both from ttsu's "Popup Font" setting and when typed into Yomitan's own
+  * "Font family" setting.
+  */
++import { get, writable } from 'svelte/store';
+ import type { AnimeAppYomitan } from '$lib/data/animeapp-yomitan';
+ import genei from '$lib/assets/fonts/GeneiKoburi-Regular.woff2?url';
+ import kleeOne from '$lib/assets/fonts/KleeOne-Regular.woff2?url';
+@@ -28,6 +29,8 @@ export interface PopupFont {
+   generic: 'serif' | 'sans-serif';
+   regular: string;
+   bold?: string;
++  /** Set on the user's own fonts: the file's name in the app (UserFonts.kt). */
++  file?: string;
+ }
+ 
+ export const popupFonts: PopupFont[] = [
+@@ -40,6 +43,9 @@ export const popupFonts: PopupFont[] = [
+   { name: 'Genei Koburi Mincho v5', generic: 'serif', regular: genei }
+ ];
+ 
++/** The app's fonts, and then the user's own once loadImportedFonts() has run. */
++export const allFonts = writable<PopupFont[]>(popupFonts);
++
+ const CSS_START = '/* AnimeApp fonts: start (managed by the app, kept up to date automatically) */';
+ const CSS_END = '/* AnimeApp fonts: end */';
+ const OLD_CSS_START = '/* AnimeApp popup font: start';
+@@ -57,7 +63,7 @@ export function findPopupFont(fontFamily: string): PopupFont | undefined {
+     .replace(/^['"]|['"]$/g, '')
+     .replace(/^AnimeApp /, '')
+     .toLowerCase();
+-  return popupFonts.find((font) => font.name.toLowerCase() === first);
++  return get(allFonts).find((font) => font.name.toLowerCase() === first);
+ }
+ 
+ /** The font files of a font, by CSS font-weight. */
+@@ -71,13 +77,20 @@ function absolute(url: string) {
+   return new URL(url, window.location.origin).href;
+ }
+ 
+-function allFontsCss() {
+-  return popupFonts
++const FORMATS: Record<string, string> = { ttf: 'truetype', otf: 'opentype' };
++
++function formatOf(url: string) {
++  const extension = url.split('.').pop() ?? '';
++  return FORMATS[extension] ?? extension;
++}
++
++function fontsCss(fonts: PopupFont[]) {
++  return fonts
+     .flatMap((font) =>
+       fontFaces(font).map(
+         ({ weight, url }) =>
+           `@font-face { font-family: '${font.name}'; font-weight: ${weight}; ` +
+-          `font-display: swap; src: url('${absolute(url)}') format('woff2'); }`
++          `font-display: swap; src: url('${absolute(url)}') format('${formatOf(url)}'); }`
+       )
+     )
+     .join('\n');
+@@ -93,7 +106,7 @@ function removeBlock(css: string, start: string, end: string) {
+ /** The popup CSS with our @font-face block (re)placed in front, keeping anything the user wrote. */
+ export function withPopupFontCss(customCss: string) {
+   const rest = removeBlock(removeBlock(customCss, OLD_CSS_START, OLD_CSS_END), CSS_START, CSS_END);
+-  const block = `${CSS_START}\n${allFontsCss()}\n${CSS_END}`;
++  const block = `${CSS_START}\n${fontsCss(get(allFonts))}\n${CSS_END}`;
+   return rest ? `${block}\n${rest}` : block;
+ }
+ 
+@@ -102,6 +115,7 @@ export function withPopupFontCss(customCss: string) {
+  * files get new addresses when the app is updated.
+  */
+ export async function ensurePopupFontCss(yomitan: AnimeAppYomitan) {
++  await loadImportedFonts(yomitan);
+   const full = await yomitan.api('optionsGetFull');
+   const targets: Record<string, unknown>[] = [];
+   full.profiles.forEach((profile: any, i: number) => {
+@@ -122,3 +136,74 @@ export async function ensurePopupFontCss(yomitan: AnimeAppYomitan) {
+     source: 'animeapp-fonts'
+   });
+ }
++
++// ---- The user's own fonts (kept by the app, UserFonts.kt) -------------------------------
++
++const IMPORTED_STYLE_ID = 'animeapp-imported-fonts';
++
++export async function loadImportedFonts(yomitan: AnimeAppYomitan) {
++  const list: { name: string; url: string; file: string }[] = await yomitan.anki('animeappFonts');
++  const imported = list.map(
++    ({ name, url, file }): PopupFont => ({ name, generic: 'sans-serif', regular: url, file })
++  );
++  allFonts.set([...popupFonts, ...imported]);
++
++  // For the samples on the settings pages.
++  let style = document.getElementById(IMPORTED_STYLE_ID);
++  if (!style) {
++    style = document.createElement('style');
++    style.id = IMPORTED_STYLE_ID;
++    document.head.append(style);
++  }
++  style.textContent = fontsCss(imported);
++}
++
++function base64Of(bytes: Uint8Array) {
++  let binary = '';
++  for (let i = 0; i < bytes.length; i += 0x8000) {
++    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
++  }
++  return btoa(binary);
++}
++
++/** Adds a font file to the app. Returns the font's name. */
++export async function importFont(yomitan: AnimeAppYomitan, file: File): Promise<string> {
++  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
++  if (!['ttf', 'otf', 'woff', 'woff2'].includes(extension)) {
++    throw new Error('Pilih file huruf: .ttf, .otf, .woff, atau .woff2');
++  }
++  const bytes = await file.arrayBuffer();
++  try {
++    await new FontFace('animeapp-test', bytes.slice(0)).load();
++  } catch {
++    throw new Error('File huruf ini rusak atau tidak didukung');
++  }
++  let name = file.name.replace(/\.[^.]+$/, '');
++  if (popupFonts.some((font) => font.name.toLowerCase() === name.toLowerCase())) name += ' 2';
++  const added = await yomitan.anki('animeappFontAdd', {
++    name,
++    extension,
++    data: base64Of(new Uint8Array(bytes))
++  });
++  await ensurePopupFontCss(yomitan);
++  return added.name;
++}
++
++/** Deletes an imported font; a popup that used it goes back to the phone's font. */
++export async function removeFont(yomitan: AnimeAppYomitan, name: string) {
++  const full = await yomitan.api('optionsGetFull');
++  const targets: Record<string, unknown>[] = [];
++  full.profiles.forEach((profile: any, i: number) => {
++    if (findPopupFont(profile.options.general.fontFamily ?? '')?.name === name) {
++      targets.push({ path: `profiles[${i}].options.general.fontFamily`, value: '' });
++    }
++  });
++  if (targets.length > 0) {
++    await yomitan.api('modifySettings', {
++      targets: targets.map((t) => ({ scope: 'global', action: 'set', ...t })),
++      source: 'animeapp-fonts'
++    });
++  }
++  await yomitan.anki('animeappFontRemove', { name });
++  await ensurePopupFontCss(yomitan);
++}
