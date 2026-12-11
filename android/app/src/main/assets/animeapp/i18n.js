@@ -204,6 +204,8 @@
     ["Tema", "Theme"],
     ["Ikut HP", "Match phone"],
     ["Bahasa", "Language"],
+    ["Nama aplikasi", "App name"],
+    ["Nama di layar utama berganti setelah Anda keluar dari aplikasi.", "The name on the home screen changes after you leave the app."],
     ["Membaca", "Reading"],
     ["Tampilan baca", "Reading view"],
     ["Tema, huruf, ukuran, tata letak halaman", "Theme, font, size, page layout"],

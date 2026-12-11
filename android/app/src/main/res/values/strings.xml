@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Donatsu</string>
+    <string name="app_name_donutsu">Donutsu</string>
+    <string name="app_name_katakana">ドーナツ</string>
 </resources>

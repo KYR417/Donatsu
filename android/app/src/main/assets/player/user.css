@@ -77,3 +77,11 @@ h2 {
 .about .menu a { padding: 10px 0; grid-template-columns: 1fr 16px; }
 .about .menu small { grid-column: 1; }
 .about .menu .caret { grid-column: 2; }
+
+/* A line of explanation under a choice. */
+.note {
+  margin: 8px 4px 0;
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0.7;
+}

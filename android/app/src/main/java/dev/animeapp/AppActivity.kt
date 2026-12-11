@@ -1,6 +1,7 @@
 package dev.animeapp
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -42,7 +43,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
     private lateinit var pages: FrameLayout
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private val torrents by lazy { TorrentStreamer(applicationContext) }
     /** Dark / light / follow the phone (chosen in the User tab). */
     private val appLanguage by lazy { AppLanguage(applicationContext) { runOnUiThread(::applyLanguage) } }
+    /** The name on the home screen. */
+    private val appName by lazy { AppName(applicationContext) { runOnUiThread(::applyName) } }
     private val appTheme by lazy { AppTheme(applicationContext) { runOnUiThread(::applyTheme) } }
     private lateinit var container: LinearLayout
 
@@ -142,6 +145,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applySystemBars()
+        applyName()
 
         isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         WebView.setWebContentsDebuggingEnabled(isDebuggable)
@@ -271,6 +275,7 @@ class MainActivity : ComponentActivity() {
         addJavascriptInterface(appTheme, AppTheme.JS_NAME)
         // Indonesian / English (see AppLanguage).
         addJavascriptInterface(appLanguage, AppLanguage.JS_NAME)
+        addJavascriptInterface(appName, AppName.JS_NAME)
         // The floating button (see FloatingDial).
         val view = this
         addJavascriptInterface(
@@ -731,6 +736,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The name in the list of recent apps. */
+    @Suppress("DEPRECATION")
+    private fun applyName() {
+        setTaskDescription(ActivityManager.TaskDescription(appName.current))
+    }
+
     /** Switches every page to the language chosen in the User tab. */
     private fun applyLanguage() {
         bottomNav.applyLanguage(appLanguage)
@@ -754,6 +765,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         pauseVideo()
         super.onStop()
+        // Closes this screen when the name changed; not while it waits for a file or a permission.
+        if (pendingFileCallback == null && pendingAnkiPermission == null && !isChangingConfigurations) appName.apply()
     }
 
     override fun onDestroy() {

@@ -27,9 +27,14 @@ document.querySelector('.back')?.append(svg(USER_ICONS.caret, 'icon'));
 
 // Version: the app passes it in the address (user.html?v=1.0).
 const version = new URLSearchParams(location.search).get('v') || '';
-for (const el of document.querySelectorAll('#version-line, .version')) {
-  if (version) el.textContent = `Donatsu ${version}`;
+// The app's name, chosen in the User tab (AppName.kt).
+const nameBridge = window.AnimeAppName;
+function showName() {
+  const name = nameBridge?.get() ?? 'Donatsu';
+  for (const el of document.querySelectorAll('#version-line, .version')) el.textContent = `${name} ${version}`.trim();
+  for (const el of document.querySelectorAll('.about h1')) el.textContent = name;
 }
+showName();
 const about = document.getElementById('about-link');
 if (about && version) about.href = `about.html?v=${encodeURIComponent(version)}`;
 
@@ -70,6 +75,26 @@ if (languageBridge && languageSection) {
         languageBridge.set(button.dataset.language);
         show();
       }, 120);
+    });
+  }
+  show();
+}
+
+// App name (User tab): what the home screen shows under the icon.
+const nameSection = document.getElementById('name-section');
+if (nameBridge && nameSection) {
+  nameSection.hidden = false;
+  const buttons = nameSection.querySelectorAll('button[data-name]');
+  const show = () => {
+    const name = nameBridge.get();
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.name === name));
+    showName();
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      nameBridge.set(button.dataset.name);
+      show();
+      document.getElementById('name-note').hidden = false;
     });
   }
   show();

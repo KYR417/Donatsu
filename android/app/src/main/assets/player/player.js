@@ -1438,7 +1438,7 @@ function closeMagnet() {
 }
 $('#magnet-close').addEventListener('click', closeMagnet);
 
-// The phone's Back button (MainActivity.askPage): close what is open, else leave the video for
+// The phone's Back button (AppActivity.askPage): close what is open, else leave the video for
 // the list. On the bare list it stays unhandled and the app goes to the book shelf.
 window.addEventListener('animeapp-back', (event) => {
   if (!sheet.hidden) closeSheet();
