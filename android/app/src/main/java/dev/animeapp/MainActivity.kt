@@ -507,9 +507,9 @@ class MainActivity : ComponentActivity() {
         }
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
-        // Around a video the dark theme is black, like the video's own edges.
+        // Around a video the dark theme is darker, like the subtitle list (--panel in theme.css).
         val watching = state.small && appTheme.isDark
-        container.setBackgroundColor(if (watching) Color.rgb(15, 15, 15) else appTheme.palette.page)
+        container.setBackgroundColor(if (watching) Color.rgb(30, 31, 34) else appTheme.palette.page)
         motion.setBarVisible(bottomNav.view, nav)
         dial.show(state, topLeft = reading, raised = if (nav) bottomNav.view.height else 0)
     }

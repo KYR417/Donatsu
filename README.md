@@ -34,6 +34,7 @@ git apply ..\patches\ttsu-back-button.patch  # tombol Back ke rak buku; teks di 
 git apply ..\patches\ttsu-motion.patch  # gerakan halus di rak buku, panel, dialog, dan tab pengaturan
 git apply ..\patches\ttsu-one-dial.patch  # menu tombol mengambang diserahkan ke aplikasi
 git apply ..\patches\ttsu-short-names.patch  # nama menu yang lebih singkat
+git apply ..\patches\ttsu-discord-theme.patch  # warna ala Discord, menggantikan aurora
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

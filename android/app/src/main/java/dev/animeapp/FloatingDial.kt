@@ -6,13 +6,11 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
@@ -166,7 +164,7 @@ class FloatingDial(
     fun applyTheme(palette: AppTheme.Palette) {
         dark = palette.dark
         fab.applyTheme()
-        scrim.setBackgroundColor(if (dark) Color.argb(115, 2, 6, 23) else Color.argb(46, 15, 23, 42))
+        scrim.setBackgroundColor(if (dark) Color.argb(150, 0, 0, 0) else Color.argb(60, 0, 0, 0))
     }
 
     private fun showOrHide() {
@@ -291,9 +289,9 @@ class FloatingDial(
     }
 
     private fun row(item: Item, index: Int): View {
-        val surface = if (dark) Color.argb(240, 17, 22, 42) else Color.argb(248, 255, 255, 255)
-        val border = if (dark) Color.argb(56, 148, 163, 184) else Color.argb(61, 100, 116, 139)
-        val accent = if (dark) Color.rgb(147, 197, 253) else Color.rgb(79, 70, 229)
+        val surface = if (dark) Color.rgb(43, 45, 49) else Color.WHITE
+        val border = if (dark) Color.argb(22, 255, 255, 255) else Color.argb(26, 6, 6, 7)
+        val accent = if (dark) Color.rgb(219, 222, 225) else Color.rgb(71, 82, 196)
         fun pill(radius: Int) = GradientDrawable().apply {
             cornerRadius = dp(radius).toFloat()
             setColor(surface)
@@ -304,7 +302,7 @@ class FloatingDial(
             text = item.label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(if (dark) Color.rgb(241, 245, 249) else Color.rgb(15, 23, 42))
+            setTextColor(if (dark) Color.rgb(242, 243, 245) else Color.rgb(30, 31, 34))
             setPadding(dp(14), dp(8), dp(14), dp(8))
             maxLines = 1
             maxWidth = dp(260)
@@ -383,18 +381,14 @@ class FloatingDial(
             }
         }
 
-        private fun radius() = dp(20) + (width / 2f - dp(20)) * opened
+        private fun radius() = dp(16) + (width / 2f - dp(16)) * opened
 
         fun applyTheme() {
-            ink.color = if (dark) Color.rgb(11, 16, 32) else Color.WHITE
-            val colors = if (dark) intArrayOf(0xFF7DD3FC.toInt(), 0xFFA5B4FC.toInt(), 0xFFC4B5FD.toInt())
-            else intArrayOf(0xFF3B82F6.toInt(), 0xFF6366F1.toInt(), 0xFFA855F7.toInt())
-            val size = dp(SIZE).toFloat()
-            fill.shader = LinearGradient(0f, 0f, size, size, colors, floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
-            val glow = if (dark) Color.rgb(139, 92, 246) else Color.rgb(99, 102, 241)
+            ink.color = Color.WHITE
+            fill.color = AppTheme.ACCENT
             if (android.os.Build.VERSION.SDK_INT >= 28) {
-                outlineSpotShadowColor = glow
-                outlineAmbientShadowColor = glow
+                outlineSpotShadowColor = Color.BLACK
+                outlineAmbientShadowColor = Color.BLACK
             }
             invalidate()
         }

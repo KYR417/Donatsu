@@ -174,8 +174,7 @@ html[data-morph='close']::view-transition-old(root) { animation: sink-out 0.24s 
   left: 4px;
   width: calc((100% - 8px - 4px * (var(--n) - 1)) / var(--n));
   border-radius: 12px;
-  background: var(--accent-gradient);
-  box-shadow: 0 6px 18px -8px var(--accent-glow);
+  background: var(--accent-fill);
   transform: translateX(calc(var(--i) * (100% + 4px)));
   transition: transform 0.36s var(--ease-move);
 }

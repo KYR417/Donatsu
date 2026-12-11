@@ -1,67 +1,53 @@
 /*
- * AnimeApp look: an aurora gradient behind glass surfaces, in dark and light.
- * The app sets <html data-animeapp-theme="dark|light"> (AppTheme.kt); dark is the default.
- * Loaded after player.css / user.css: it re-points their grey scale, so the pages keep using
- * --gray-100 (text) … --gray-900 (page) and follow the theme.
+ * AnimeApp look: Discord's colours, in dark and light: flat greys, blurple (#5865f2) for what
+ * is chosen. The app sets <html data-animeapp-theme="dark|light"> (AppTheme.kt); dark is the
+ * default. Loaded after player.css / user.css: it re-points their grey scale, so the pages
+ * keep using --gray-100 (text) … --gray-900 (page) and follow the theme.
  * The same colours are in ttsu's app.scss (book shelf, Settings, Statistics).
  */
 :root {
   color-scheme: dark;
-  --aurora-base: #0b1020;
-  --aurora:
-    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.3), transparent 70%),
-    radial-gradient(55% 42% at 92% 6%, rgba(139, 92, 246, 0.34), transparent 70%),
-    radial-gradient(60% 45% at 0% 88%, rgba(236, 72, 153, 0.14), transparent 70%),
-    radial-gradient(75% 50% at 78% 100%, rgba(16, 185, 129, 0.18), transparent 70%);
-  --accent: #93c5fd;
-  --accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a5b4fc 55%, #c4b5fd 100%);
-  --accent-ink: #0b1020;
-  --accent-glow: rgba(139, 92, 246, 0.45);
-  --glass: rgba(30, 41, 59, 0.5);
-  --glass-strong: rgba(17, 22, 42, 0.92);
-  --glass-border: rgba(148, 163, 184, 0.18);
-  --selected-tint: rgba(147, 197, 253, 0.16);
-  --error-text: #fca5a5;
+  --page: #313338;
+  --accent: #949cf7; /* blurple light enough for text and lines */
+  --accent-fill: #5865f2;
+  --accent-ink: #fff;
+  --glass: #2b2d31; /* cards */
+  --glass-strong: #111214; /* menus and messages */
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --selected-tint: #404249;
+  --error-text: #f98b8f;
 
-  --gray-100: #f1f5f9;
-  --gray-200: #e2e8f0;
-  --gray-300: #cbd5e1;
-  --gray-400: #94a3b8;
-  --gray-500: #64748b;
-  --gray-600: rgba(148, 163, 184, 0.32);
-  --gray-700: rgba(51, 65, 85, 0.55);
-  --gray-800: rgba(30, 41, 59, 0.5);
-  --gray-900: rgba(11, 16, 32, 0.55);
+  --gray-100: #f2f3f5;
+  --gray-200: #dbdee1;
+  --gray-300: #b5bac1;
+  --gray-400: #a3a8b1;
+  --gray-500: #80848e;
+  --gray-600: #4e5058;
+  --gray-700: #404249;
+  --gray-800: #383a40;
+  --gray-900: #313338;
   --blue-300: var(--accent);
 }
 
 html[data-animeapp-theme='light'] {
   color-scheme: light;
-  --aurora-base: #f5f7ff;
-  --aurora:
-    radial-gradient(60% 45% at 10% 0%, rgba(56, 189, 248, 0.28), transparent 70%),
-    radial-gradient(55% 42% at 92% 6%, rgba(167, 139, 250, 0.32), transparent 70%),
-    radial-gradient(60% 45% at 0% 88%, rgba(244, 114, 182, 0.2), transparent 70%),
-    radial-gradient(75% 50% at 78% 100%, rgba(52, 211, 153, 0.2), transparent 70%);
-  --accent: #4f46e5;
-  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #a855f7 100%);
-  --accent-ink: #fff;
-  --accent-glow: rgba(99, 102, 241, 0.4);
-  --glass: rgba(255, 255, 255, 0.58);
-  --glass-strong: rgba(255, 255, 255, 0.94);
-  --glass-border: rgba(100, 116, 139, 0.2);
-  --selected-tint: rgba(79, 70, 229, 0.12);
-  --error-text: #b91c1c;
+  --page: #fff;
+  --accent: #4752c4;
+  --glass: #f2f3f5;
+  --glass-strong: #fff;
+  --glass-border: rgba(6, 6, 7, 0.1);
+  --selected-tint: #dfe1e5;
+  --error-text: #b3262b;
 
-  --gray-100: #0f172a;
-  --gray-200: #1e293b;
-  --gray-300: #334155;
-  --gray-400: #64748b;
-  --gray-500: #94a3b8;
-  --gray-600: rgba(100, 116, 139, 0.3);
-  --gray-700: rgba(255, 255, 255, 0.72);
-  --gray-800: rgba(255, 255, 255, 0.55);
-  --gray-900: rgba(255, 255, 255, 0.7);
+  --gray-100: #1e1f22;
+  --gray-200: #313338;
+  --gray-300: #4e5058;
+  --gray-400: #5c5e66;
+  --gray-500: #80848e;
+  --gray-600: #d4d7dc;
+  --gray-700: #fff;
+  --gray-800: #ebedef;
+  --gray-900: #fff;
 }
 
 /* The video, its controls and the white card sheet keep their own fixed colours. */
@@ -76,31 +62,21 @@ html[data-animeapp-theme='light'] {
   --gray-700: #374151;
   --gray-800: #1f2937;
   --gray-900: #111827;
-  --blue-300: #93c5fd;
+  --blue-300: #949cf7;
 }
 
-/* ---- Aurora background (static: no animation, nothing to redraw) ---- */
-html { background: var(--aurora-base) !important; }
+html { background: var(--page) !important; }
 body { background: transparent !important; color: var(--gray-100); }
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--aurora);
-}
 
 /* ---- Shared controls ---- */
 .button { background: var(--glass); border-color: var(--glass-border); }
 .button:active { background: var(--gray-600); }
 .button.primary {
-  background: var(--accent-gradient);
+  background: var(--accent-fill);
   border-color: transparent;
   color: var(--accent-ink);
-  box-shadow: 0 8px 24px -10px var(--accent-glow);
 }
-.button.primary:active { filter: brightness(1.08); background: var(--accent-gradient); }
+.button.primary:active { filter: brightness(1.08); background: var(--accent-fill); }
 
 .magnet-form input { background: var(--glass); border-color: var(--glass-border); }
 .magnet-form input:focus { border-color: var(--accent); }
@@ -111,25 +87,23 @@ body::before {
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   color: var(--gray-100);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 .toast.error { background: #991b1b; border-color: transparent; color: #fff; }
 
 /* ---- Player panel: plain, like a chat ---- */
-.player { --panel: #0f0f0f; --panel-raised: #272727; --panel-border: rgba(255, 255, 255, 0.16); }
-html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #f0f0f2; --panel-border: rgba(15, 23, 42, 0.12); }
+.player { --panel: #1e1f22; --panel-raised: #313338; --panel-border: rgba(255, 255, 255, 0.1); }
+html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebedef; --panel-border: rgba(6, 6, 7, 0.1); }
 .panel { background: var(--panel); }
 .panel .icon-button.dark { color: var(--gray-100); }
 .toggle { border-color: var(--glass-border); background: var(--glass); }
 .toggle.selected { background: var(--selected-tint); border-color: var(--accent); color: var(--gray-100); }
 
-/* ---- User tab and About: rows grouped on glass cards ---- */
+/* ---- User tab and About: rows grouped on cards ---- */
 .user .menu,
 .about .menu {
   margin: 0;
   border: 1px solid var(--glass-border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--glass);
   overflow: hidden;
 }
@@ -149,9 +123,9 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #f0f0
 .user .menu a:active,
 .about .menu a:active { background: var(--selected-tint); }
 .about .menu a { padding: 12px 16px; }
-.menu .icon { color: var(--accent); }
+.user .menu .icon { padding: 8px; background: none; color: var(--gray-300); }
 
-/* Theme choice (User tab): three segments on one glass card. */
+/* Theme choice (User tab): three segments on one card. */
 .theme-choice {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -174,10 +148,9 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #f0f0
   transition: background-color 0.15s, color 0.15s;
 }
 .theme-choice button[aria-pressed='true'] {
-  background: var(--accent-gradient);
+  background: var(--accent-fill);
   color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: 0 6px 18px -8px var(--accent-glow);
 }
 
 /* Icon buttons outside the video (history "⋮", subtitle rows) follow the text colour. */
