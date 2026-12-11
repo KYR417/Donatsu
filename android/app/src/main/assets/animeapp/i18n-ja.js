@@ -112,6 +112,7 @@ window.AnimeAppJapanese = [
   ["Baris {x} digeser {x}", "{x}行目を{x}ずらしました"],
   ["baris {x} digeser {x}", "{x}行目を{x}ずらしました"],
   ["{d} dtk", "{d}秒"],
+  ["{d} detik", "{d}秒"],
   ["Sinkron subtitle berhasil!", "字幕を同期しました！"],
   ["Subtitle sudah pas dengan video.", "字幕はすでに動画と合っています。"],
   ["Sinkron gagal.", "同期できませんでした。"],

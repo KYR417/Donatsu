@@ -125,6 +125,8 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   - *Suara*: cocokkan dengan suara di video (dibaca di HP dengan WebCodecs). Bagus untuk
     selisih yang sama di seluruh episode; kurang tepat kalau orang bicara di atas lagu.
   - *Otomatis*: subtitle video kalau ada, kalau tidak suara. "Kembalikan waktu asli" membatalkan.
+- Ketuk video sekali untuk memunculkan atau menyembunyikan tombol. Ketuk dua kali di sisi kanan
+  atau kiri untuk maju atau mundur 10 detik; tiap ketukan berikutnya menambah 10 detik lagi.
 - Ketuk kata di subtitle (juga saat video berjalan di layar penuh): video berhenti dan popup kamus
   Yomitan muncul, tanpa memunculkan tombol kontrol. Tutup popup (ketuk di luar) → video lanjut sendiri.
 - Tombol **Buat kartu** (kanan atas video, muncul saat ada baris subtitle; juga "+" pada tiap
@@ -136,6 +138,7 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 - Cara mining yang disarankan: ketuk kata di subtitle → "+" di popup kamus → Buat kartu →
   "Lengkapi kartu terakhir". Kalimat di kartu memakai baris subtitle lengkap, kata yang dicari
   tetap ditebalkan.
+- Saat HP dimiringkan, video dan daftar subtitle di sampingnya mengisi seluruh layar.
 - Layar penuh otomatis memutar layar ke posisi miring.
 
 ### Online: magnet link (pilihan)

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -76,7 +77,10 @@ class AppActivity : ComponentActivity() {
     /** The phone has navigation buttons at the bottom, not gestures. */
     private var hasButtons = false
     private var bookFillsScreen = false
-    private val bookEdges by lazy { BookEdges(resources.displayMetrics.density) { runOnUiThread { webView.evaluateJavascript(it, null) } } }
+    /** A video is open and the phone is held sideways (its subtitle list beside it). */
+    private val videoFillsScreen
+        get() = dialStates[playerWebView]?.small == true && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    private val bookEdges by lazy { BookEdges(resources.displayMetrics.density) { runOnUiThread { for (view in listOf(webView, playerWebView)) view.evaluateJavascript(it, null) } } }
 
     /** Opens Android's file picker when ttsu asks for files (Import Files). */
     private val pickFiles =
@@ -189,6 +193,8 @@ class AppActivity : ComponentActivity() {
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
+        playerWebView.addJavascriptInterface(bookEdges, BookEdges.JS_NAME)
+        if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(playerWebView, BookEdges.START_SCRIPT, ourOrigins)
         // Watch history: videos stay playable after the app was closed (see MediaLibrary).
         playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
         // Online: play from a magnet link while it downloads (see TorrentStreamer).
@@ -208,7 +214,7 @@ class AppActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-        // Keep the pages out from under the status bar / navigation bar; only a book fills the screen.
+        // Keep the pages out from under the status bar / navigation bar; only a book or a video fills the screen.
         ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
             // As if the bars were there, also while a book or a film hides them.
             val system = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
@@ -221,7 +227,7 @@ class AppActivity : ComponentActivity() {
             bottomNav.view.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, 0, bars.right, bars.bottom) }
             // The Player's search field is at the bottom: the keyboard pushes it up.
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            playerPage.setPadding(0, 0, 0, (keyboard - bars.bottom).coerceAtLeast(0))
+            playerPage.setPadding(0, 0, 0, (keyboard - if (videoFillsScreen) 0 else bars.bottom).coerceAtLeast(0))
             if (::dial.isInitialized) {
                 dial.setEdges(bars)
                 dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
@@ -489,6 +495,7 @@ class AppActivity : ComponentActivity() {
         barsHidden = false
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        updateDial()
         callback?.onCustomViewHidden()
     }
 
@@ -528,7 +535,7 @@ class AppActivity : ComponentActivity() {
         val view = currentWebView()
         val reading = view === webView && isBook(webView.url)
         fitPages()
-        fillScreen(reading)
+        fillScreen(reading || (view === playerWebView && videoFillsScreen))
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
         // Around a video the dark theme is darker, like the subtitle list (--panel in theme.css).
@@ -542,13 +549,14 @@ class AppActivity : ComponentActivity() {
         host == LocalAssetServer.TTSU_HOST && path?.trimEnd('/') == "/b"
     }
 
-    /** A book gets the whole screen, the other pages what the bars leave. */
+    /** A book or a video held sideways gets the whole screen, the other pages what the bars leave. */
     private fun fitPages() {
         val url = webView.url
         // On its way from a book to the settings, the Reader comes back to the book at once.
         if (!isSettingsPage(url?.let(Uri::parse))) bookFillsScreen = isBook(url)
         for (page in listOfNotNull(webView, playerPage, userWebView)) {
-            val free = if (page === webView && bookFillsScreen) Insets.NONE else edges
+            val fills = (page === webView && bookFillsScreen) || (page === playerPage && videoFillsScreen)
+            val free = if (fills) Insets.NONE else edges
             val layout = page.layoutParams as? FrameLayout.LayoutParams ?: continue
             if (Insets.of(layout.leftMargin, layout.topMargin, layout.rightMargin, layout.bottomMargin) == free) continue
             page.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(free.left, free.top, free.right, free.bottom) }
@@ -558,14 +566,14 @@ class AppActivity : ComponentActivity() {
     private var barsHidden = false
 
     /**
-     * While reading, the clock goes. The line for gestures stays (Back would need two swipes
+     * While reading or watching, the clock goes. The line for gestures stays (Back would need two swipes
      * without it); navigation buttons would lie on the text, so they go too.
      */
-    private fun fillScreen(reading: Boolean) {
-        if (fullscreenView != null || reading == barsHidden) return
-        barsHidden = reading
+    private fun fillScreen(fill: Boolean) {
+        if (fullscreenView != null || fill == barsHidden) return
+        barsHidden = fill
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            if (reading) {
+            if (fill) {
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 hide(if (hasButtons) WindowInsetsCompat.Type.systemBars() else WindowInsetsCompat.Type.statusBars())
             } else {
@@ -802,10 +810,11 @@ class AppActivity : ComponentActivity() {
         for (view in listOfNotNull(webView, playerWebView, userWebView)) view.evaluateJavascript(script, null)
     }
 
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+    override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // "Ikut perangkat": the phone switched between dark and light.
         if (appTheme.mode == "system") applyTheme()
+        updateDial() // a video fills the screen only sideways
         // Turning the phone resets the colour of the clock and battery icons.
         window.decorView.post { if (fullscreenView == null) applySystemBars() }
     }

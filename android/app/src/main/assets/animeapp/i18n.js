@@ -123,6 +123,7 @@
     ["Baris {x} digeser {x}", "Lines {x} shifted by {x}"],
     ["baris {x} digeser {x}", "lines {x} shifted by {x}"],
     ["{d} dtk", "{d} s"],
+    ["{d} detik", "{d} seconds"],
     ["Sinkron subtitle berhasil!", "Subtitles synced!"],
     ["Subtitle sudah pas dengan video.", "The subtitles already fit the video."],
     ["Sinkron gagal.", "Sync failed."],

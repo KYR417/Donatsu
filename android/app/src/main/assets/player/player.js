@@ -584,6 +584,19 @@ function dictionaryPopupOpen() {
   return false;
 }
 
+function hideControls() {
+  clearTimeout(hideTimer);
+  body.classList.remove('controls-visible');
+}
+
+// Taps on the picture, as in YouTube: one shows or hides the controls, two on the right or left
+// half skip 10 seconds, and every tap right after that 10 more. Only the buttons pause.
+const SKIP_SECONDS = 10;
+const DOUBLE_TAP_MS = 300;
+let showTimer = 0; // one tap: the controls come once it is clear that there is no second
+let lastTap = { time: 0, side: 0 };
+let skipped = 0; // seconds, in this row of taps
+
 $('#stage').addEventListener('click', (event) => {
   if (event.target.closest('.subtitle-text, .overlay-top, .overlay-bottom, .round-button')) return;
   if (dictionaryPopupOpen()) return; // this tap closes the popup (and playback continues, see below)
@@ -592,14 +605,36 @@ $('#stage').addEventListener('click', (event) => {
     return;
   }
   stopLookupPause();
-  const controlsWereHidden = !body.classList.contains('controls-visible');
-  if (!video.paused && controlsWereHidden) {
-    showControls(); // first tap while playing: just show the controls
+
+  const box = $('#stage').getBoundingClientRect();
+  const side = event.clientX < box.left + box.width / 2 ? -1 : 1;
+  const again = side === lastTap.side && event.timeStamp - lastTap.time < (skipped ? SKIP_SHOWN_MS : DOUBLE_TAP_MS);
+  lastTap = { time: event.timeStamp, side };
+  clearTimeout(showTimer);
+  if (again) {
+    skip(side);
     return;
   }
-  flashStage(video.paused ? 'play' : 'pause');
-  togglePlay();
+  skipped = 0;
+  if (body.classList.contains('controls-visible')) hideControls();
+  else showTimer = setTimeout(showControls, DOUBLE_TAP_MS);
 });
+
+const SKIP_SHOWN_MS = 700;
+let skipTimer = 0;
+function skip(side) {
+  if (!Number.isFinite(video.duration)) return;
+  skipped += SKIP_SECONDS;
+  video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + side * SKIP_SECONDS));
+  const shown = $('#skip');
+  shown.classList.toggle('back', side < 0);
+  $('#skip-text').textContent = `${skipped} detik`;
+  shown.classList.add('show');
+  clearTimeout(skipTimer);
+  skipTimer = setTimeout(() => shown.classList.remove('show'), SKIP_SHOWN_MS);
+}
+$('.skip-arrows').append(icon('play'), icon('play'), icon('play'));
+
 // Touching subtitle text (to look up a word) pauses the video, so the line stays on screen.
 // The controls stay as they are (showing them would move the subtitle and put the time bar
 // under the finger), and playback continues by itself once the dictionary popup is closed.
@@ -637,15 +672,6 @@ function stopLookupPause() {
 $('#stage').addEventListener('pointermove', (event) => {
   if (event.pointerType === 'mouse') showControls();
 });
-
-// Big play/pause icon in the middle after a tap on the video.
-function flashStage(name) {
-  const flash = $('#stage-flash');
-  flash.replaceChildren(icon(name));
-  flash.classList.remove('show');
-  void flash.offsetWidth; // restart the animation
-  flash.classList.add('show');
-}
 
 // Loading ring while the video waits for data; the video stays black (no grey WebView
 // poster) until its first frame is ready.
