@@ -56,32 +56,40 @@
         <div id="stage-flash" class="stage-flash" aria-hidden="true"></div>
         <div id="subtitle" class="subtitle-overlay"></div>
         <div class="overlay-top controls-layer">
+          <button id="close-button" class="icon-button big" title="Kembali ke riwayat" data-icon="caretDown"></button>
           <span id="media-name" class="media-name"></span>
           <input id="subtitle-input" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
+          <button id="speed-button" class="text-button" title="Kecepatan">1x</button>
+          <button id="cc-button" class="icon-button" title="Tampilkan subtitle" data-icon="closedCaptioning"></button>
+          <button id="gear-button" class="icon-button" title="Atur subtitle" data-icon="gear"></button>
+        </div>
+
+        <div class="overlay-center controls-layer">
+          <button id="prev-button" class="round-button" title="Baris sebelumnya" data-icon="backwardStep"></button>
+          <button id="play-button" class="round-button big" title="Putar / jeda" data-icon="play"></button>
+          <button id="next-button" class="round-button" title="Baris berikutnya" data-icon="forwardStep"></button>
         </div>
 
         <div class="overlay-bottom controls-layer">
-          <input id="seek" class="seek" type="range" min="0" max="1000" value="0" step="1" />
           <div class="control-row">
-            <button id="play-button" class="icon-button big" title="Putar / jeda" data-icon="play"></button>
-            <button id="prev-button" class="icon-button" title="Baris sebelumnya" data-icon="backwardStep"></button>
-            <button id="next-button" class="icon-button" title="Baris berikutnya" data-icon="forwardStep"></button>
             <span id="time" class="time">0:00 / 0:00</span>
             <span class="spacer"></span>
-            <button id="speed-button" class="text-button" title="Kecepatan">1x</button>
-            <button id="cc-button" class="icon-button" title="Tampilkan subtitle" data-icon="closedCaptioning"></button>
             <button id="fullscreen-button" class="icon-button" title="Layar penuh" data-icon="expand"></button>
           </div>
+          <input id="seek" class="seek" type="range" min="0" max="1000" value="0" step="1" />
         </div>
       </section>
 
       <aside id="panel" class="panel">
-        <!-- Search and settings open from the floating button. -->
+        <!-- Laid out like YouTube's live chat: the lines are the messages. -->
         <div id="tab-lines" class="tab-page">
-          <div id="search-bar" class="search" hidden>
-            <span data-icon="magnifyingGlass"></span>
-            <input id="search" type="search" placeholder="Cari subtitle" />
-            <button id="search-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+          <div class="panel-bar">
+            <div class="panel-title">
+              <h2>Subtitle</h2>
+              <p id="line-count"></p>
+            </div>
+            <button id="adjust-button" class="icon-button dark" title="Atur subtitle" data-icon="sliders"></button>
+            <button id="panel-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
           </div>
           <ol id="lines" class="lines"></ol>
           <div id="no-subtitles" class="empty" hidden>
@@ -91,6 +99,13 @@
               <span>Pilih subtitle</span>
               <input id="subtitle-input-2" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
             </label>
+          </div>
+          <div id="search-bar" class="panel-foot">
+            <div class="search">
+              <span data-icon="magnifyingGlass"></span>
+              <input id="search" type="search" placeholder="Cari subtitle" enterkeyhint="search" />
+              <button id="search-close" class="icon-button dark" title="Tutup" data-icon="xmark" hidden></button>
+            </div>
           </div>
         </div>
 

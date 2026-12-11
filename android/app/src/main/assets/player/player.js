@@ -429,6 +429,19 @@ video.addEventListener('error', () => {
 // Subtitles: overlay + list
 // ---------------------------------------------------------------------------
 
+/** "（阿良々木）忍野は…" -> who speaks and what; a sound on its own, "（拍手）", stays as it is. */
+function splitSpeaker(text) {
+  const match = /^\s*[（(]([^（）()]{1,12})[）)]\s*([\s\S]*\S)\s*$/.exec(text);
+  return match ? { speaker: match[1], words: match[2] } : { speaker: '', words: text };
+}
+
+/** The same colour for the same speaker. */
+function speakerColour(name) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return `hsl(${(hash * 47) % 360} 55% 42%)`;
+}
+
 function setCues(cues) {
   state.cues = cues;
   state.shown = [];
@@ -438,15 +451,31 @@ function setCues(cues) {
       li.className = 'line';
       li.dataset.index = String(index);
 
-      const time = document.createElement('button');
-      time.className = 'line-time';
-      time.textContent = formatTime(cue.start / 1000);
-      time.title = 'Putar dari baris ini';
-      time.addEventListener('click', () => seekToCue(index, true));
+      // As in a live chat: a round picture, then the name (who speaks, and when) and the line.
+      const { speaker, words } = splitSpeaker(cue.text);
+      const play = () => seekToCue(index, true);
+
+      const avatar = document.createElement('button');
+      avatar.className = 'line-avatar scan-disable';
+      avatar.title = 'Putar dari baris ini';
+      if (speaker) {
+        avatar.textContent = [...speaker][0];
+        avatar.style.background = speakerColour(speaker);
+      } else {
+        avatar.append(icon('play'));
+      }
+      avatar.addEventListener('click', play);
+
+      const name = document.createElement('button');
+      name.className = 'line-name scan-disable';
+      name.textContent = [speaker, formatTime(cue.start / 1000)].filter(Boolean).join(' · ');
+      name.addEventListener('click', play);
 
       const text = document.createElement('div');
       text.className = 'line-text';
-      text.textContent = cue.text;
+      const said = document.createElement('span');
+      said.textContent = words;
+      text.append(name, said);
 
       const mine = document.createElement('button');
       mine.className = 'icon-button';
@@ -454,11 +483,12 @@ function setCues(cues) {
       mine.append(icon('squarePlus'));
       mine.addEventListener('click', () => openMiningSheet(index));
 
-      li.append(time, text, mine);
+      li.append(avatar, text, mine);
       return li;
     }),
   );
   $('#no-subtitles').hidden = cues.length > 0;
+  $('#line-count').textContent = cues.length ? `${cues.length} baris` : '';
   closeSearch();
 }
 
@@ -499,6 +529,7 @@ linesList.addEventListener('wheel', () => (state.userScrolledAt = Date.now()), {
 
 $('#search').addEventListener('input', () => {
   const query = $('#search').value.trim();
+  $('#search-close').hidden = query === '';
   for (const li of linesList.children) {
     li.hidden = query !== '' && !state.cues[Number(li.dataset.index)].text.includes(query);
   }
@@ -544,7 +575,7 @@ function dictionaryPopupOpen() {
 }
 
 $('#stage').addEventListener('click', (event) => {
-  if (event.target.closest('.subtitle-text, .controls-layer')) return;
+  if (event.target.closest('.subtitle-text, .overlay-top, .overlay-bottom, .round-button')) return;
   if (dictionaryPopupOpen()) return; // this tap closes the popup (and playback continues, see below)
   if (lookupPause && video.paused) {
     void video.play(); // the tap that closed the popup: just play on, controls stay hidden
@@ -677,6 +708,7 @@ function updateTime() {
   if (!seeking && Number.isFinite(duration) && duration > 0) {
     seek.value = String(Math.round((video.currentTime / duration) * 1000));
   }
+  seek.style.setProperty('--fill', `${seek.value / 10}%`);
 }
 video.addEventListener('timeupdate', updateTime);
 
@@ -885,6 +917,11 @@ $('#sync-undo').addEventListener('click', () => {
 applySyncMode(settings.syncMode);
 
 // Fullscreen: the whole page (so the dictionary popup stays visible), landscape on phones.
+$('#close-button').addEventListener('click', () => {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else void goHome();
+});
+
 $('#fullscreen-button').addEventListener('click', async () => {
   if (document.fullscreenElement) {
     await document.exitFullscreen().catch(() => {});
@@ -901,6 +938,11 @@ document.addEventListener('fullscreenchange', () => {
   updateSubtitles(true);
 });
 
+// The phone was turned: the line being said stays in view.
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  setTimeout(() => updateSubtitles(true), 300);
+});
+
 // The panel shows the subtitle lines, or (from the floating button) the settings.
 function showAdjust(on) {
   $('#tab-lines').hidden = on;
@@ -914,16 +956,17 @@ async function openAdjust() {
   if (!settings.panel) await togglePanel();
 }
 
-async function openSearch() {
-  showAdjust(false);
-  $('#search-bar').hidden = false;
-  if (!settings.panel) await togglePanel();
-  $('#search').focus();
-}
+$('#adjust-button').addEventListener('click', () => showAdjust(true));
+$('#panel-close').addEventListener('click', () => void togglePanel());
+$('#gear-button').addEventListener('click', () => {
+  if (settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
+  else void openAdjust();
+});
+
 function closeSearch() {
   $('#search').blur();
   $('#search').value = '';
-  $('#search-bar').hidden = true;
+  $('#search-close').hidden = true;
   for (const li of linesList.children) li.hidden = false;
   updateSubtitles(true);
 }
@@ -1235,7 +1278,7 @@ window.addEventListener('animeapp-back', (event) => {
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
   else if ($('#history-menu')) closeHistoryMenu();
   else if (!$('#player').hidden && settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
-  else if (!$('#player').hidden && settings.panel && !$('#search-bar').hidden) closeSearch();
+  else if (!$('#player').hidden && settings.panel && $('#search').value) closeSearch();
   else if (!$('#player').hidden) void goHome();
   else return;
   event.preventDefault();
@@ -1249,6 +1292,7 @@ const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: (
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
+  small: () => !$('#player').hidden, // it sits beside the search field, like a button of the panel
   // Without the list there is nothing to scroll: the bottom bar comes and goes with the controls.
   nav: () => (!$('#player').hidden && body.classList.contains('panel-closed') ? body.classList.contains('controls-visible') : undefined),
   // Without the subtitle panel the video's own buttons are at the bottom right.
@@ -1270,8 +1314,6 @@ window.animeAppDial = {
     }
     return [
       { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
-      { label: 'Atur subtitle', icon: ICONS.sliders, run: () => void openAdjust() },
-      ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
       {
         label: settings.panel ? 'Sembunyikan daftar subtitle' : 'Tampilkan daftar subtitle',
         icon: ICONS.closedCaptioning,

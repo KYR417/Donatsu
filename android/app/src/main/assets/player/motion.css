@@ -96,6 +96,8 @@ body.video-loading .stage-loading {
   100% { opacity: 0; transform: scale(1.35); }
 }
 
+body.controls-visible .stage-flash { display: none; } /* the button itself shows it */
+
 /* Controls slide a few pixels as they fade. */
 .controls-layer { transition: opacity 0.2s, transform 0.25s var(--ease-out); }
 body:not(.controls-visible) .overlay-top { transform: translateY(-8px); }

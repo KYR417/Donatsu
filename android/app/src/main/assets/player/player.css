@@ -194,8 +194,7 @@ body.has-history .online ~ .history h2 { padding-right: 0; }
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--gray-800);
-  border-left: 1px solid var(--gray-700);
+  background: var(--panel);
 }
 body.panel-closed .panel { display: none; }
 
@@ -204,7 +203,7 @@ body.panel-closed .panel { display: none; }
   .player { flex-direction: column; }
   .stage { flex: 0 0 auto; aspect-ratio: 16 / 9; max-height: 60%; }
   body.panel-closed .stage { flex: 1 1 auto; aspect-ratio: auto; max-height: none; }
-  .panel { flex: 1 1 auto; border-left: 0; border-top: 1px solid var(--gray-700); }
+  .panel { flex: 1 1 auto; }
 }
 
 /* Fullscreen: only the video. */
@@ -216,9 +215,10 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: con
 /* ---- Subtitle on the video ---------------------------------------------- */
 .subtitle-overlay {
   position: absolute;
+  z-index: 1; /* over the buttons in the middle: its words can always be tapped */
   left: 4%;
   right: 4%;
-  bottom: calc(6% + 64px); /* above the controls while they are shown */
+  bottom: 70px; /* above the controls while they are shown */
   transition: bottom 0.2s ease;
   display: flex;
   flex-direction: column;
@@ -281,19 +281,21 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px 18px 14px;
+  padding: 4px 6px 18px 4px;
   background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
 }
 .media-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--gray-200); }
 
 .overlay-bottom {
   bottom: 0;
-  padding: 18px 8px 4px;
+  padding: 12px 14px 0;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
 }
 .control-row { display: flex; align-items: center; gap: 2px; }
 .spacer { flex: 1; }
-.time { font-size: 13px; color: var(--gray-200); margin-left: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time { font-size: 13px; color: var(--gray-200); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.control-row { margin-right: -8px; margin-bottom: -8px; }
+body.fullscreen #gear-button { display: none; }
 
 .icon-button {
   display: inline-flex;
@@ -314,40 +316,94 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 .icon-button.dark { color: var(--gray-700); }
 .text-button { min-width: 44px; height: 44px; font-size: 15px; font-weight: 500; color: #fff; opacity: 0.85; }
 
+/* Previous line, play, next line: in the middle of the picture. */
+.overlay-center {
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 9%, 72px);
+  pointer-events: none;
+}
+.round-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 22px;
+  pointer-events: auto;
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.15s;
+}
+.round-button.big { width: 64px; height: 64px; font-size: 32px; }
+.round-button:active { transform: scale(0.9); background: rgba(0, 0, 0, 0.65); }
+body:not(.controls-visible) .round-button { pointer-events: none; }
+
+/* Thin red line with a round knob; --fill is how far it has come. */
 .seek {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
   width: 100%;
   margin: 0;
   height: 24px;
-  accent-color: var(--blue-300);
   background: transparent;
+}
+.seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #ff0033 var(--fill, 0%), rgba(255, 255, 255, 0.3) 0);
+}
+.seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #ff0033;
 }
 
 /* ---- Panel ------------------------------------------------------------------ */
 .tab-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.panel-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; }
-.panel-bar h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--gray-100); }
+.panel-bar { flex: none; display: flex; align-items: center; min-height: 60px; padding: 6px 4px 6px 18px; border-bottom: 1px solid var(--panel-border); }
+.panel-title { flex: 1; min-width: 0; }
+.panel-bar h2 { flex: 1; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--gray-100); }
+.panel-title p { margin: 0; font-size: 12px; line-height: 16px; color: var(--gray-400); }
+.panel-title p:empty { display: none; }
+.panel-bar .icon-button { font-size: 22px; opacity: 1; }
 .adjust-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 14px 24px; }
-.search .icon-button { flex: none; margin-right: -10px; }
-
+/* Search, where a chat has its message field; the app's floating button sits at its right. */
+.panel-foot {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  padding: 10px 72px 10px 12px;
+  border-top: 1px solid var(--panel-border);
+  background: var(--panel);
+  transition: transform 0.25s ease;
+}
 .search {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 10px 10px 6px;
-  padding: 0 12px;
-  height: 40px;
-  border-radius: 6px;
-  border: 2px solid var(--gray-600);
-  background: var(--gray-900);
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--panel-raised);
   color: var(--gray-400);
-  flex: none;
 }
-.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--gray-100); font: inherit; font-size: 15px; }
+.search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--gray-100); font: inherit; font-size: 16px; }
+.search .icon-button { width: 36px; height: 36px; margin-right: -8px; font-size: 16px; }
 
 .lines {
   list-style: none;
   margin: 0;
-  padding: 12px 0 40px;
+  padding: 12px 0;
   overflow-y: auto;
   flex: 1 1 auto;
   overscroll-behavior: contain;
@@ -358,25 +414,34 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 .line {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  padding: 6px 4px 6px 0;
-  border-left: 3px solid transparent;
-  border-bottom: 1px solid rgba(55, 65, 81, 0.6);
+  gap: 12px;
+  margin: 0 8px;
+  padding: 8px 0 8px 10px;
+  border-radius: 12px;
 }
-.line.active { background: var(--gray-700); border-left-color: var(--blue-300); }
-.line-time {
+.line.active { background: var(--panel-raised); }
+.line-avatar {
   flex: none;
-  width: 58px;
-  padding: 8px 0 8px 8px;
-  text-align: left;
-  font-size: 12px;
-  color: var(--gray-400);
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--panel-raised);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  user-select: none;
 }
-.line.active .line-time { color: var(--blue-300); }
-.line-text { flex: 1; min-width: 0; padding: 6px 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
-.line.active .line-text { color: #fff; }
-.line .icon-button { width: 40px; height: 40px; font-size: 17px; color: var(--gray-300); }
+.line-avatar .icon { height: 12px; color: var(--gray-400); }
+.line.active .line-avatar:has(.icon) { background: var(--panel-border); }
+.line-text { flex: 1; min-width: 0; padding: 4px 0; font-size: 17px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--gray-100); }
+/* Not selectable: the dictionary leaves it out of the sentence. */
+.line-name { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--gray-400); font-variant-numeric: tabular-nums; user-select: none; }
+.line.active .line-name { color: var(--gray-300); }
+.line .icon-button { width: 40px; height: 36px; font-size: 16px; color: var(--gray-400); }
 
 .empty { padding: 32px 16px; text-align: center; color: var(--gray-400); }
 
@@ -549,3 +614,19 @@ body.syncing #sync-run .icon { animation: sync-spin 1s linear infinite; }
 @keyframes sync-spin { to { transform: rotate(360deg); } }
 /* The search box has its own close button. */
 .search input::-webkit-search-cancel-button { display: none; }
+
+/* Small picture (phone upright): the buttons sit a little higher, clear of the subtitle. */
+@media (orientation: portrait) {
+  body:not(.panel-closed):not(.fullscreen) .overlay-center { bottom: 62px; }
+  body:not(.panel-closed):not(.fullscreen) .round-button.big { width: 58px; height: 58px; font-size: 29px; }
+}
+/* Phone sideways: the chat column is narrow. */
+@media (orientation: landscape) {
+  .panel-bar { min-height: 54px; }
+  .line { gap: 10px; margin: 0 6px; padding: 5px 0 5px 8px; }
+  .line-avatar { width: 30px; height: 30px; font-size: 14px; }
+  .line-text { font-size: 16px; line-height: 1.45; }
+  .line-name { margin-right: 8px; font-size: 13px; }
+  .line .icon-button { width: 36px; }
+  .panel-foot { padding-top: 8px; padding-bottom: 8px; }
+}

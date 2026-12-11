@@ -116,13 +116,11 @@ body::before {
 }
 .toast.error { background: #991b1b; border-color: transparent; color: #fff; }
 
-/* ---- Player panel: glass over the aurora ---- */
-.panel { background: var(--glass); border-color: var(--glass-border); }
-.panel .icon-button.dark { color: var(--gray-300); }
-.search { background: var(--glass); border-color: var(--glass-border); }
-.line { border-bottom-color: var(--glass-border); }
-.line.active { background: var(--selected-tint); }
-.line.active .line-text { color: var(--gray-100); }
+/* ---- Player panel: plain, like a chat ---- */
+.player { --panel: #0f0f0f; --panel-raised: #272727; --panel-border: rgba(255, 255, 255, 0.16); }
+html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #f0f0f2; --panel-border: rgba(15, 23, 42, 0.12); }
+.panel { background: var(--panel); }
+.panel .icon-button.dark { color: var(--gray-100); }
 .toggle { border-color: var(--glass-border); background: var(--glass); }
 .toggle.selected { background: var(--selected-tint); border-color: var(--accent); color: var(--gray-100); }
 

@@ -4,6 +4,7 @@
 //                           icon?: [w, h, svgPath], idle?: () => boolean, hidden?: () => boolean,
 //                           lift?: () => number (px higher than usual),
 //                           watching?: () => boolean (a video is open),
+//                           small?: () => boolean (a smaller button, closer to the corner),
 //                           nav?: () => boolean | undefined (whether the bottom bar shows; undefined: by scrolling) }
 // (tap: the action needs a real tap, e.g. to open the file picker). Pages in the User tab
 // that don't, get the shortcuts below.
@@ -216,10 +217,11 @@
     const hidden = away || covered(50 + lift() + (bar ? NAV_HEIGHT : 0));
     const idle = Boolean(own?.idle?.());
     const icon = own?.icon ? own.icon.join(',') : null;
-    const now = JSON.stringify([hidden, idle, icon, lift(), bar]);
+    const small = Boolean(own?.small?.());
+    const now = JSON.stringify([hidden, idle, icon, lift(), bar, small]);
     if (now === last) return;
     last = now;
-    host.update(hidden, idle, icon, lift(), bar);
+    host.update(hidden, idle, icon, lift(), bar, small);
   }
   report();
   setInterval(report, 200);

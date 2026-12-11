@@ -201,6 +201,9 @@ class MainActivity : ComponentActivity() {
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             bottomNav.view.updateLayoutParams<FrameLayout.LayoutParams> { setMargins(bars.left, 0, bars.right, bars.bottom) }
+            // The Player's search field is at the bottom: the keyboard pushes it up.
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            playerPage.setPadding(0, 0, 0, (keyboard - bars.bottom).coerceAtLeast(0))
             if (::dial.isInitialized) dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
             WindowInsetsCompat.CONSUMED
         }
@@ -504,6 +507,9 @@ class MainActivity : ComponentActivity() {
         }
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
+        // Around a video the dark theme is black, like the video's own edges.
+        val watching = state.small && appTheme.isDark
+        container.setBackgroundColor(if (watching) Color.rgb(15, 15, 15) else appTheme.palette.page)
         motion.setBarVisible(bottomNav.view, nav)
         dial.show(state, topLeft = reading, raised = if (nav) bottomNav.view.height else 0)
     }
@@ -715,6 +721,7 @@ class MainActivity : ComponentActivity() {
         bottomNav.applyTheme(palette)
         dial.applyTheme(palette)
         BottomNav.applyTheme(playerPage, palette)
+        updateDial()
         val script = AppTheme.script(appTheme.resolvedName)
         for (view in listOfNotNull(webView, playerWebView, userWebView)) {
             view.setBackgroundColor(palette.page)

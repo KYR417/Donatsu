@@ -59,7 +59,7 @@ class FloatingDial(
 
     /** What the page shown now wants; see dial.js. */
     /** [nav]: the page lets the bottom bar show (it hides while scrolling down). */
-    data class State(val hidden: Boolean = false, val idle: Boolean = false, val icon: String? = null, val lift: Int = 0, val nav: Boolean = true)
+    data class State(val hidden: Boolean = false, val idle: Boolean = false, val icon: String? = null, val lift: Int = 0, val nav: Boolean = true, val small: Boolean = false)
 
     /** Lets a page report its [State] (one for each WebView). */
     class Host(
@@ -75,8 +75,8 @@ class FloatingDial(
         fun toast(text: String) = onToast(text)
 
         @JavascriptInterface
-        fun update(hidden: Boolean, idle: Boolean, icon: String?, lift: Int, nav: Boolean) =
-            onUpdate(State(hidden, idle, icon, lift, nav))
+        fun update(hidden: Boolean, idle: Boolean, icon: String?, lift: Int, nav: Boolean, small: Boolean) =
+            onUpdate(State(hidden, idle, icon, lift, nav, small))
     }
 
     private val fab = Fab()
@@ -141,7 +141,7 @@ class FloatingDial(
      * [raised]: px higher, above the bottom bar).
      */
     fun show(next: State, topLeft: Boolean, raised: Int) {
-        val moved = topLeft != this.topLeft || (!topLeft && (next.lift != state.lift || raised != this.raised))
+        val moved = topLeft != this.topLeft || (!topLeft && (next.lift != state.lift || next.small != state.small || raised != this.raised))
         val wasShown = shown
         val changed = next != state || moved
         state = next
@@ -191,7 +191,7 @@ class FloatingDial(
         if (state.idle) postDelayed(goIdle, IDLE_MS)
     }
 
-    private val restScale get() = if (topLeft) 0.8f else 1f
+    private val restScale get() = if (topLeft || state.small) 0.8f else 1f
 
     /** Puts the button in its corner of the pages. */
     private fun place(animate: Boolean) {
@@ -200,8 +200,9 @@ class FloatingDial(
         val o = IntArray(2).also(::getLocationInWindow)
         val left = (a[0] - o[0]).toFloat()
         val top = (a[1] - o[1]).toFloat()
-        val x = if (topLeft) left + dp(12) else left + anchor.width - dp(20 + SIZE)
-        val y = if (topLeft) top + dp(12) else top + anchor.height - dp(20 + SIZE + state.lift) - raised
+        val margin = if (state.small) 8 else 20
+        val x = if (topLeft) left + dp(12) else left + anchor.width - dp(margin) - dp(SIZE) * restScale
+        val y = if (topLeft) top + dp(12) else top + anchor.height - dp(margin + state.lift) - dp(SIZE) * restScale - raised
         fab.pivotX = 0f
         fab.pivotY = 0f
         fab.animate().cancel()

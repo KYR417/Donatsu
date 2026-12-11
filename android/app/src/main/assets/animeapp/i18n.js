@@ -73,6 +73,8 @@
     ["Tampilkan subtitle", "Show subtitles"],
     ["Layar penuh", "Full screen"],
     ["Atur", "Adjust"],
+    ["Kembali ke riwayat", "Back to history"],
+    ["{d} baris", "{d} lines"],
     ["Cari subtitle", "Search subtitles"],
     ["Atur subtitle", "Subtitle settings"],
     ["Sinkron", "Sync"],
