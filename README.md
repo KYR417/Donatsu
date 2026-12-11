@@ -33,6 +33,7 @@ git apply ..\patches\ttsu-polish.patch  # huruf dan jarak seragam, kepala halama
 git apply ..\patches\ttsu-back-button.patch  # tombol Back ke rak buku; teks di balik menu buku bisa diketuk
 git apply ..\patches\ttsu-motion.patch  # gerakan halus di rak buku, panel, dialog, dan tab pengaturan
 git apply ..\patches\ttsu-one-dial.patch  # menu tombol mengambang diserahkan ke aplikasi
+git apply ..\patches\ttsu-short-names.patch  # nama menu yang lebih singkat
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

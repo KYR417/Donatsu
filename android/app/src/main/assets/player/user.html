@@ -12,9 +12,9 @@
   <body>
     <!-- The User tab: every setting of the app, one list. Each row opens its page in this tab. -->
     <main class="user">
-      <h1>Pengaturan</h1>
+      <h1>Setelan</h1>
       <section id="theme-section" hidden>
-        <h2>Tampilan aplikasi</h2>
+        <h2>Tema</h2>
         <div class="theme-choice" role="group" aria-label="Tema">
           <button type="button" data-mode="dark">Gelap</button>
           <button type="button" data-mode="light">Terang</button>
@@ -34,31 +34,25 @@
         <h2>Membaca</h2>
         <ul class="menu">
           <li><a data-icon="textAa" data-ttsu="/settings?tab=Reader">Tampilan baca<small>Tema, huruf, ukuran, tata letak halaman</small></a></li>
-          <li><a data-icon="sortAscending" data-ttsu="/settings?tab=Reader&amp;section=shelf">Urutan rak buku<small>Terakhir dibaca, judul, progres</small></a></li>
-          <li><a data-icon="chartLine" data-ttsu="/statistics">Statistik membaca<small>Waktu baca, kecepatan, karakter</small></a></li>
-          <li><a data-icon="timer" data-ttsu="/settings?tab=Statistics">Pengaturan statistik<small>Awal hari, gabung data, nyalakan/matikan</small></a></li>
+          <li><a data-icon="sortAscending" data-ttsu="/settings?tab=Reader&amp;section=shelf">Urutan buku<small>Terakhir dibaca, judul, progres</small></a></li>
+          <li><a data-icon="chartLine" data-ttsu="/statistics">Statistik<small>Waktu baca, kecepatan, karakter</small></a></li>
+          <li><a data-icon="timer" data-ttsu="/settings?tab=Statistics">Atur statistik<small>Awal hari, gabung data, nyalakan/matikan</small></a></li>
         </ul>
       </section>
 
       <section>
         <h2>Kamus &amp; Anki</h2>
         <ul class="menu">
-          <li><a data-icon="books" data-ttsu="/settings?tab=Dictionary">Kamus &amp; popup<small>Daftar kamus, tema dan huruf popup</small></a></li>
+          <li><a data-icon="books" data-ttsu="/settings?tab=Dictionary">Kamus<small>Daftar kamus, tema dan huruf popup</small></a></li>
           <li><a data-icon="cards" data-ttsu="/settings?tab=Dictionary&amp;section=anki">Kartu Anki<small>Dek, jenis kartu, huruf kartu</small></a></li>
         </ul>
       </section>
 
       <section>
-        <h2>Data</h2>
+        <h2>Lainnya</h2>
         <ul class="menu">
-          <li><a data-icon="database" data-ttsu="/settings?tab=Data">Data &amp; cadangan<small>Penyimpanan, impor dan ekspor</small></a></li>
-        </ul>
-      </section>
-
-      <section>
-        <h2>Tentang</h2>
-        <ul class="menu">
-          <li><a data-icon="info" id="about-link" href="about.html">Versi &amp; lisensi<small id="version-line">Donatsu</small></a></li>
+          <li><a data-icon="database" data-ttsu="/settings?tab=Data">Cadangan<small>Penyimpanan, impor dan ekspor</small></a></li>
+          <li><a data-icon="info" id="about-link" href="about.html">Tentang<small id="version-line">Donatsu</small></a></li>
         </ul>
       </section>
     </main>

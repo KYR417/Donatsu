@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
             addView(playerPage)
         }
         motion = PageMotion(this, pages)
-        bottomNav = BottomNav(this, ::onTabTapped)
+        bottomNav = BottomNav(this, ::onTabTapped).also { it.applyLanguage(appLanguage) }
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(pages, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -731,6 +731,7 @@ class MainActivity : ComponentActivity() {
 
     /** Switches every page to the language chosen in the User tab. */
     private fun applyLanguage() {
+        bottomNav.applyLanguage(appLanguage)
         val script = AppLanguage.script(appLanguage.current)
         for (view in listOfNotNull(webView, playerWebView, userWebView)) view.evaluateJavascript(script, null)
     }

@@ -1293,7 +1293,7 @@ $('#magnet-backdrop').addEventListener('click', (event) => {
 });
 
 // The floating button (native, see animeapp/dial.js): what it offers here.
-const pickMedia = { label: 'Video dari HP', icon: ICONS.video, tap: true, run: () => $('#media-input').click() };
+const pickMedia = { label: 'Buka video', icon: ICONS.video, tap: true, run: () => $('#media-input').click() };
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
@@ -1306,7 +1306,7 @@ window.animeAppDial = {
       return [
         // ttsu's Dictionary settings: the app opens them in the User tab.
         {
-          label: 'Pengaturan Yomitan',
+          label: 'Kamus',
           icon: ICONS.books,
           run: () => {
             location.href = 'https://appassets.androidplatform.net/settings?tab=Dictionary';
@@ -1320,7 +1320,7 @@ window.animeAppDial = {
       { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
       ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
       {
-        label: settings.panel ? 'Sembunyikan daftar subtitle' : 'Tampilkan daftar subtitle',
+        label: settings.panel ? 'Tutup daftar' : 'Buka daftar',
         icon: ICONS.closedCaptioning,
         run: () => void togglePanel(),
       },

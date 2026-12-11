@@ -69,6 +69,13 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         if (changed) pill.bounce(page)
     }
 
+    /** The tabs' names, in the app's language. */
+    fun applyLanguage(language: AppLanguage) {
+        pill.setLabel(AppPage.PLAYER, language.pick("Tonton", "Watch"))
+        pill.setLabel(AppPage.READER, language.pick("Baca", "Read"))
+        pill.setLabel(AppPage.USER, language.pick("Setelan", "Settings"))
+    }
+
     /** Colours of the current theme (see AppTheme). */
     fun applyTheme(palette: AppTheme.Palette) {
         idleColor = palette.idle
@@ -108,21 +115,19 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
             setWillNotDraw(false)
             elevation = dp(6).toFloat()
             setPadding(dp(6), 0, dp(6), 0)
-            addItem(AppPage.PLAYER, R.drawable.ic_nav_player, "Player")
-            addItem(AppPage.READER, R.drawable.ic_nav_reader, "Reader")
-            addItem(AppPage.USER, R.drawable.ic_nav_user, "User")
+            addItem(AppPage.PLAYER, R.drawable.ic_nav_player)
+            addItem(AppPage.READER, R.drawable.ic_nav_reader)
+            addItem(AppPage.USER, R.drawable.ic_nav_settings)
         }
 
-        private fun addItem(page: AppPage, icon: Int, label: String) {
+        private fun addItem(page: AppPage, icon: Int) {
             val item = LinearLayout(context).apply {
                 orientation = VERTICAL
                 gravity = Gravity.CENTER
-                contentDescription = label
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             }
             val image = ImageView(context).apply { setImageResource(icon) }
             val text = TextView(context).apply {
-                this.text = label
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 gravity = Gravity.CENTER
             }
@@ -159,6 +164,12 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
             rect.set(center - half, vertical, center + half, height - vertical)
             val radius = rect.height() / 2f
             canvas.drawRoundRect(rect, radius, radius, highlight)
+        }
+
+        fun setLabel(page: AppPage, label: String) {
+            val text = items.getValue(page).second
+            text.text = label
+            (text.parent as View).contentDescription = label
         }
 
         fun tint(page: AppPage) {
