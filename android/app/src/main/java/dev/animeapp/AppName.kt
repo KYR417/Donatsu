@@ -21,10 +21,12 @@ class AppName(private val context: Context, private val onChange: () -> Unit) {
         /** Name -> its activity-alias; the first one is on in a new installation. */
         private val ALIASES = linkedMapOf(
             "Donatsu" to "MainActivity",
-            "Donutsu" to "NameDonutsu",
             "ドーナツ" to "NameKatakana",
         )
         private val FIRST = ALIASES.keys.first()
+
+        /** Names that were once on offer: still in the manifest, or a phone using one would lose its icon. */
+        private val RETIRED = listOf("NameDonutsu")
     }
 
     private val packages = context.packageManager
@@ -35,12 +37,12 @@ class AppName(private val context: Context, private val onChange: () -> Unit) {
 
     /** Puts the chosen name on the home screen. */
     fun apply() {
-        val chosen = current
+        val chosen = ALIASES.getValue(current)
         if (isOn(chosen)) return
         // The new one first: the app is never without an icon.
         turn(chosen, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-        for (name in ALIASES.keys) {
-            if (name != chosen) turn(name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        for (alias in ALIASES.values + RETIRED) {
+            if (alias != chosen) turn(alias, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
         }
     }
 
@@ -56,14 +58,14 @@ class AppName(private val context: Context, private val onChange: () -> Unit) {
         onChange()
     }
 
-    private fun component(name: String) = ComponentName(context.packageName, "dev.animeapp.${ALIASES[name]}")
+    private fun component(alias: String) = ComponentName(context.packageName, "dev.animeapp.$alias")
 
-    private fun isOn(name: String) = when (packages.getComponentEnabledSetting(component(name))) {
+    private fun isOn(alias: String) = when (packages.getComponentEnabledSetting(component(alias))) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> name == FIRST
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> alias == ALIASES[FIRST]
         else -> false
     }
 
-    private fun turn(name: String, state: Int) =
-        packages.setComponentEnabledSetting(component(name), state, PackageManager.DONT_KILL_APP)
+    private fun turn(alias: String, state: Int) =
+        packages.setComponentEnabledSetting(component(alias), state, PackageManager.DONT_KILL_APP)
 }

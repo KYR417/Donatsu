@@ -1,7 +1,10 @@
-# AnimeApp
+# Donatsu (ドーナツ)
 
-Aplikasi Android offline untuk membaca light novel (EPUB) dengan ッツ Ebook Reader (ttsu),
-nanti ditambah kamus offline, ekspor ke Anki, manga, dan anime dengan subtitle.
+Aplikasi Android untuk belajar bahasa Jepang dari anime dan light novel. Baca EPUB, tonton video
+dengan subtitle, ketuk kata untuk melihat artinya, lalu simpan jadi kartu AnkiDroid. Semuanya
+berjalan di HP tanpa internet; internet hanya dipakai kalau memutar magnet link.
+
+Versi sekarang: **1.0**, untuk Android 10 ke atas.
 
 ## Isi folder
 
@@ -68,27 +71,27 @@ lain, buat kunci rilis sendiri dan ganti `signingConfig` di `android/app/build.g
 Font ttsu hanya disalin dalam format `.woff2`; salinan `.woff` yang sama isinya dibuang
 supaya APK tidak membengkak.
 
-## Tampilan: aurora, gelap / terang / ikut HP
+## Tampilan: gelap / terang / ikut HP
 
-Latar gradasi aurora (biru, ungu, merah muda, hijau; diam, tanpa animasi supaya ringan) dengan
-permukaan kaca tembus pandang. Pilih tema di tab User → Tampilan aplikasi: **Gelap**, **Terang**,
-atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah mode gelap/terang).
+Warna ala Discord; warna aksen dan bar waktu video bisa dipilih di Setelan → Warna. Pilih tema di
+Setelan → Tema: **Gelap**, **Terang**, atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah
+mode gelap/terang).
 
 - `AppTheme.kt` menyimpan pilihan dan memberi tahu semua halaman lewat
   `<html data-animeapp-theme="dark|light">`; bar bawah, bar atas Player, dan ikon status bar
   ikut berganti.
 - Player, User, Tentang: `assets/player/theme.css`. Rak buku, Settings, Statistics ttsu:
-  `ttsu-aurora-theme.patch` (app.scss).
+  `ttsu-discord-theme.patch` (app.scss).
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
-**Bahasa:** pilih **Indonesia** atau **English** di tab User → Bahasa; semua halaman langsung
+**Bahasa:** pilih **Indonesia** atau **English** di Setelan → Bahasa; semua halaman langsung
 berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi daftar terjemahan.
 Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu.
 
-## Menu bawah: Player · Reader · User
+## Menu bawah: Tonton · Baca · Setelan
 
-Tiga tab seperti jidoujisho. **User** berisi semua pengaturan (`assets/player/user.html`):
+Tiga tab seperti jidoujisho (di kode: Player, Reader, User). **Setelan** berisi semua pengaturan (`assets/player/user.html`):
 Tampilan baca, Statistik membaca, Pengaturan statistik, Kamus & popup, Kartu Anki, Data & cadangan,
 serta Versi & lisensi. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
 keluar ttsu atau tombol Kembali kembali ke daftar. Menu Settings/Statistics di rak buku dihapus;
@@ -98,7 +101,7 @@ Pengaturan yang diubah di tab User langsung berlaku di Reader (lewat event `stor
 ## Player (halaman video)
 
 Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
-`android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu: gaya aurora (lihat Tampilan di atas), ikon Phosphor.
+`android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu (lihat Tampilan di atas), ikon Phosphor.
 
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
 - **Riwayat tontonan** di layar awal Player: video yang pernah dibuka bisa ditonton lagi tanpa

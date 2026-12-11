@@ -38,11 +38,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- No longer on offer, see AppName.RETIRED. -->
         <activity-alias
             android:name=".NameDonutsu"
             android:enabled="false"
             android:exported="true"
-            android:label="@string/app_name_donutsu"
+            android:label="@string/app_name"
             android:targetActivity=".AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -12,8 +12,8 @@ android {
         applicationId = "dev.animeapp"
         minSdk = 29 // Android 10+: saving to Download/ without storage permission
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "1.0"
     }
 
     buildTypes {
