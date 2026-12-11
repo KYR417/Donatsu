@@ -179,12 +179,15 @@ terisi otomatis.
 
 ## Lisensi
 
+Donatsu: GPL-3.0, Copyright (C) 2026 KYR417. Teks lengkapnya ada di [LICENSE](LICENSE). Lisensi
+ini dipakai karena Yomitan (GPL-3.0) dimasukkan ke dalam aplikasi. Bagian buatan orang lain tetap
+memakai lisensinya masing-masing:
+
 ttsu: BSD-3-Clause, Copyright (c) ッツ Reader Authors. Teks lisensinya ikut di dalam aplikasi
 (`assets/ttsu/TTSU_LICENSE.txt`).
 
 Yomitan: GPL-3.0, Copyright (C) Yomitan Authors. Teks lisensinya ikut di dalam aplikasi
-(`assets/yomitan/YOMITAN_LICENSE.txt`). Karena Yomitan dimasukkan ke dalam aplikasi, APK yang
-dibagikan ke orang lain juga harus memakai GPL-3.0 dan menyertakan kode sumbernya.
+(`assets/yomitan/YOMITAN_LICENSE.txt`).
 
 Torrent: libtorrent4j (MIT, Copyright (c) Alden Torres) di atas libtorrent (BSD-3-Clause,
 Copyright (c) Arvid Norberg), diunduh Gradle dari Maven Central.
