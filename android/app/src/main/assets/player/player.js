@@ -129,6 +129,7 @@ function loadVideo(file, url = null) {
   cancelSync();
   void describeSyncSource();
   $('#media-name').textContent = state.videoName;
+  showAdjust(false);
   document.title = state.videoName;
   video.src = state.videoUrl;
   video.playbackRate = settings.speed;
@@ -458,9 +459,7 @@ function setCues(cues) {
     }),
   );
   $('#no-subtitles').hidden = cues.length > 0;
-  $('#search').value = '';
-  updateSubtitles(true);
-  updateMineButton();
+  closeSearch();
 }
 
 const cueStart = (cue) => cue.start + state.offsetMs;
@@ -505,12 +504,6 @@ $('#search').addEventListener('input', () => {
   }
 });
 
-/** The line to use for "this line": on screen now, else the one just before. */
-function currentCueIndex() {
-  if (state.shown.length > 0) return state.shown[0];
-  return lastCueStartingBefore(state.cues, video.currentTime * 1000 - state.offsetMs);
-}
-
 function seekToCue(index, play = false) {
   const cue = state.cues[index];
   if (!cue) return;
@@ -551,7 +544,7 @@ function dictionaryPopupOpen() {
 }
 
 $('#stage').addEventListener('click', (event) => {
-  if (event.target.closest('.subtitle-text, .controls-layer, .stage-mine')) return;
+  if (event.target.closest('.subtitle-text, .controls-layer')) return;
   if (dictionaryPopupOpen()) return; // this tap closes the popup (and playback continues, see below)
   if (lookupPause && video.paused) {
     void video.play(); // the tap that closed the popup: just play on, controls stay hidden
@@ -687,15 +680,6 @@ function updateTime() {
 }
 video.addEventListener('timeupdate', updateTime);
 
-/** The "Buat kartu" button shows while a line is on screen and a few seconds after it ends. */
-const MINE_BUTTON_LINGER_MS = 4000;
-function updateMineButton() {
-  const ms = video.currentTime * 1000 - state.offsetMs;
-  const index = lastCueStartingBefore(state.cues, ms);
-  body.classList.toggle('has-line', index >= 0 && ms - state.cues[index].end < MINE_BUTTON_LINGER_MS);
-}
-video.addEventListener('timeupdate', updateMineButton);
-video.addEventListener('seeked', updateMineButton);
 video.addEventListener('loadedmetadata', updateTime);
 
 // Smooth subtitle timing (timeupdate fires only ~4 times a second). The per-frame loop
@@ -747,12 +731,12 @@ function applyPanel(open) {
   saveSettings();
   if (open) updateSubtitles(true);
 }
-$('#panel-button').addEventListener('click', () => {
-  void morph('panel', $('.stage'), () => {
+function togglePanel() {
+  return morph('panel', $('.stage'), () => {
     applyPanel(!settings.panel);
     return $('.stage');
   });
-});
+}
 
 const SIZE_MIN = 14;
 const SIZE_MAX = 60;
@@ -838,7 +822,6 @@ function cancelSync() {
   syncAbort = null;
   body.classList.remove('syncing');
   $('#sync-run').disabled = false;
-  $('#sync-quick').disabled = false;
 }
 
 async function runSync() {
@@ -850,7 +833,6 @@ async function runSync() {
   syncAbort = controller;
   body.classList.add('syncing');
   $('#sync-run').disabled = true;
-  $('#sync-quick').disabled = true;
   setSyncStatus('Menyiapkan…');
   toast('Menyinkronkan subtitle…');
   try {
@@ -892,7 +874,6 @@ function describeBlocks(blocks, cues) {
 }
 
 $('#sync-run').addEventListener('click', () => void runSync());
-$('#sync-quick').addEventListener('click', () => void runSync());
 $('#sync-undo').addEventListener('click', () => {
   if (!state.originalCues) return;
   setCues(state.originalCues);
@@ -920,15 +901,33 @@ document.addEventListener('fullscreenchange', () => {
   updateSubtitles(true);
 });
 
-// Tabs in the panel.
-for (const tab of document.querySelectorAll('.tab')) {
-  tab.addEventListener('click', () => {
-    for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t === tab);
-    $('#tab-lines').hidden = tab.dataset.tab !== 'lines';
-    $('#tab-adjust').hidden = tab.dataset.tab !== 'adjust';
-    if (tab.dataset.tab === 'lines') updateSubtitles(true);
-  });
+// The panel shows the subtitle lines, or (from the floating button) the settings.
+function showAdjust(on) {
+  $('#tab-lines').hidden = on;
+  $('#tab-adjust').hidden = !on;
+  if (!on) updateSubtitles(true);
 }
+$('#adjust-close').addEventListener('click', () => showAdjust(false));
+
+async function openAdjust() {
+  showAdjust(true);
+  if (!settings.panel) await togglePanel();
+}
+
+async function openSearch() {
+  showAdjust(false);
+  $('#search-bar').hidden = false;
+  if (!settings.panel) await togglePanel();
+  $('#search').focus();
+}
+function closeSearch() {
+  $('#search').blur();
+  $('#search').value = '';
+  $('#search-bar').hidden = true;
+  for (const li of linesList.children) li.hidden = false;
+  updateSubtitles(true);
+}
+$('#search-close').addEventListener('click', closeSearch);
 
 // ---------------------------------------------------------------------------
 // Mining: make an Anki card from a scene (picture + sentence + audio), Entei-style preview
@@ -966,16 +965,6 @@ $('#sheet-close').addEventListener('click', closeSheet);
 sheet.addEventListener('click', (event) => {
   if (event.target === sheet) closeSheet();
 });
-
-function mineCurrentLine() {
-  const index = currentCueIndex();
-  if (index < 0) {
-    toast('Belum ada baris subtitle di sini.', true);
-    return;
-  }
-  openMiningSheet(index);
-}
-$('#stage-mine').addEventListener('click', mineCurrentLine);
 
 function choiceButton(title, description, recommended) {
   const button = document.createElement('button');
@@ -1245,6 +1234,8 @@ window.addEventListener('animeapp-back', (event) => {
   if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
   else if ($('#history-menu')) closeHistoryMenu();
+  else if (!$('#player').hidden && settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
+  else if (!$('#player').hidden && settings.panel && !$('#search-bar').hidden) closeSearch();
   else if (!$('#player').hidden) void goHome();
   else return;
   event.preventDefault();
@@ -1276,14 +1267,14 @@ window.animeAppDial = {
       ];
     }
     return [
-      { label: 'Kembali ke riwayat', icon: ICONS.list, run: () => void goHome() },
+      { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
+      { label: 'Atur subtitle', icon: ICONS.sliders, run: () => void openAdjust() },
+      ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
       {
         label: settings.panel ? 'Sembunyikan daftar subtitle' : 'Tampilkan daftar subtitle',
         icon: ICONS.closedCaptioning,
-        run: () => $('#panel-button').click(),
+        run: () => void togglePanel(),
       },
-      ...(state.cues?.length ? [{ label: 'Buat kartu dari adegan ini', icon: ICONS.squarePlus, run: mineCurrentLine }] : []),
-      { ...pickMedia, label: 'Buka video atau subtitle' },
     ];
   },
 };

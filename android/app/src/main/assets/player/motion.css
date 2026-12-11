@@ -13,8 +13,6 @@
 .toggle,
 .choice,
 .mini-button,
-.sync-quick,
-.tab,
 .theme-choice button,
 .history-open,
 .user .menu a,
@@ -27,9 +25,7 @@
 .button:active,
 .toggle:active,
 .choice:active,
-.sync-quick:active,
 .theme-choice button:active { transform: scale(0.96); }
-.tab:active { transform: scale(0.97); }
 .history-open:active,
 .user .menu a:active,
 .about .menu a:active { transform: scale(0.985); }

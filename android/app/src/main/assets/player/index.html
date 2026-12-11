@@ -55,18 +55,9 @@
         <div class="stage-loading" aria-hidden="true"></div>
         <div id="stage-flash" class="stage-flash" aria-hidden="true"></div>
         <div id="subtitle" class="subtitle-overlay"></div>
-        <!-- Mine the scene on screen (shown while a line is on screen and the controls are). -->
-        <button id="stage-mine" class="stage-mine scan-disable" title="Buat kartu Anki dari adegan ini">
-          <span data-icon="squarePlus"></span><span>Buat kartu</span>
-        </button>
-
         <div class="overlay-top controls-layer">
           <span id="media-name" class="media-name"></span>
-          <label class="icon-button" title="Ganti subtitle">
-            <span data-icon="folderOpen"></span>
-            <input id="subtitle-input" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
-          </label>
-          <button id="panel-button" class="icon-button" title="Panel subtitle" data-icon="list"></button>
+          <input id="subtitle-input" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
         </div>
 
         <div class="overlay-bottom controls-layer">
@@ -85,16 +76,12 @@
       </section>
 
       <aside id="panel" class="panel">
-        <nav class="tabs">
-          <button class="tab active" data-tab="lines"><span data-icon="list"></span>Subtitle</button>
-          <button class="tab" data-tab="adjust"><span data-icon="sliders"></span>Atur</button>
-        </nav>
-
+        <!-- Search and settings open from the floating button. -->
         <div id="tab-lines" class="tab-page">
-          <div class="search">
+          <div id="search-bar" class="search" hidden>
             <span data-icon="magnifyingGlass"></span>
             <input id="search" type="search" placeholder="Cari subtitle" />
-            <button id="sync-quick" class="sync-quick" title="Sinkronkan subtitle dengan video"><span data-icon="rotateRight"></span><span>Sinkron</span></button>
+            <button id="search-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
           </div>
           <ol id="lines" class="lines"></ol>
           <div id="no-subtitles" class="empty" hidden>
@@ -108,6 +95,11 @@
         </div>
 
         <div id="tab-adjust" class="tab-page" hidden>
+          <div class="panel-bar">
+            <h2>Atur subtitle</h2>
+            <button id="adjust-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+          </div>
+          <div class="adjust-body">
           <section class="setting">
             <h2>Sinkron otomatis</h2>
             <p class="hint" id="sync-hint"></p>
@@ -159,6 +151,7 @@
               <button class="toggle" data-speed="1.5">1,5x</button>
             </div>
           </section>
+          </div>
         </div>
       </aside>
     </div>

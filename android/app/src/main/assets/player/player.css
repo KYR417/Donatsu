@@ -272,28 +272,6 @@ body.subtitle-bg-light .subtitle-text, body.subtitle-bg-light .subtitle-sample {
 .size-step { flex: none; min-width: 48px; }
 .size-value { flex: none; width: 48px; text-align: right; font-size: 14px; color: var(--gray-300); font-variant-numeric: tabular-nums; }
 
-/* "Tambang" button: top right of the video (away from the subtitle), while a line is on screen. */
-.stage-mine {
-  position: absolute;
-  right: 10px;
-  top: 58px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px 0 14px;
-  border-radius: 9999px;
-  background: rgba(17, 24, 39, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  transition: opacity 0.2s, transform 0.12s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.12s;
-}
-.stage-mine:active { background: var(--gray-700); transform: scale(0.97); }
-body:not(.controls-visible) .stage-mine,
-body:not(.has-line) .stage-mine { opacity: 0; pointer-events: none; }
-
 /* ---- Controls over the video ---------------------------------------------- */
 .controls-layer { position: absolute; left: 0; right: 0; transition: opacity 0.2s; }
 body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; }
@@ -345,22 +323,11 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 }
 
 /* ---- Panel ------------------------------------------------------------------ */
-.tabs { display: flex; height: 48px; background: var(--gray-700); flex: none; }
-.tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 12px;
-  color: #fff;
-}
-.tab .icon { font-size: 14px; }
-.tab.active { background: var(--gray-900); }
-
 .tab-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-#tab-adjust { overflow-y: auto; padding: 12px 14px 24px; display: block; }
+.panel-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 14px; }
+.panel-bar h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--gray-100); }
+.adjust-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 14px 24px; }
+.search .icon-button { flex: none; margin-right: -10px; }
 
 .search {
   display: flex;
@@ -578,20 +545,7 @@ body:not(.controls-visible) .controls-layer { opacity: 0; pointer-events: none; 
 /* ---- Subtitle sync ---------------------------------------------------------- */
 .sync-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .sync-actions .link-button { margin-left: 0; }
-.sync-quick {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: -6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--gray-500);
-  font-size: 13px;
-  color: var(--gray-200);
-}
-.sync-quick:active { background: var(--gray-700); }
-.sync-quick:disabled { opacity: 0.5; }
-body.syncing .sync-quick .icon,
 body.syncing #sync-run .icon { animation: sync-spin 1s linear infinite; }
 @keyframes sync-spin { to { transform: rotate(360deg); } }
+/* The search box has its own close button. */
+.search input::-webkit-search-cancel-button { display: none; }
