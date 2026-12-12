@@ -150,6 +150,7 @@ export async function addVideos(videos, subtitles, work = null) {
       syncedCues: null,
       offsetMs: 0,
       thumbnail: null,
+      addedAt: now,
       // In the order given (a folder lists episode 1 first): newer = higher in the list.
       watchedAt: now - index,
     };

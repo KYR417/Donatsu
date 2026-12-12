@@ -6,6 +6,7 @@ const bridge = () => window.AnimeAppMedia;
 const DB_NAME = 'animeapp-player';
 const STORE = 'history';
 const MAX_ENTRIES = 500;
+const REMOVED_LOG = 'animeapp.player.removed';
 
 export const hasLibrary = () => Boolean(bridge());
 
@@ -65,8 +66,19 @@ export async function updateEntry(id, changes) {
   return entry;
 }
 
-export async function removeEntry(id) {
+/**
+ * Deletes an entry. `reason` ('menu', 'not-a-video', 'trim') goes into a short log
+ * (localStorage animeapp.player.removed, last 30), so a video that left the list can be explained.
+ */
+export async function removeEntry(id, reason = '') {
   const entry = await getEntry(id);
+  try {
+    const log = JSON.parse(localStorage.getItem(REMOVED_LOG) || '[]');
+    log.push({ name: entry?.name || id, reason, at: new Date().toISOString() });
+    localStorage.setItem(REMOVED_LOG, JSON.stringify(log.slice(-30)));
+  } catch (_) {
+    // The log is only a help; deleting goes on without it.
+  }
   await run('readwrite', (store) => store.delete(id));
   if (entry?.uri) bridge()?.forget(entry.uri);
 }
@@ -74,7 +86,7 @@ export async function removeEntry(id) {
 /** Drops the oldest entries beyond MAX_ENTRIES. */
 export async function trimHistory() {
   const all = await listHistory();
-  for (const old of all.slice(MAX_ENTRIES)) await removeEntry(old.id);
+  for (const old of all.slice(MAX_ENTRIES)) await removeEntry(old.id, 'trim');
 }
 
 /** The phone's address (uri) of a file the picker just returned, if the app knows it. */

@@ -215,7 +215,7 @@ async function rememberVideo(file, restoreSubtitle) {
   const uri = hasLibrary() ? pickedUri(file) : null;
   if (!uri) return false;
   const existing = await getEntry(uri);
-  const entry = existing || { id: uri, uri, position: 0, duration: 0, subtitle: null, syncedCues: null, offsetMs: 0, thumbnail: null };
+  const entry = existing || { id: uri, uri, position: 0, duration: 0, subtitle: null, syncedCues: null, offsetMs: 0, thumbnail: null, addedAt: Date.now() };
   Object.assign(entry, { name: file.name, size: file.size, type: file.type, watchedAt: Date.now() });
   await saveEntry(entry);
   state.historyId = uri;
@@ -846,16 +846,16 @@ function historyItem(entry, asEpisode = false) {
   const episode = entry.view?.episode ?? entry.episode;
   const episodeLabel = asEpisode && episode !== null && episode !== undefined;
   if (episodeLabel) name.className = 'episode-name';
-  name.textContent = episodeLabel ? `Episode ${episode}` : videoTitle(entry);
   const parts = [name];
   if (episodeLabel && entry.view?.title) {
-    // The episode's title from Kitsu, in Japanese when known (never translated).
-    const title = document.createElement('div');
-    title.className = 'episode-title';
-    title.lang = /[\u3040-\u30ff\u4e00-\u9fff]/.test(entry.view.title) ? 'ja' : 'en';
-    title.translate = false;
-    title.textContent = entry.view.title;
-    parts.push(title);
+    // In a collection, the episode's own title (Kitsu) says enough: the list keeps the
+    // episodes in their order, so the number is left out. Japanese when known, never translated.
+    name.lang = /[\u3040-\u30ff\u4e00-\u9fff]/.test(entry.view.title) ? 'ja' : 'en';
+    name.translate = false;
+    name.textContent = entry.view.title;
+    name.title = `Episode ${episode}`;
+  } else {
+    name.textContent = episodeLabel ? `Episode ${episode}` : videoTitle(entry);
   }
   const where = document.createElement('div');
   where.className = 'history-detail';
@@ -882,7 +882,7 @@ function historyItem(entry, asEpisode = false) {
     openMenu(more, [
       ...(inCollection ? [] : [['magnifyingGlass', 'Cari info anime', () => openSeriesSearch([entry.seriesKey || parseVideoName(entry.name).key], entry)]]),
       ['xmark', 'Hapus dari riwayat', async () => {
-        await removeEntry(entry.id);
+        await removeEntry(entry.id, 'menu');
         toast('Dihapus dari riwayat. File videonya tetap ada.');
         void renderHistory();
       }],
@@ -970,9 +970,15 @@ $('#media-input').accept = 'video/*,audio/*,.mkv,.mp4,.webm,.m4v,.mov,.avi,.srt,
 video.addEventListener('error', () => {
   if (!video.getAttribute('src')) return; // emptied on purpose (back to the list)
   toast('Video ini tidak bisa diputar (format tidak didukung).', true);
-  // A file that never played (not a video) does not belong in the watch history.
+  // A file just picked that never played (not a video) does not belong in the watch history.
+  // Only then: a video that played before, came with a folder or has a subtitle stays, even if
+  // it fails now (moved, permission gone, a passing error).
   const id = state.historyId;
-  if (id) void getEntry(id).then((entry) => { if (entry && !entry.duration) void removeEntry(id); });
+  if (!id) return;
+  void getEntry(id).then((entry) => {
+    const fresh = entry && entry.addedAt && Date.now() - entry.addedAt < 2 * 60 * 1000;
+    if (fresh && !entry.duration && !entry.position && !entry.subtitle && !entry.work) void removeEntry(id, 'not-a-video');
+  });
 });
 
 // ---------------------------------------------------------------------------
