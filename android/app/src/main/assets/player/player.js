@@ -42,6 +42,18 @@ import {
   recordStretch,
 } from './mining.js';
 import { stepSlider } from './steps.js';
+import {
+  addVideos,
+  canPickFolder,
+  describeLater,
+  freeSpace,
+  OTHER_ARCHIVE,
+  pickFolder,
+  scanArchive,
+  stopUnpacking,
+  unpack,
+  ZIP,
+} from './import.js';
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -131,6 +143,12 @@ function showStagePicture(src) {
 
 async function openFiles(fileList) {
   const files = [...fileList];
+  // Several videos, or a zip: they all go into the list (nothing starts playing).
+  const videos = files.filter((f) => !SUBTITLE_EXTENSIONS.test(f.name) && !ZIP.test(f.name) && !OTHER_ARCHIVE.test(f.name));
+  if (videos.length > 1 || files.some((f) => ZIP.test(f.name) || OTHER_ARCHIVE.test(f.name))) {
+    await importPicked(files);
+    return;
+  }
   const subtitleFile = files.find((f) => SUBTITLE_EXTENSIONS.test(f.name));
   const videoFile = files.find((f) => f !== subtitleFile && !SUBTITLE_EXTENSIONS.test(f.name));
   let restored = false;
@@ -210,6 +228,152 @@ async function rememberVideo(file, restoreSubtitle) {
     return true;
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// Adding many videos at once (import.js): several files, a folder, a zip
+// ---------------------------------------------------------------------------
+
+const stem = (name) => name.replace(/\.[^.]+$/, '');
+const emptyFind = () => ({ videos: [], subtitles: [], packed: [], skipped: [] });
+
+/** Sorts what a folder or zip scan found. */
+function sortFound(items, found, target) {
+  for (const item of items) {
+    item.target = target; // where its copy goes, if it has to be unpacked
+    if (item.kind === 'video') (item.packed ? found.packed : found.videos).push(item);
+    else if (item.kind === 'subtitle') found.subtitles.push(item);
+    else found.skipped.push(item.name);
+  }
+}
+
+async function importPicked(files) {
+  const found = emptyFind();
+  let folder = '';
+  for (const file of files) {
+    if (SUBTITLE_EXTENSIONS.test(file.name)) {
+      found.subtitles.push({ name: file.name, file });
+      continue;
+    }
+    const uri = pickedUri(file);
+    if (OTHER_ARCHIVE.test(file.name) || !uri) {
+      found.skipped.push(file.name);
+    } else if (ZIP.test(file.name)) {
+      folder ||= stem(file.name);
+      showImport({ title: 'Membuka zip…' });
+      const answer = await scanArchive(uri).catch(() => ({ error: 'zip' }));
+      if (answer.error) found.skipped.push(file.name);
+      else sortFound(answer.items || [], found, stem(file.name));
+    } else {
+      found.videos.push({ uri, name: file.name, size: file.size, type: file.type });
+    }
+  }
+  await finishImport(found, folder || 'Video');
+}
+
+async function importFolder() {
+  let answer;
+  try {
+    answer = await pickFolder();
+  } catch (_) {
+    answer = { error: 'picker' };
+  }
+  if (answer.cancelled) return;
+  if (answer.error) {
+    toast('Folder ini tidak bisa dibaca.', true);
+    return;
+  }
+  const found = emptyFind();
+  sortFound(answer.items || [], found, answer.name || 'Video');
+  await finishImport(found, answer.name || 'Video');
+}
+
+async function finishImport(found, folder) {
+  let cancelled = false;
+  if (found.packed.length) {
+    const unpacked = await askUnpack(found.packed, folder);
+    if (unpacked) found.videos.push(...unpacked);
+    else cancelled = true;
+  }
+  hideImport();
+  const archives = found.skipped.filter((name) => OTHER_ARCHIVE.test(name)).length;
+  if (!found.videos.length && cancelled && !archives) return;
+  if (!found.videos.length) {
+    toast(archives ? 'File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.' : 'Tidak ada video yang bisa ditambahkan.', true);
+    return;
+  }
+  const added = await addVideos(found.videos, found.subtitles);
+  await renderHistory();
+  if (archives && added) toast(`${added} video ditambahkan. File RAR / 7z dilewati: ekstrak dulu.`, true);
+  else if (archives) toast('File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.', true);
+  else toast(added ? `${added} video ditambahkan` : 'Video ini sudah ada di daftar.');
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace('.', ',')} GB`;
+  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+
+/** Compressed videos in a zip are copied out first (to play them, the app must jump around in them). */
+function askUnpack(packed, folder) {
+  const total = packed.reduce((sum, item) => sum + Math.max(0, item.size), 0);
+  const free = freeSpace();
+  const tooBig = free >= 0 && free < total + 200 * 1024 ** 2;
+  showImport({
+    title: 'Salin video dari zip?',
+    text: 'Video di dalam zip ini dikompres. Supaya bisa diputar, videonya disalin keluar dulu ke folder Movies/Donatsu. Zip-nya boleh dihapus setelah itu.',
+    detail: free >= 0 ? `Perlu ${formatBytes(total)} · ruang kosong ${formatBytes(free)}` : `Perlu ${formatBytes(total)}`,
+    go: tooBig ? null : 'Salin',
+    warn: tooBig,
+  });
+  return new Promise((resolve) => {
+    let copying = false;
+    $('#import-cancel').onclick = () => {
+      if (copying) stopUnpacking();
+      else resolve(null);
+    };
+    $('#import-go').onclick = async () => {
+      copying = true;
+      showImport({ title: 'Menyalin video…', detail: '0%', bar: 0 });
+      const answer = await unpack(packed, folder, (done, all) => {
+        const share = all ? done / all : 0;
+        showImport({ title: 'Menyalin video…', detail: `${Math.floor(share * 100)}%`, bar: share });
+      });
+      if (answer.error === 'space') toast('Ruang HP penuh. Sebagian video tidak tersalin.', true);
+      else if (answer.error) toast('Video di zip tidak bisa disalin.', true);
+      resolve((answer.items || []).map(({ uri, name, size }) => ({ uri, name, size })));
+    };
+  });
+}
+
+/** The sheet while adding: a question with buttons, or progress (bar 0..1). */
+function showImport({ title, text = '', detail = '', go = null, bar = null, warn = false }) {
+  $('#import-backdrop').hidden = false;
+  $('#import-title').textContent = title;
+  $('#import-text').textContent = text;
+  $('#import-text').hidden = !text;
+  $('#import-detail').textContent = detail;
+  $('#import-detail').hidden = !detail;
+  $('#import-detail').classList.toggle('warn', warn);
+  $('#import-bar').hidden = bar === null;
+  if (bar !== null) $('#import-bar').style.setProperty('--done', `${Math.round(bar * 1000) / 10}%`);
+  $('#import-go').hidden = !go;
+  if (go) $('#import-go').textContent = go;
+  // Cancel while asking or copying; nothing to press while a zip is being read.
+  $('#import-cancel').hidden = !go && bar === null && !warn;
+}
+function hideImport() {
+  $('#import-backdrop').hidden = true;
+}
+const importOpen = () => !$('#import-backdrop').hidden;
+
+/** A video got its picture / length (describeLater): redraw just that row. */
+function redrawEntry(entry) {
+  for (const row of document.querySelectorAll('li.history-item')) {
+    if (row.dataset.id !== entry.id) continue;
+    const known = state.groupOf.get(entry.id)?.entries.find((e) => e.id === entry.id);
+    row.replaceWith(historyItem({ ...known, ...entry }, Boolean(row.closest('#series-page'))));
+  }
 }
 
 async function openFromHistory(id) {
@@ -312,6 +476,8 @@ async function renderHistory() {
   $('#single-title').hidden = collections.length === 0 || single.length === 0;
   $('#history-list').replaceChildren(...single.map((entry) => historyItem(entry)));
   renderSeriesPage();
+  // Videos added without watching them: their picture and length, one by one.
+  describeLater(entries, { busy: () => !$('#player').hidden, changed: redrawEntry });
   // Titles not looked up yet: ask AniList in the background, then draw again.
   void identifyHistory(entries).then((found) => {
     if (found) void renderHistory();
@@ -672,7 +838,8 @@ function historyItem(entry, asEpisode = false) {
   const where = document.createElement('div');
   where.className = 'history-detail';
   const position = finished ? 'Selesai ditonton' : entry.position >= 5 ? `Berhenti di ${formatTime(entry.position)}` : 'Belum ditonton';
-  where.textContent = `${position} · ${timeAgo(entry.watchedAt)}`;
+  // Not started yet (e.g. added with a whole folder): when it was added says little.
+  where.textContent = entry.position >= 5 || finished ? `${position} · ${timeAgo(entry.watchedAt)}` : position;
   const sub = document.createElement('div');
   sub.className = 'history-detail';
   sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
@@ -776,7 +943,7 @@ for (const input of [$('#media-input'), $('#subtitle-input'), $('#subtitle-input
   });
 }
 // Accept everything in the media picker: video/audio of any kind plus subtitle files.
-$('#media-input').accept = 'video/*,audio/*,.mkv,.mp4,.webm,.m4v,.mov,.avi,.srt,.vtt,.ass,.ssa';
+$('#media-input').accept = 'video/*,audio/*,.mkv,.mp4,.webm,.m4v,.mov,.avi,.srt,.vtt,.ass,.ssa,.zip,application/zip';
 
 video.addEventListener('error', () => {
   if (!video.getAttribute('src')) return; // emptied on purpose (back to the list)
@@ -1817,7 +1984,8 @@ $('#magnet-close').addEventListener('click', closeMagnet);
 // The phone's Back button (AppActivity.askPage): close what is open, else leave the video for
 // the list. On the bare list it stays unhandled and the app goes to the book shelf.
 window.addEventListener('animeapp-back', (event) => {
-  if (!sheet.hidden) closeSheet();
+  if (importOpen()) $('#import-cancel').hidden || $('#import-cancel').click();
+  else if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
   else if (!$('#series-backdrop').hidden) closeSeriesSearch();
   else if ($('#history-menu')) closeHistoryMenu();
@@ -1854,6 +2022,7 @@ window.animeAppDial = {
           },
         },
         ...(hasTorrents() ? [{ label: 'Magnet link', icon: ICONS.magnet, run: openMagnet }] : []),
+        ...(canPickFolder() ? [{ label: 'Buka folder', icon: ICONS.folderOpen, run: () => void importFolder() }] : []),
         pickMedia,
       ];
     }

@@ -5,7 +5,7 @@
 const bridge = () => window.AnimeAppMedia;
 const DB_NAME = 'animeapp-player';
 const STORE = 'history';
-const MAX_ENTRIES = 60;
+const MAX_ENTRIES = 500;
 
 export const hasLibrary = () => Boolean(bridge());
 

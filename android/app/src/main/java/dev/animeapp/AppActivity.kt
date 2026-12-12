@@ -103,6 +103,10 @@ class AppActivity : ComponentActivity() {
             callback.onReceiveValue(uris)
         }
 
+    /** The Player's "Buka folder": many videos at once (see MediaLibrary.pickFolder). */
+    private val pickFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> mediaLibrary.onFolderPicked(uri) }
+
     /** AnkiDroid requests run here, one at a time, off the UI thread. */
     private val ankiExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val ankiBridge by lazy { AnkiBridge(applicationContext, ::requestAnkiPermissionBlocking, userFonts) }
@@ -197,6 +201,16 @@ class AppActivity : ComponentActivity() {
         if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(playerWebView, BookEdges.START_SCRIPT, ourOrigins)
         // Watch history: videos stay playable after the app was closed (see MediaLibrary).
         playerWebView.addJavascriptInterface(mediaLibrary, MediaLibrary.JS_NAME)
+        mediaLibrary.runScript = { script -> runOnUiThread { playerWebView.evaluateJavascript(script, null) } }
+        mediaLibrary.openFolderPicker = {
+            runOnUiThread {
+                try {
+                    pickFolder.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    mediaLibrary.onFolderPicked(null)
+                }
+            }
+        }
         // Online: play from a magnet link while it downloads (see TorrentStreamer).
         playerWebView.addJavascriptInterface(torrents, TorrentStreamer.JS_NAME)
         playerPage = BottomNav.playerPage(this, playerWebView)

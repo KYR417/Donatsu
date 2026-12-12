@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="steps.css" />
     <link rel="stylesheet" href="collections.css" />
+    <link rel="stylesheet" href="import.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="speed-dial.css" />
     <script src="shadow-roots.js"></script>
@@ -75,6 +76,22 @@
         <ul id="series-results" class="series-results"></ul>
         <button type="button" id="series-none" class="button series-none">Bukan anime, jangan dikelompokkan</button>
       </form>
+    </div>
+
+    <!-- Adding many videos (a folder, a zip): question or progress. -->
+    <div id="import-backdrop" class="sheet-backdrop scan-disable" hidden>
+      <div class="sheet import-sheet" role="dialog" aria-labelledby="import-title">
+        <div class="sheet-header">
+          <h2 id="import-title"></h2>
+        </div>
+        <p id="import-text" class="import-text" hidden></p>
+        <div id="import-bar" class="import-bar" hidden></div>
+        <p id="import-detail" class="import-detail" hidden></p>
+        <div class="import-actions">
+          <button type="button" id="import-cancel" class="button">Batal</button>
+          <button type="button" id="import-go" class="button primary" hidden>Salin</button>
+        </div>
+      </div>
     </div>
 
     <!-- Player: video on the left (landscape) or top (portrait), subtitle panel beside/below. -->

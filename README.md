@@ -122,6 +122,15 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   deretan koleksi, lalu "Video lain" yang tidak dikenali. Ketuk koleksi untuk halaman seri
   (banner, sinopsis, episode di HP). Tebakan salah: menu ⋮ → "Bukan anime ini? Cari lagi" atau
   "Cari info anime". Bisa dimatikan di Setelan → Info anime.
+- **Banyak video sekaligus** (`import.js`, `ZipIndex.kt`): tombol + → "Buka folder" memasukkan
+  semua video di satu folder (juga subfolder) dengan satu izin Android; "Buka video" boleh memilih
+  banyak file atau file .zip. Video di zip yang tidak dikompres langsung diputar dari dalam zip
+  (`/media?u=<zip>#zip:<offset>:…`); yang dikompres disalin dulu ke Movies/Donatsu/<nama zip>
+  setelah ditanya (ukuran dan ruang kosong ditampilkan). Subtitle di sebelahnya ikut dipasangkan
+  (nama sama, atau judul + nomor episode sama; yang Jepang didahulukan). Gambar dan durasi
+  episode diambil satu per satu di latar belakang. File yang sudah ada di daftar tidak dobel.
+  RAR / 7z belum didukung: ekstrak dulu, lalu pilih foldernya. Android tidak mengizinkan memilih
+  folder Download itu sendiri, jadi pilih subfoldernya.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf
   14–60 px dengan penggeser atau A−/A+, latar Gelap / Tipis / Tanpa latar; tanpa latar tulisan
