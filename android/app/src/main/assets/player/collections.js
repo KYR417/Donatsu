@@ -4,10 +4,16 @@
 // [1080p].mkv" -> "Bakemonogatari", episode 1). The title is looked up once on AniList
 // (graphql.anilist.co, free, no account); its details and pictures are kept in IndexedDB, so the
 // collections stay there without internet. Only the guessed title is sent, never the file.
+//
+// Matching to the details: an episode number past the end of a season ("Shingeki no Kyojin -
+// 30" when season 1 has 25) moves on to the sequel AniList names (season 2, episode 5). Each
+// episode on the phone gets its title, airing date and picture from Kitsu (kitsu.io, free, no
+// account), found through the AniList number.
 
 import { storeAll, storeGet, storePut, updateEntry } from './library.js';
 
 const API = 'https://graphql.anilist.co';
+const KITSU = 'https://kitsu.io/api/edge';
 const SETTING = 'animeapp.player.anilist';
 /** A title AniList did not know is asked again after this long. */
 const RETRY_UNKNOWN_MS = 7 * 24 * 3600 * 1000;
@@ -70,7 +76,8 @@ export function parseVideoName(fileName) {
 
 const MEDIA_FIELDS = `id format seasonYear episodes status genres averageScore
   title { romaji native english } description(asHtml: false)
-  coverImage { extraLarge large color } bannerImage`;
+  coverImage { extraLarge large color } bannerImage
+  relations { edges { relationType node { id type format } } }`;
 
 /** Up to `count` anime AniList finds for `query`, best match first. */
 export async function searchAnime(query, count = 8) {
@@ -86,6 +93,26 @@ export async function searchAnime(query, count = 8) {
   if (!response.ok) throw new Error(`AniList ${response.status}`);
   const json = await response.json();
   return json?.data?.Page?.media || [];
+}
+
+/** One anime by its AniList number. */
+export async function fetchAnime(id) {
+  const response = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: `query ($id: Int) { Media(id: $id, type: ANIME) { ${MEDIA_FIELDS} } }`, variables: { id } }),
+  });
+  if (!response.ok) throw new Error(`AniList ${response.status}`);
+  return (await response.json())?.data?.Media || null;
+}
+
+/** The next season: a sequel that is a series of its own (not a film or a manga). */
+const SEASON_FORMATS = new Set(['TV', 'TV_SHORT', 'ONA']);
+function sequelOf(media) {
+  const edge = (media.relations?.edges || []).find(
+    (e) => e.relationType === 'SEQUEL' && e.node?.type === 'ANIME' && SEASON_FORMATS.has(e.node.format),
+  );
+  return edge ? edge.node.id : null;
 }
 
 async function download(url) {
@@ -121,6 +148,7 @@ export async function saveSeries(media) {
     score: media.averageScore || null,
     description: plainText(media.description),
     color: media.coverImage?.color || null,
+    sequelId: sequelOf(media),
     cover,
     banner,
     savedAt: Date.now(),
@@ -161,21 +189,136 @@ async function describeEntries(entries) {
  */
 export async function groupHistory(entries) {
   await describeEntries(entries);
-  const [lookups, allSeries] = await Promise.all([storeAll('lookups'), storeAll('series')]);
+  const [lookups, allSeries, allEpisodes] = await Promise.all([storeAll('lookups'), storeAll('series'), storeAll('episodes')]);
+  const episodesOf = new Map(allEpisodes.map((record) => [record.seriesId, record.list || {}]));
   const seriesOfKey = new Map(lookups.map((lookup) => [lookup.key, lookup.seriesId]));
   const seriesById = new Map(allSeries.map((series) => [series.id, series]));
   const byId = new Map();
   const single = [];
   for (const entry of entries) {
-    const series = seriesById.get(seriesOfKey.get(entry.seriesKey));
-    if (!series) {
+    const found = seriesById.get(seriesOfKey.get(entry.seriesKey));
+    if (!found) {
       single.push(entry);
       continue;
     }
+    const { series, number } = placeEpisode(found, entry.episode, seriesById);
+    const info = number !== null ? episodesOf.get(series.id)?.[number] : null;
+    // Only for drawing (not saved): the episode within its season, and its title / picture.
+    entry.view = { episode: number, title: info?.title || '', romaji: info?.romaji || '', picture: info?.picture || null };
     if (!byId.has(series.id)) byId.set(series.id, { series, entries: [] });
     byId.get(series.id).entries.push(entry);
   }
   return { collections: [...byId.values()], single };
+}
+
+/** Episode 30 of a 25-episode season is episode 5 of the next one (as far as it is known). */
+function placeEpisode(series, episode, seriesById) {
+  let current = series;
+  let number = episode ?? null;
+  for (let step = 0; number !== null && current.episodes && number > current.episodes && step < 12; step++) {
+    const next = current.sequelId && seriesById.get(current.sequelId);
+    if (!next) break;
+    number -= current.episodes;
+    current = next;
+  }
+  return { series: current, number };
+}
+
+/** Fetches the next seasons needed for episode numbers past the end of a season. */
+async function completeSeasons(entries) {
+  const [lookups, allSeries] = await Promise.all([storeAll('lookups'), storeAll('series')]);
+  const seriesOfKey = new Map(lookups.map((lookup) => [lookup.key, lookup.seriesId]));
+  const seriesById = new Map(allSeries.map((series) => [series.id, series]));
+  let found = false;
+  for (const entry of entries) {
+    let series = seriesById.get(seriesOfKey.get(entry.seriesKey));
+    let number = entry.episode;
+    for (let step = 0; series && number && series.episodes && number > series.episodes && step < 12; step++) {
+      if (series.sequelId === undefined) {
+        // Saved before seasons were followed: ask once more for its sequel.
+        const media = await fetchAnime(series.id);
+        if (!media) break;
+        series = await saveSeries(media);
+        seriesById.set(series.id, series);
+      }
+      if (!series.sequelId) break;
+      let next = seriesById.get(series.sequelId);
+      if (!next) {
+        const media = await fetchAnime(series.sequelId);
+        if (!media) break;
+        next = await saveSeries(media);
+        seriesById.set(next.id, next);
+        found = true;
+      }
+      number -= series.episodes;
+      series = next;
+    }
+  }
+  return found;
+}
+
+// ---------------------------------------------------------------------------
+// Episode titles and pictures (Kitsu)
+// ---------------------------------------------------------------------------
+
+async function kitsu(path) {
+  const response = await fetch(`${KITSU}${path}`, { headers: { Accept: 'application/vnd.api+json' } });
+  if (!response.ok) throw new Error(`Kitsu ${response.status}`);
+  return response.json();
+}
+
+/** Kitsu's number for an AniList anime, or null. */
+async function kitsuId(anilistId) {
+  const json = await kitsu(`/mappings?filter[externalSite]=anilist/anime&filter[externalId]=${anilistId}&include=item`);
+  const item = (json.included || []).find((i) => i.type === 'anime');
+  return item ? item.id : null;
+}
+
+const PAGE = 20;
+
+/**
+ * Gets title, airing date and picture of the episodes on the phone that are not known yet
+ * (Kitsu pages of 20, only those that hold one of them). Resolves to true when something new came.
+ */
+async function describeEpisodes(collections) {
+  let found = false;
+  for (const { series, entries } of collections) {
+    const wanted = [...new Set(entries.map((e) => e.view?.episode).filter((n) => Number.isInteger(n) && n > 0))];
+    if (!wanted.length) continue;
+    const record = (await storeGet('episodes', series.id)) || { seriesId: series.id, kitsuId: undefined, list: {}, asked: [], checkedAt: 0 };
+    const stale = Date.now() - record.checkedAt > RETRY_UNKNOWN_MS;
+    const asked = new Set(stale ? [] : record.asked);
+    const missing = wanted.filter((n) => !record.list[n] && !asked.has(n));
+    if (!missing.length) continue;
+    if (record.kitsuId === undefined || (record.kitsuId === null && stale)) record.kitsuId = await kitsuId(series.id);
+    if (record.kitsuId) {
+      for (const offset of new Set(missing.map((n) => Math.floor((n - 1) / PAGE) * PAGE))) {
+        const json = await kitsu(
+          `/anime/${record.kitsuId}/episodes?page[limit]=${PAGE}&page[offset]=${offset}&sort=number` +
+            '&fields[episodes]=number,titles,canonicalTitle,synopsis,airdate,thumbnail',
+        );
+        for (const item of json.data || []) {
+          const a = item.attributes || {};
+          if (!missing.includes(a.number)) continue;
+          const titles = a.titles || {};
+          record.list[a.number] = {
+            title: titles.ja_jp || a.canonicalTitle || titles.en_jp || titles.en_us || '',
+            romaji: titles.en_jp || '',
+            english: titles.en_us || a.canonicalTitle || '',
+            synopsis: String(a.synopsis || '').trim(),
+            airdate: a.airdate || null,
+            // Kitsu's picture server sends no CORS header: the app fetches it (MediaLibrary /picture).
+            picture: a.thumbnail?.original ? await download(`/picture?u=${encodeURIComponent(a.thumbnail.original)}`) : null,
+          };
+          found = true;
+        }
+      }
+    }
+    record.asked = [...asked, ...missing];
+    if (stale) record.checkedAt = Date.now();
+    await storePut('episodes', record);
+  }
+  return found;
 }
 
 let identifying = null;
@@ -201,8 +344,15 @@ export function identifyHistory(entries) {
         await chooseSeries(key, results[0] || null, false);
         if (results[0]) found = true;
       } catch (_) {
-        break; // offline or AniList busy: try again next time
+        return found; // offline or AniList busy: try again next time
       }
+    }
+    try {
+      if (await completeSeasons(entries)) found = true;
+      const { collections } = await groupHistory(entries);
+      if (await describeEpisodes(collections)) found = true;
+    } catch (_) {
+      // Kitsu or AniList unreachable: what is known stays; asked again next time.
     }
     return found;
   })().finally(() => {

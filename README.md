@@ -131,6 +131,12 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   episode diambil satu per satu di latar belakang. File yang sudah ada di daftar tidak dobel.
   RAR / 7z belum didukung: ekstrak dulu, lalu pilih foldernya. Android tidak mengizinkan memilih
   folder Download itu sendiri, jadi pilih subfoldernya.
+- **Judul dan gambar episode** (`collections.js`): nomor episode dari nama file dicocokkan
+  dengan data seri. Nomor yang melewati jumlah episode satu season pindah ke sekuelnya di AniList
+  ("Bakemonogatari - 16" → Nisemonogatari episode 1). Judul (Jepang), tanggal tayang, sinopsis, dan
+  gambar tiap episode diambil dari Kitsu (`kitsu.io`, gratis, tanpa akun) memakai nomor AniList,
+  lalu disimpan di IndexedDB (`episodes`). Server gambar Kitsu tidak memberi izin CORS, jadi
+  gambarnya diambil lewat Android (`/picture?u=`, hanya dari media.kitsu.app, maks. 4 MB).
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf
   14–60 px dengan penggeser atau A−/A+, latar Gelap / Tipis / Tanpa latar; tanpa latar tulisan

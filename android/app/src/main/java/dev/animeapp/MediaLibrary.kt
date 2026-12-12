@@ -45,6 +45,7 @@ import java.util.zip.InflaterInputStream
 class MediaLibrary(private val context: Context) {
 
     companion object {
+        private val PICTURE_HOSTS = setOf("media.kitsu.app", "media.kitsu.io")
         const val JS_NAME = "AnimeAppMedia"
         private const val TAG = "AnimeAppMedia"
         private const val MAX_KEPT = 100 // Android allows a few hundred lasting permissions per app
@@ -123,8 +124,44 @@ class MediaLibrary(private val context: Context) {
         }
     }
 
+    /**
+     * Answers https://<player host>/picture?u=<address>: an episode picture from Kitsu's image
+     * server, which does not let pages fetch it themselves (no CORS header). Only that server,
+     * only pictures, at most 4 MB, so the page can keep it for offline use.
+     */
+    private fun picture(url: Uri): WebResourceResponse {
+        val address = Uri.parse(url.getQueryParameter("u") ?: return status(400, "Bad Request"))
+        if (address.scheme != "https" || address.host !in PICTURE_HOSTS) return status(403, "Forbidden")
+        return try {
+            val connection = java.net.URL(address.toString()).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.instanceFollowRedirects = false
+            val type = connection.contentType.orEmpty().substringBefore(';').trim()
+            if (connection.responseCode != 200 || !type.startsWith("image/")) {
+                connection.disconnect()
+                return status(502, "Bad Gateway")
+            }
+            val bytes = connection.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    out.write(buffer, 0, read)
+                    if (out.size() > 4 * 1024 * 1024) throw IOException("picture too large")
+                }
+                out.toByteArray()
+            }
+            WebResourceResponse(type, null, 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
+        } catch (_: Exception) {
+            status(502, "Bad Gateway")
+        }
+    }
+
     /** Answers https://<player host>/media?u=<content uri> (with Range support), or null. */
     fun handle(url: Uri, request: WebResourceRequest): WebResourceResponse? {
+        if (url.scheme == "https" && url.host == LocalAssetServer.PLAYER_HOST && url.path == "/picture") return picture(url)
         if (url.scheme != "https" || url.host != LocalAssetServer.PLAYER_HOST || url.path != "/media") return null
         val address = url.getQueryParameter("u") ?: return status(400, "Bad Request")
         val target = Uri.parse(address.substringBefore('#'))

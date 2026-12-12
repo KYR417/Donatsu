@@ -12,7 +12,7 @@ export const hasLibrary = () => Boolean(bridge());
 let dbPromise = null;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 2);
+    const request = indexedDB.open(DB_NAME, 3);
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE, { keyPath: 'id' });
@@ -20,6 +20,8 @@ function db() {
       // title from a file name belongs to.
       if (!database.objectStoreNames.contains('series')) database.createObjectStore('series', { keyPath: 'id' });
       if (!database.objectStoreNames.contains('lookups')) database.createObjectStore('lookups', { keyPath: 'key' });
+      // Episode titles and pictures (Kitsu), one record per series.
+      if (!database.objectStoreNames.contains('episodes')) database.createObjectStore('episodes', { keyPath: 'seriesId' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

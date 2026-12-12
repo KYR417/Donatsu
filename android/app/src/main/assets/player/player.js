@@ -701,11 +701,12 @@ function renderSeriesPage() {
   listTitle.textContent = 'Episode di HP';
   const list = document.createElement('ul');
   list.className = 'history-list';
-  const byEpisode = [...entries].sort((a, b) => (a.episode ?? 1e9) - (b.episode ?? 1e9) || a.name.localeCompare(b.name));
+  const numberOf = (entry) => entry.view?.episode ?? entry.episode ?? 1e9;
+  const byEpisode = [...entries].sort((a, b) => numberOf(a) - numberOf(b) || a.name.localeCompare(b.name));
   list.append(...byEpisode.map((entry) => historyItem(entry, true)));
   const credit = document.createElement('div');
   credit.className = 'series-credit';
-  credit.textContent = 'Info dan gambar dari AniList';
+  credit.textContent = entries.some((entry) => entry.view?.title) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
   parts.push(listTitle, list, credit);
   page.replaceChildren(...parts);
 }
@@ -804,9 +805,11 @@ function historyItem(entry, asEpisode = false) {
 
   const picture = document.createElement('div');
   picture.className = 'history-picture';
-  if (entry.thumbnail) {
+  // In a collection: the episode's own picture (Kitsu) when there is one, like a streaming app.
+  const still = asEpisode && entry.view?.picture ? pictureUrl(entry.view.picture) : '';
+  if (still || entry.thumbnail) {
     const img = document.createElement('img');
-    img.src = entry.thumbnail;
+    img.src = still || entry.thumbnail;
     img.alt = '';
     picture.append(img);
   } else {
@@ -832,9 +835,20 @@ function historyItem(entry, asEpisode = false) {
   const name = document.createElement('div');
   name.className = 'history-name';
   // A file name is never translated (.history-name); "Episode 3" is.
-  const episodeLabel = asEpisode && entry.episode !== null && entry.episode !== undefined;
+  const episode = entry.view?.episode ?? entry.episode;
+  const episodeLabel = asEpisode && episode !== null && episode !== undefined;
   if (episodeLabel) name.className = 'episode-name';
-  name.textContent = episodeLabel ? `Episode ${entry.episode}` : videoTitle(entry);
+  name.textContent = episodeLabel ? `Episode ${episode}` : videoTitle(entry);
+  const parts = [name];
+  if (episodeLabel && entry.view?.title) {
+    // The episode's title from Kitsu, in Japanese when known (never translated).
+    const title = document.createElement('div');
+    title.className = 'episode-title';
+    title.lang = /[\u3040-\u30ff\u4e00-\u9fff]/.test(entry.view.title) ? 'ja' : 'en';
+    title.translate = false;
+    title.textContent = entry.view.title;
+    parts.push(title);
+  }
   const where = document.createElement('div');
   where.className = 'history-detail';
   const position = finished ? 'Selesai ditonton' : entry.position >= 5 ? `Berhenti di ${formatTime(entry.position)}` : 'Belum ditonton';
@@ -843,7 +857,7 @@ function historyItem(entry, asEpisode = false) {
   const sub = document.createElement('div');
   sub.className = 'history-detail';
   sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
-  info.append(name, where, sub);
+  info.append(...parts, where, sub);
   open.append(picture, info);
   open.addEventListener('click', () => {
     state.openedPicture = picture;
