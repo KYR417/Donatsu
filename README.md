@@ -131,6 +131,10 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   episode diambil satu per satu di latar belakang. File yang sudah ada di daftar tidak dobel.
   RAR / 7z belum didukung: ekstrak dulu, lalu pilih foldernya. Android tidak mengizinkan memilih
   folder Download itu sendiri, jadi pilih subfoldernya.
+- **Satu folder = satu karya**: semua video dari "Buka folder" masuk ke satu koleksi, juga tanpa
+  internet (nama koleksi = judul yang paling sering muncul di nama file, atau nama foldernya).
+  Saat online, judul itu dicari di AniList dan koleksinya otomatis memakai info anime tersebut.
+  Nama file yang hanya berisi nomor ("ep1", "Episode 03", "第5話") tetap dapat nomor episodenya.
 - **Judul dan gambar episode** (`collections.js`): nomor episode dari nama file dicocokkan
   dengan data seri. Nomor yang melewati jumlah episode satu season pindah ke sekuelnya di AniList
   ("Bakemonogatari - 16" → Nisemonogatari episode 1). Judul (Jepang), tanggal tayang, sinopsis, dan

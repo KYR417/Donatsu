@@ -113,7 +113,25 @@ async function subtitleText(subtitle) {
  * keeps where you stopped), with their subtitles [{name, file} | {name, uri}].
  * Returns how many were new.
  */
-export async function addVideos(videos, subtitles) {
+/**
+ * A picked folder is one anime: { key, search, name } for its videos. The title to look up is
+ * the one most of its file names share (a folder may be called "Anime" or "Download"), else
+ * the folder's own name.
+ */
+export function folderWork(tree, folderName, videos) {
+  const counts = new Map();
+  for (const video of videos) {
+    const parsed = parseVideoName(video.name);
+    if (parsed.episode === null || parsed.bare) continue;
+    counts.set(parsed.search, (counts.get(parsed.search) || 0) + 1);
+  }
+  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+  const search = best ? best[0] : parseVideoName(folderName).search || folderName;
+  return { key: `folder ${tree || folderName}`, search, name: best ? best[0] : folderName };
+}
+
+/** `work`: from folderWork, when all the videos are one anime (a picked folder). */
+export async function addVideos(videos, subtitles, work = null) {
   const pairs = pairSubtitles(videos, subtitles);
   const now = Date.now();
   // The same file from another place (e.g. the zip and its unpacked folder): only once.
@@ -136,6 +154,7 @@ export async function addVideos(videos, subtitles) {
       watchedAt: now - index,
     };
     Object.assign(entry, { name: video.name, size: video.size, type: video.type || '' });
+    if (work) entry.work = work;
     if (!existing) added++;
     const subtitle = pairs.get(video);
     if (subtitle && !entry.subtitle) {

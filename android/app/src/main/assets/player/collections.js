@@ -18,7 +18,7 @@ const SETTING = 'animeapp.player.anilist';
 /** A title AniList did not know is asked again after this long. */
 const RETRY_UNKNOWN_MS = 7 * 24 * 3600 * 1000;
 /** Bumped when parseVideoName changes, so stored guesses are made again. */
-const PARSE_VERSION = 1;
+const PARSE_VERSION = 2;
 
 export const onlineInfoEnabled = () => localStorage.getItem(SETTING) !== 'off';
 
@@ -51,6 +51,13 @@ export function parseVideoName(fileName) {
     [/^(.*?)\s+(?:ep(?:isode)?\.?|e|#)\s*(\d{1,4})(?:v\d)?\b/i, (m) => +m[2]],
     [/^(.*?)\s+(\d{1,3})(?:v\d)?(?=\s|$)/, (m) => +m[2]],
   ];
+  // A name that is only the episode ("ep1", "Episode 03", "第5話"), as in a folder of one anime:
+  // no title in it (`bare`), the folder says which anime it is.
+  const bare = /^(?:ep(?:isode)?\.?\s*|e|#|第\s*)?(\d{1,4})(?:\s*[話话集回])?$/i.exec(text);
+  if (bare) {
+    const key = text.toLowerCase();
+    return { title: text, episode: +bare[1], season: 1, search: text, key, bare: true };
+  }
   for (const [pattern, read] of patterns) {
     const match = pattern.exec(text);
     if (match && match[1].trim()) {
@@ -170,16 +177,37 @@ export async function chooseSeries(key, media, manual = true) {
 /** Adds the guessed title and episode to entries that don't have them yet. */
 async function describeEntries(entries) {
   for (const entry of entries) {
-    if (entry.parseVersion === PARSE_VERSION) continue;
+    // A video from a picked folder belongs to the folder's anime, whatever its name says.
+    const key = entry.work?.key;
+    if (entry.parseVersion === PARSE_VERSION && (!key || entry.seriesKey === key)) continue;
     const parsed = parseVideoName(entry.name);
-    Object.assign(entry, { seriesKey: parsed.key, seriesSearch: parsed.search, episode: parsed.episode, parseVersion: PARSE_VERSION });
-    await updateEntry(entry.id, {
-      seriesKey: parsed.key,
-      seriesSearch: parsed.search,
+    const changes = {
+      seriesKey: key || parsed.key,
+      seriesSearch: entry.work?.search || parsed.search,
       episode: parsed.episode,
       parseVersion: PARSE_VERSION,
-    }).catch(() => {});
+    };
+    Object.assign(entry, changes);
+    await updateEntry(entry.id, changes).catch(() => {});
   }
+}
+
+/** A folder's anime before (or without) AniList: its name, and a still of its first episode. */
+function localSeries(entry) {
+  return {
+    id: entry.work.key,
+    local: true,
+    title: { native: entry.work.name, romaji: '', english: '' },
+    format: '',
+    year: null,
+    episodes: null,
+    genres: [],
+    score: null,
+    description: '',
+    color: null,
+    cover: null,
+    banner: null,
+  };
 }
 
 /**
@@ -196,7 +224,7 @@ export async function groupHistory(entries) {
   const byId = new Map();
   const single = [];
   for (const entry of entries) {
-    const found = seriesById.get(seriesOfKey.get(entry.seriesKey));
+    const found = seriesById.get(seriesOfKey.get(entry.seriesKey)) || (entry.work ? localSeries(entry) : null);
     if (!found) {
       single.push(entry);
       continue;
@@ -283,6 +311,7 @@ const PAGE = 20;
 async function describeEpisodes(collections) {
   let found = false;
   for (const { series, entries } of collections) {
+    if (series.local) continue;
     const wanted = [...new Set(entries.map((e) => e.view?.episode).filter((n) => Number.isInteger(n) && n > 0))];
     if (!wanted.length) continue;
     const record = (await storeGet('episodes', series.id)) || { seriesId: series.id, kitsuId: undefined, list: {}, asked: [], checkedAt: 0 };

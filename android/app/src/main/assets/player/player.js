@@ -52,8 +52,7 @@ import {
   scanArchive,
   stopUnpacking,
   unpack,
-  ZIP,
-} from './import.js';
+  ZIP, folderWork } from './import.js';
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -285,10 +284,11 @@ async function importFolder() {
   }
   const found = emptyFind();
   sortFound(answer.items || [], found, answer.name || 'Video');
-  await finishImport(found, answer.name || 'Video');
+  await finishImport(found, answer.name || 'Video', answer.tree || '');
 }
 
-async function finishImport(found, folder) {
+/** `tree`: set for a picked folder, whose videos all become one anime. */
+async function finishImport(found, folder, tree = null) {
   let cancelled = false;
   if (found.packed.length) {
     const unpacked = await askUnpack(found.packed, folder);
@@ -302,7 +302,8 @@ async function finishImport(found, folder) {
     toast(archives ? 'File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.' : 'Tidak ada video yang bisa ditambahkan.', true);
     return;
   }
-  const added = await addVideos(found.videos, found.subtitles);
+  const work = tree !== null ? folderWork(tree, folder, found.videos) : null;
+  const added = await addVideos(found.videos, found.subtitles, work);
   await renderHistory();
   if (archives && added) toast(`${added} video ditambahkan. File RAR / 7z dilewati: ekstrak dulu.`, true);
   else if (archives) toast('File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.', true);
@@ -544,6 +545,9 @@ function renderHero(entries) {
   hero.replaceChildren(card);
 }
 
+/** A folder not (yet) known on AniList shows a picture of one of its videos instead. */
+const localStill = (series, entries) => (series.local ? entries.find((entry) => entry.thumbnail)?.thumbnail || '' : '');
+
 /** One anime in the "Koleksi" row: its banner behind, poster and details in front. */
 function collectionCard({ series, entries }) {
   const li = document.createElement('li');
@@ -553,7 +557,7 @@ function collectionCard({ series, entries }) {
   if (series.color) card.style.setProperty('--tint', series.color);
   const backdrop = document.createElement('div');
   backdrop.className = 'collection-backdrop';
-  const banner = pictureUrl(series.banner || series.cover);
+  const banner = pictureUrl(series.banner || series.cover) || localStill(series, entries);
   if (banner) {
     const img = document.createElement('img');
     img.src = banner;
@@ -623,7 +627,7 @@ function renderSeriesPage() {
 
   const header = document.createElement('header');
   header.className = 'series-banner';
-  const banner = pictureUrl(series.banner || series.cover);
+  const banner = pictureUrl(series.banner || series.cover) || localStill(series, entries);
   if (banner) {
     const img = document.createElement('img');
     img.src = banner;
@@ -642,14 +646,17 @@ function renderSeriesPage() {
   more.addEventListener('click', (event) => {
     event.stopPropagation();
     const keys = [...new Set(entries.map((entry) => entry.seriesKey))];
-    openMenu(more, [
-      ['magnifyingGlass', 'Bukan anime ini? Cari lagi', () => openSeriesSearch(keys, entries[0])],
-      ['xmark', 'Keluarkan dari koleksi', async () => {
-        for (const key of keys) await chooseSeries(key, null);
-        closeSeries();
-        void renderHistory();
-      }],
-    ]);
+    // A picked folder stays one collection; without AniList it only offers the search.
+    openMenu(more, series.local
+      ? [['magnifyingGlass', 'Cari info anime', () => openSeriesSearch(keys, entries[0])]]
+      : [
+          ['magnifyingGlass', 'Bukan anime ini? Cari lagi', () => openSeriesSearch(keys, entries[0])],
+          ['xmark', 'Keluarkan dari koleksi', async () => {
+            for (const key of keys) await chooseSeries(key, null);
+            closeSeries();
+            void renderHistory();
+          }],
+        ]);
   });
   header.append(back, more);
 
@@ -707,6 +714,7 @@ function renderSeriesPage() {
   const credit = document.createElement('div');
   credit.className = 'series-credit';
   credit.textContent = entries.some((entry) => entry.view?.title) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
+  credit.hidden = Boolean(series.local);
   parts.push(listTitle, list, credit);
   page.replaceChildren(...parts);
 }
@@ -719,7 +727,7 @@ function openSeriesSearch(keys, entry) {
   $('#series-backdrop').hidden = false;
   $('#series-results').replaceChildren();
   $('#series-status').hidden = true;
-  $('#series-input').value = entry ? parseVideoName(entry.name).search : '';
+  $('#series-input').value = entry ? entry.seriesSearch || parseVideoName(entry.name).search : '';
   void runSeriesSearch();
 }
 function closeSeriesSearch() {

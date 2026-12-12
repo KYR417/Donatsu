@@ -264,6 +264,7 @@ class MediaLibrary(private val context: Context) {
                 scanFolder(tree, root, "", 0, items)
                 reply.put("name", describe(DocumentsContract.buildDocumentUriUsingTree(tree, root)).first)
                 reply.put("items", items)
+                reply.put("tree", tree.toString())
             } catch (e: Exception) {
                 Log.w(TAG, "Folder scan failed", e)
                 reply.put("error", "scan")
