@@ -107,7 +107,8 @@ body.has-history .history h2 { margin: 0 4px 20px; font-size: 28px; line-height:
 .history-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, 0.3); }
 .history-progress::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--done, 0%); background: var(--seek); }
 .history-info { min-width: 0; padding-top: 2px; display: flex; flex-direction: column; gap: 4px; }
-.history-name {
+.history-name,
+.episode-name {
   font-size: 16px;
   font-weight: 600;
   line-height: 22px;
@@ -174,7 +175,8 @@ body.has-history .online ~ .history h2 { padding-right: 0; }
   body.has-history .start > label.button { right: 16px; }
   .history-open { gap: 12px; }
   .history-picture { width: 44%; border-radius: 10px; }
-  .history-name { font-size: 15px; line-height: 20px; }
+  .history-name,
+  .episode-name { font-size: 15px; line-height: 20px; }
   .history-info { gap: 4px; padding-top: 0; }
   .history-detail {
     white-space: normal;

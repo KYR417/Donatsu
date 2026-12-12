@@ -19,6 +19,18 @@ import {
 } from './library.js';
 import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
 import {
+  chooseSeries,
+  groupHistory,
+  identifyHistory,
+  onlineInfoEnabled,
+  parseVideoName,
+  pictureUrl,
+  searchAnime,
+  seriesFacts,
+  seriesSubtitle,
+  seriesTitle,
+} from './collections.js';
+import {
   addSentenceNote,
   AUDIO_PAD_AFTER,
   AUDIO_PAD_BEFORE,
@@ -47,6 +59,9 @@ const state = {
   videoName: '',
   videoFile: null,
   historyId: null, // the watch-history entry of the open video (its uri), if any
+  collections: [], // anime collections on the start screen (collections.js)
+  groupOf: new Map(), // history entry id -> its collection
+  seriesOpen: null, // AniList id of the anime page shown, if any
   syncSourceNote: '',
   cues: [],
   originalCues: null, // the cues as loaded, while a sync is applied
@@ -278,6 +293,8 @@ function timeAgo(ms) {
   return days === 1 ? 'kemarin' : `${days} hari lalu`;
 }
 
+const videoTitle = (entry) => entry.name.replace(/\.[^.]+$/, '');
+
 async function renderHistory() {
   const section = $('#history');
   if (!hasLibrary()) return;
@@ -285,11 +302,332 @@ async function renderHistory() {
   section.hidden = entries.length === 0;
   const online = renderOnline();
   body.classList.toggle('has-history', entries.length > 0 || online);
-  $('#history-list').replaceChildren(...entries.map(historyItem));
+  const { collections, single } = await groupHistory(entries).catch(() => ({ collections: [], single: entries }));
+  state.collections = collections;
+  state.groupOf = new Map(collections.flatMap((group) => group.entries.map((entry) => [entry.id, group])));
+  renderHero(entries);
+  $('#collections').hidden = collections.length === 0;
+  $('#collection-list').replaceChildren(...collections.map(collectionCard));
+  $('#collection-list').classList.toggle('one', collections.length === 1);
+  $('#single-title').hidden = collections.length === 0 || single.length === 0;
+  $('#history-list').replaceChildren(...single.map((entry) => historyItem(entry)));
+  renderSeriesPage();
+  // Titles not looked up yet: ask AniList in the background, then draw again.
+  void identifyHistory(entries).then((found) => {
+    if (found) void renderHistory();
+  });
+}
+window.addEventListener('online', () => void renderHistory());
+window.addEventListener('storage', (event) => {
+  if (event.key === 'animeapp.player.anilist' && onlineInfoEnabled()) void renderHistory();
+});
+
+/** "Lanjutkan menonton": the newest video that was stopped halfway. */
+function renderHero(entries) {
+  const hero = $('#hero');
+  const entry = entries.find((e) => e.duration && e.position >= 5 && e.position < e.duration - 10);
+  hero.hidden = !entry;
+  if (!entry) {
+    hero.replaceChildren();
+    return;
+  }
+  const series = state.groupOf.get(entry.id)?.series;
+  const card = document.createElement('button');
+  card.className = 'hero-card';
+  card.dataset.id = entry.id;
+  if (series?.color) card.style.setProperty('--tint', series.color);
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'hero-backdrop';
+  const picture = series ? pictureUrl(series.banner || series.cover) : entry.thumbnail;
+  if (picture) {
+    const img = document.createElement('img');
+    img.src = picture;
+    img.alt = '';
+    backdrop.append(img);
+  }
+
+  const chip = document.createElement('span');
+  chip.className = 'chip hero-chip';
+  chip.textContent = 'Lanjutkan menonton';
+  const title = document.createElement('div');
+  title.className = 'hero-title';
+  title.textContent = series ? seriesTitle(series) : videoTitle(entry);
+  const detail = document.createElement('div');
+  detail.className = 'hero-detail';
+  const minutes = Math.max(1, Math.round((entry.duration - entry.position) / 60));
+  detail.textContent = series && entry.episode !== null && entry.episode !== undefined
+    ? `Episode ${entry.episode} · ${minutes} menit tersisa`
+    : `${minutes} menit tersisa`;
+
+  const row = document.createElement('div');
+  row.className = 'hero-row';
+  const bar = document.createElement('div');
+  bar.className = 'hero-progress';
+  bar.style.setProperty('--done', `${Math.max(2, Math.round((entry.position / entry.duration) * 100))}%`);
+  const play = document.createElement('span');
+  play.className = 'hero-play';
+  play.append(icon('play'), document.createTextNode('Lanjutkan'));
+  row.append(bar, play);
+
+  const text = document.createElement('div');
+  text.className = 'hero-text';
+  text.append(chip, title, detail, row);
+  card.append(backdrop, text);
+  card.addEventListener('click', () => void openFromHistory(entry.id));
+  hero.replaceChildren(card);
 }
 
+/** One anime in the "Koleksi" row: its banner behind, poster and details in front. */
+function collectionCard({ series, entries }) {
+  const li = document.createElement('li');
+  const card = document.createElement('button');
+  card.className = 'collection-card';
+  card.dataset.series = series.id;
+  if (series.color) card.style.setProperty('--tint', series.color);
+  const backdrop = document.createElement('div');
+  backdrop.className = 'collection-backdrop';
+  const banner = pictureUrl(series.banner || series.cover);
+  if (banner) {
+    const img = document.createElement('img');
+    img.src = banner;
+    img.alt = '';
+    backdrop.append(img);
+  }
+  const cover = document.createElement('div');
+  cover.className = 'collection-cover';
+  if (series.cover) {
+    const img = document.createElement('img');
+    img.src = pictureUrl(series.cover);
+    img.alt = '';
+    cover.append(img);
+  } else {
+    cover.append(icon('film'));
+  }
+  const info = document.createElement('div');
+  info.className = 'collection-info';
+  const title = document.createElement('div');
+  title.className = 'collection-title';
+  title.textContent = seriesTitle(series);
+  const sub = document.createElement('div');
+  sub.className = 'collection-sub';
+  sub.textContent = seriesSubtitle(series);
+  sub.hidden = !sub.textContent;
+  const count = document.createElement('div');
+  count.className = 'collection-sub';
+  count.textContent = `${entries.length} video di HP`;
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = seriesFacts(series);
+  chip.hidden = !chip.textContent;
+  info.append(title, sub, count, chip);
+  card.append(backdrop, cover, info);
+  card.addEventListener('click', () => openSeries(series.id));
+  li.append(card);
+  return li;
+}
+
+// ---- One anime's page -------------------------------------------------------
+
+let scrollBeforeSeries = 0;
+function openSeries(id) {
+  scrollBeforeSeries = $('#start').scrollTop;
+  state.seriesOpen = id;
+  renderSeriesPage();
+  $('#start').scrollTop = 0;
+}
+function closeSeries() {
+  state.seriesOpen = null;
+  renderSeriesPage();
+  $('#start').scrollTop = scrollBeforeSeries;
+}
+
+function renderSeriesPage() {
+  const page = $('#series-page');
+  const group = state.collections?.find((g) => g.series.id === state.seriesOpen);
+  if (state.seriesOpen !== null && !group) state.seriesOpen = null;
+  body.classList.toggle('series-open', Boolean(group));
+  page.hidden = !group;
+  if (!group) {
+    page.replaceChildren();
+    return;
+  }
+  const { series, entries } = group;
+  page.style.setProperty('--tint', series.color || 'var(--accent-fill)');
+
+  const header = document.createElement('header');
+  header.className = 'series-banner';
+  const banner = pictureUrl(series.banner || series.cover);
+  if (banner) {
+    const img = document.createElement('img');
+    img.src = banner;
+    img.alt = '';
+    header.append(img);
+  }
+  const back = document.createElement('button');
+  back.className = 'icon-button series-back';
+  back.title = 'Kembali';
+  back.append(icon('caretDown'));
+  back.addEventListener('click', closeSeries);
+  const more = document.createElement('button');
+  more.className = 'icon-button series-more';
+  more.title = 'Pilihan lain';
+  more.append(icon('ellipsisVertical'));
+  more.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const keys = [...new Set(entries.map((entry) => entry.seriesKey))];
+    openMenu(more, [
+      ['magnifyingGlass', 'Bukan anime ini? Cari lagi', () => openSeriesSearch(keys, entries[0])],
+      ['xmark', 'Keluarkan dari koleksi', async () => {
+        for (const key of keys) await chooseSeries(key, null);
+        closeSeries();
+        void renderHistory();
+      }],
+    ]);
+  });
+  header.append(back, more);
+
+  const head = document.createElement('div');
+  head.className = 'series-head';
+  const cover = document.createElement('div');
+  cover.className = 'series-cover';
+  if (series.cover) {
+    const img = document.createElement('img');
+    img.src = pictureUrl(series.cover);
+    img.alt = '';
+    cover.append(img);
+  }
+  const names = document.createElement('div');
+  names.className = 'series-names';
+  const title = document.createElement('h2');
+  title.textContent = seriesTitle(series);
+  names.append(title);
+  if (seriesSubtitle(series)) {
+    const sub = document.createElement('div');
+    sub.className = 'series-romaji';
+    sub.textContent = seriesSubtitle(series);
+    names.append(sub);
+  }
+  const facts = document.createElement('div');
+  facts.className = 'series-facts';
+  for (const fact of [seriesFacts(series), ...series.genres.slice(0, 3)]) {
+    if (!fact) continue;
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = fact;
+    facts.append(chip);
+  }
+  names.append(facts);
+  head.append(cover, names);
+
+  const parts = [header, head];
+  if (series.description) {
+    const description = document.createElement('div');
+    description.className = 'series-description';
+    description.lang = 'en';
+    description.translate = false;
+    description.textContent = series.description;
+    description.addEventListener('click', () => description.classList.toggle('open'));
+    parts.push(description);
+  }
+  const listTitle = document.createElement('h3');
+  listTitle.className = 'list-title';
+  listTitle.textContent = 'Episode di HP';
+  const list = document.createElement('ul');
+  list.className = 'history-list';
+  const byEpisode = [...entries].sort((a, b) => (a.episode ?? 1e9) - (b.episode ?? 1e9) || a.name.localeCompare(b.name));
+  list.append(...byEpisode.map((entry) => historyItem(entry, true)));
+  const credit = document.createElement('div');
+  credit.className = 'series-credit';
+  credit.textContent = 'Info dan gambar dari AniList';
+  parts.push(listTitle, list, credit);
+  page.replaceChildren(...parts);
+}
+
+// ---- "Cari anime": choose the anime by hand ---------------------------------
+
+let searchKeys = [];
+function openSeriesSearch(keys, entry) {
+  searchKeys = keys;
+  $('#series-backdrop').hidden = false;
+  $('#series-results').replaceChildren();
+  $('#series-status').hidden = true;
+  $('#series-input').value = entry ? parseVideoName(entry.name).search : '';
+  void runSeriesSearch();
+}
+function closeSeriesSearch() {
+  $('#series-input').blur();
+  $('#series-backdrop').hidden = true;
+}
+async function runSeriesSearch() {
+  const query = $('#series-input').value.trim();
+  if (!query) return;
+  const status = $('#series-status');
+  status.hidden = false;
+  status.textContent = 'Mencari…';
+  $('#series-results').replaceChildren();
+  let results;
+  try {
+    results = await searchAnime(query);
+  } catch (_) {
+    status.textContent = 'Tidak bisa terhubung ke AniList. Periksa internet.';
+    return;
+  }
+  status.hidden = results.length > 0;
+  status.textContent = 'Tidak ditemukan. Coba judul lain (romaji atau Jepang).';
+  $('#series-results').replaceChildren(...results.map((media) => {
+    const li = document.createElement('li');
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'series-result';
+    const img = document.createElement('img');
+    img.src = media.coverImage?.large || media.coverImage?.extraLarge || '';
+    img.alt = '';
+    const text = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'series-result-name';
+    name.textContent = media.title?.native || media.title?.romaji || '';
+    const detail = document.createElement('div');
+    detail.className = 'series-result-detail';
+    detail.textContent = seriesFacts({ format: media.format, year: media.seasonYear, episodes: media.episodes });
+    text.append(name);
+    if (media.title?.romaji && media.title.romaji !== name.textContent) {
+      const romaji = document.createElement('div');
+      romaji.className = 'series-result-detail';
+      romaji.textContent = media.title.romaji;
+      text.append(romaji);
+    }
+    text.append(detail);
+    pick.append(img, text);
+    pick.addEventListener('click', async () => {
+      status.hidden = false;
+      status.textContent = 'Menyimpan…';
+      for (const key of searchKeys) await chooseSeries(key, media);
+      closeSeriesSearch();
+      if (state.seriesOpen !== null) state.seriesOpen = media.id;
+      await renderHistory();
+    });
+    li.append(pick);
+    return li;
+  }));
+}
+$('#series-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('#series-input').blur();
+  void runSeriesSearch();
+});
+$('#series-close').addEventListener('click', closeSeriesSearch);
+$('#series-backdrop').addEventListener('click', (event) => {
+  if (event.target === event.currentTarget) closeSeriesSearch();
+});
+$('#series-none').addEventListener('click', async () => {
+  for (const key of searchKeys) await chooseSeries(key, null);
+  closeSeriesSearch();
+  await renderHistory();
+});
+
 /** One video in the history, laid out like a video list: picture left, title and details right. */
-function historyItem(entry) {
+function historyItem(entry, asEpisode = false) {
   const li = document.createElement('li');
   li.className = 'history-item';
   li.dataset.id = entry.id;
@@ -327,7 +665,10 @@ function historyItem(entry) {
   info.className = 'history-info';
   const name = document.createElement('div');
   name.className = 'history-name';
-  name.textContent = entry.name.replace(/\.[^.]+$/, '');
+  // A file name is never translated (.history-name); "Episode 3" is.
+  const episodeLabel = asEpisode && entry.episode !== null && entry.episode !== undefined;
+  if (episodeLabel) name.className = 'episode-name';
+  name.textContent = episodeLabel ? `Episode ${entry.episode}` : videoTitle(entry);
   const where = document.createElement('div');
   where.className = 'history-detail';
   const position = finished ? 'Selesai ditonton' : entry.position >= 5 ? `Berhenti di ${formatTime(entry.position)}` : 'Belum ditonton';
@@ -348,28 +689,36 @@ function historyItem(entry) {
   more.append(icon('ellipsisVertical'));
   more.addEventListener('click', (event) => {
     event.stopPropagation();
-    openHistoryMenu(entry, more);
+    const inCollection = state.groupOf?.has(entry.id);
+    openMenu(more, [
+      ...(inCollection ? [] : [['magnifyingGlass', 'Cari info anime', () => openSeriesSearch([entry.seriesKey || parseVideoName(entry.name).key], entry)]]),
+      ['xmark', 'Hapus dari riwayat', async () => {
+        await removeEntry(entry.id);
+        toast('Dihapus dari riwayat. File videonya tetap ada.');
+        void renderHistory();
+      }],
+    ]);
   });
 
   li.append(open, more);
   return li;
 }
 
-/** The "⋮" menu of a history item. */
-function openHistoryMenu(entry, anchor) {
+/** A "⋮" menu: items are [icon, text, action]. */
+function openMenu(anchor, items) {
   closeHistoryMenu();
   const menu = document.createElement('div');
   menu.id = 'history-menu';
   menu.className = 'history-menu';
-  const remove = document.createElement('button');
-  remove.append(icon('xmark'), document.createTextNode('Hapus dari riwayat'));
-  remove.addEventListener('click', async () => {
-    closeHistoryMenu();
-    await removeEntry(entry.id);
-    toast('Dihapus dari riwayat. File videonya tetap ada.');
-    void renderHistory();
-  });
-  menu.append(remove);
+  for (const [iconName, text, action] of items) {
+    const item = document.createElement('button');
+    item.append(icon(iconName), document.createTextNode(text));
+    item.addEventListener('click', () => {
+      closeHistoryMenu();
+      void action();
+    });
+    menu.append(item);
+  }
   document.body.append(menu);
   const box = anchor.getBoundingClientRect();
   const below = box.bottom + menu.offsetHeight + 8 < window.innerHeight;
@@ -409,7 +758,8 @@ async function goHome() {
       document.title = 'Player';
       await renderHistory();
       $('#start').scrollTop = 0;
-      return id === null ? null : document.querySelector(`.history-item[data-id="${CSS.escape(String(id))}"] .history-picture`);
+      const list = state.seriesOpen !== null ? '#series-page' : '#history-list';
+      return id === null ? null : document.querySelector(`${list} .history-item[data-id="${CSS.escape(String(id))}"] .history-picture`);
     });
   } finally {
     goingHome = false;
@@ -1469,7 +1819,9 @@ $('#magnet-close').addEventListener('click', closeMagnet);
 window.addEventListener('animeapp-back', (event) => {
   if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
+  else if (!$('#series-backdrop').hidden) closeSeriesSearch();
   else if ($('#history-menu')) closeHistoryMenu();
+  else if ($('#player').hidden && state.seriesOpen !== null) closeSeries();
   else if (!$('#player').hidden && settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
   else if (!$('#player').hidden && settings.panel && !$('#search-bar').hidden) closeSearch();
   else if (!$('#player').hidden) void goHome();

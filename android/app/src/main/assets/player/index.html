@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="player.css" />
     <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="steps.css" />
+    <link rel="stylesheet" href="collections.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="speed-dial.css" />
     <script src="shadow-roots.js"></script>
@@ -29,8 +30,18 @@
 
       <section id="history" class="history" hidden>
         <h2>Riwayat</h2>
+        <div id="hero" class="hero" hidden></div>
+        <!-- Videos of the same anime, with its poster and details from AniList (collections.js). -->
+        <section id="collections" class="collections" hidden>
+          <h3 class="list-title">Koleksi</h3>
+          <ul id="collection-list" class="collection-list"></ul>
+        </section>
+        <h3 id="single-title" class="list-title" hidden>Video lain</h3>
         <ul id="history-list" class="history-list"></ul>
       </section>
+
+      <!-- One anime: its banner, details and the episodes on the phone. -->
+      <section id="series-page" class="series-page" hidden></section>
 
     </main>
 
@@ -46,6 +57,23 @@
           <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
           <button class="button primary" type="submit">Putar</button>
         </div>
+      </form>
+    </div>
+
+    <!-- Which anime a video is (AniList search), when the guess was wrong. -->
+    <div id="series-backdrop" class="sheet-backdrop scan-disable" hidden>
+      <form id="series-form" class="sheet series-sheet">
+        <div class="sheet-header">
+          <h2>Cari anime</h2>
+          <button type="button" id="series-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+        </div>
+        <div class="magnet-form">
+          <input id="series-input" type="search" placeholder="Judul anime…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+          <button class="button primary" type="submit">Cari</button>
+        </div>
+        <p id="series-status" class="magnet-hint" hidden></p>
+        <ul id="series-results" class="series-results"></ul>
+        <button type="button" id="series-none" class="button series-none">Bukan anime, jangan dikelompokkan</button>
       </form>
     </div>
 

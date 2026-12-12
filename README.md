@@ -2,7 +2,8 @@
 
 Aplikasi Android untuk belajar bahasa Jepang dari anime dan light novel. Baca EPUB, tonton video
 dengan subtitle, ketuk kata untuk melihat artinya, lalu simpan jadi kartu AnkiDroid. Semuanya
-berjalan di HP tanpa internet; internet hanya dipakai kalau memutar magnet link.
+berjalan di HP tanpa internet; internet hanya dipakai untuk info anime dari AniList dan kalau
+memutar magnet link.
 
 Versi sekarang: **1.1**, untuk Android 10 ke atas.
 
@@ -114,6 +115,13 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
   seberapa jauh ditonton); tombol Kembali di HP atau "Local media" kembali ke daftar ini.
   Menu ⋮ → "Hapus dari riwayat" hanya menghapus dari daftar, bukan file-nya.
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
+- **Koleksi anime** (`collections.js`): judul dan nomor episode ditebak dari nama file
+  ("[Grup] Bakemonogatari - 01 [1080p].mkv" → Bakemonogatari, episode 1), lalu dicari sekali di
+  AniList (gratis, tanpa akun; yang dikirim hanya judul tebakan). Poster, banner, dan info seri
+  disimpan di IndexedDB, jadi tetap tampil saat offline. Layar awal: kartu "Lanjutkan menonton",
+  deretan koleksi, lalu "Video lain" yang tidak dikenali. Ketuk koleksi untuk halaman seri
+  (banner, sinopsis, episode di HP). Tebakan salah: menu ⋮ → "Bukan anime ini? Cari lagi" atau
+  "Cari info anime". Bisa dimatikan di Setelan → Info anime.
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf
   14–60 px dengan penggeser atau A−/A+, latar Gelap / Tipis / Tanpa latar; tanpa latar tulisan

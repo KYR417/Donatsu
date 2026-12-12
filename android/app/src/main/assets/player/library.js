@@ -12,23 +12,35 @@ export const hasLibrary = () => Boolean(bridge());
 let dbPromise = null;
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    const request = indexedDB.open(DB_NAME, 2);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE, { keyPath: 'id' });
+      // Anime info from AniList (collections.js): one record per series, and which series a
+      // title from a file name belongs to.
+      if (!database.objectStoreNames.contains('series')) database.createObjectStore('series', { keyPath: 'id' });
+      if (!database.objectStoreNames.contains('lookups')) database.createObjectStore('lookups', { keyPath: 'key' });
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
   return dbPromise;
 }
 
-async function run(mode, action) {
+async function run(mode, action, storeName = STORE) {
   const database = await db();
   return new Promise((resolve, reject) => {
-    const tx = database.transaction(STORE, mode);
-    const request = action(tx.objectStore(STORE));
+    const tx = database.transaction(storeName, mode);
+    const request = action(tx.objectStore(storeName));
     tx.oncomplete = () => resolve(request?.result);
     tx.onerror = () => reject(tx.error);
   });
 }
+
+/** Other stores of the same database ('series', 'lookups'). */
+export const storeGet = (storeName, key) => run('readonly', (store) => store.get(key), storeName);
+export const storeAll = async (storeName) => (await run('readonly', (store) => store.getAll(), storeName)) || [];
+export const storePut = (storeName, value) => run('readwrite', (store) => store.put(value), storeName);
 
 /** All entries, most recently watched first. */
 export async function listHistory() {

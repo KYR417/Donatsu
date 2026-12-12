@@ -100,6 +100,24 @@ if (nameBridge && nameSection) {
   show();
 }
 
+// Anime info from AniList for the Watch tab's collections (collections.js reads the same key).
+const animeInfoSection = document.getElementById('anime-info-section');
+if (animeInfoSection) {
+  const key = 'animeapp.player.anilist';
+  const buttons = animeInfoSection.querySelectorAll('button[data-anilist]');
+  const show = () => {
+    const value = localStorage.getItem(key) === 'off' ? 'off' : 'on';
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.anilist === value));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      localStorage.setItem(key, button.dataset.anilist);
+      show();
+    });
+  }
+  show();
+}
+
 // App theme (User tab): dark, light, or follow the phone. Saved by the app (AppTheme.kt),
 // which also recolours every page and the bars.
 const themeBridge = window.AnimeAppTheme;
