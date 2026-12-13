@@ -67,7 +67,7 @@ export async function updateEntry(id, changes) {
 }
 
 /**
- * Deletes an entry. `reason` ('menu', 'not-a-video', 'trim') goes into a short log
+ * Deletes an entry. `reason` ('menu', 'group', 'not-a-video', 'trim') goes into a short log
  * (localStorage animeapp.player.removed, last 30), so a video that left the list can be explained.
  */
 export async function removeEntry(id, reason = '') {

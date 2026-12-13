@@ -94,6 +94,35 @@
       </div>
     </div>
 
+    <!-- After picking many videos: anime info from the internet, or the file names as they are. -->
+    <div id="names-backdrop" class="sheet-backdrop scan-disable" hidden>
+      <div class="sheet import-sheet" role="dialog" aria-labelledby="names-title">
+        <div class="sheet-header">
+          <h2 id="names-title"></h2>
+        </div>
+        <p class="import-text">Mau ditampilkan seperti apa?</p>
+        <button type="button" id="names-info" class="names-choice">
+          <span id="names-covers" class="names-covers"></span>
+          <span class="names-text">
+            <span class="names-name">Pakai info anime</span>
+            <span id="names-found" class="names-detail"></span>
+            <span id="names-facts" class="names-detail"></span>
+          </span>
+        </button>
+        <button type="button" id="names-file" class="names-choice">
+          <span class="names-covers"><span id="names-file-icon" class="names-blank"></span></span>
+          <span class="names-text">
+            <span class="names-name">Pakai nama file</span>
+            <span id="names-example" class="names-detail names-raw" translate="no"></span>
+          </span>
+        </button>
+        <p class="import-detail">Bisa diganti lagi kapan saja dari menu ⋮ di halamannya.</p>
+        <div class="import-actions">
+          <button type="button" id="names-cancel" class="button">Batal</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Player: video on the left (landscape) or top (portrait), subtitle panel beside/below. -->
     <div id="player" class="player" hidden>
       <section id="stage" class="stage">

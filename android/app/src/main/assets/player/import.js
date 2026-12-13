@@ -108,30 +108,82 @@ async function subtitleText(subtitle) {
   return readSubtitleText(new File([await response.blob()], subtitle.name));
 }
 
-/**
- * Puts the videos [{uri, name, size, type?}] into the watch history (a video already there
- * keeps where you stopped), with their subtitles [{name, file} | {name, uri}].
- * Returns how many were new.
- */
-/**
- * A picked folder is one anime: { key, search, name } for its videos. The title to look up is
- * the one most of its file names share (a folder may be called "Anime" or "Download"), else
- * the folder's own name.
- */
-export function folderWork(tree, folderName, videos) {
-  const counts = new Map();
-  for (const video of videos) {
-    const parsed = parseVideoName(video.name);
-    if (parsed.episode === null || parsed.bare) continue;
-    counts.set(parsed.search, (counts.get(parsed.search) || 0) + 1);
+/** A folder that only says which season it is ("Season 2", "S2"). */
+const SEASON_FOLDER = /^(?:season|s|musim)\s*(\d{1,2})$/i;
+
+/** The title { key, search } of one video in a picked folder, or null when nothing names it. */
+function titleInFolder(video, folderName) {
+  const parsed = parseVideoName(video.name);
+  const folders = String(video.folder || '').split('/').filter(Boolean).map((name) => name.replace(ZIP, ''));
+  let season = 1;
+  let title = parsed.bare ? null : parsed;
+  for (const folder of folders.reverse()) {
+    const only = SEASON_FOLDER.exec(folder.trim());
+    if (only) {
+      season = +only[1];
+      continue;
+    }
+    // "Nisemonogatari/01.mkv": the folder names the anime ("02. Nisemonogatari": without its number).
+    title ||= parseVideoName(folder.replace(/^\d{1,2}\s*[.\-_)]\s*(?=\p{L})/u, ''));
+    break;
   }
-  const best = [...counts].sort((a, b) => b[1] - a[1])[0];
-  const search = best ? best[0] : parseVideoName(folderName).search || folderName;
-  return { key: `folder ${tree || folderName}`, search, name: best ? best[0] : folderName };
+  if (!title && season > 1) title = parseVideoName(folderName);
+  if (!title) return null;
+  if (season > 1 && title.season === 1) return { key: `${title.key} season ${season}`, search: `${title.search} season ${season}` };
+  return { key: title.key, search: title.search };
 }
 
-/** `work`: from folderWork, when all the videos are one anime (a picked folder). */
-export async function addVideos(videos, subtitles, work = null) {
+/**
+ * A picked folder is one collection: video -> { key, root, folder, sub, search, name }. The title most
+ * of its episodes share is the main one (key === root); the videos of another title get a key
+ * of their own, so that each season is looked up as itself.
+ */
+export function folderWorks(tree, folderName, videos) {
+  const root = `folder ${tree || folderName}`;
+  const titles = new Map(videos.map((video) => [video, titleInFolder(video, folderName)]));
+  const counts = new Map();
+  for (const [video, title] of titles) {
+    if (!title) continue;
+    const count = counts.get(title.key) || { title, episodes: 0, videos: 0 };
+    count.videos++;
+    if (parseVideoName(video.name).episode !== null) count.episodes++;
+    counts.set(title.key, count);
+  }
+  const best = [...counts.values()].sort((a, b) => b.episodes - a.episodes || b.videos - a.videos)[0];
+  const main = best?.title || { key: '', search: parseVideoName(folderName).search || folderName };
+  const works = new Map();
+  for (const [video, title] of titles) {
+    const own = title && title.key !== main.key ? title : null;
+    works.set(video, {
+      key: own ? `${root} | ${own.key}` : root,
+      root,
+      folder: folderName,
+      sub: video.folder || '',
+      search: own ? own.search : main.search,
+      name: best ? main.search : folderName,
+    });
+  }
+  return works;
+}
+
+/** The titles to look up for these videos, [{ key, search }], the one with most videos first. */
+export function titlesOf(videos, works) {
+  const counts = new Map();
+  for (const video of videos) {
+    const { key, search } = works?.get(video) || parseVideoName(video.name);
+    if (!counts.has(key)) counts.set(key, { key, search, count: 0 });
+    counts.get(key).count++;
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count);
+}
+
+/**
+ * Puts the videos [{uri, name, size, type?, folder?}] into the watch history (a video already
+ * there keeps where you stopped), with their subtitles [{name, file} | {name, uri}].
+ * `works`: from folderWorks, for a picked folder. `names`: 'file' keeps the file names
+ * (no anime info), 'info' looks them up. Returns how many were new.
+ */
+export async function addVideos(videos, subtitles, { works = null, names = 'info' } = {}) {
   const pairs = pairSubtitles(videos, subtitles);
   const now = Date.now();
   // The same file from another place (e.g. the zip and its unpacked folder): only once.
@@ -155,7 +207,9 @@ export async function addVideos(videos, subtitles, work = null) {
       watchedAt: now - index,
     };
     Object.assign(entry, { name: video.name, size: video.size, type: video.type || '' });
-    if (work) entry.work = work;
+    if (works) entry.work = works.get(video);
+    if (names === 'file') entry.names = 'file';
+    else delete entry.names;
     if (!existing) added++;
     const subtitle = pairs.get(video);
     if (subtitle && !entry.subtitle) {

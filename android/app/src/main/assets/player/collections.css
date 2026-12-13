@@ -87,7 +87,7 @@
   scrollbar-width: none;
 }
 .collection-list::-webkit-scrollbar { display: none; }
-.collection-list > li { flex: 0 0 min(86%, 440px); scroll-snap-align: start; }
+.collection-list > li { position: relative; min-width: 0; flex: 0 0 min(86%, 440px); scroll-snap-align: start; }
 .collection-list.one > li { flex-basis: min(100%, 560px); }
 .collection-card {
   position: relative;
@@ -140,13 +140,14 @@
 }
 .collection-sub { font-size: 13px; line-height: 18px; color: rgba(255, 255, 255, 0.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .collection-info .chip { margin-top: 8px; }
+.collection-more { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 22px; color: #fff; font-size: 20px; }
 
 /* ---- One anime's page ---- */
 body.series-open #history,
 body.series-open #online { display: none; }
 .series-page { margin: -20px -16px 0; text-align: left; animation: series-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes series-in {
-  from { opacity: 0; transform: translateY(16px); }
+  from { opacity: 0; }
 }
 .series-banner { position: relative; height: 230px; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #111214); }
 .series-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -156,22 +157,49 @@ body.series-open #online { display: none; }
   inset: 0;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, transparent 35%, transparent 55%, var(--page) 100%);
 }
+/* Stays on top while scrolling; clear over the banner, solid (with the title) after it. */
+.series-bar {
+  position: sticky;
+  z-index: 3;
+  top: -20px;
+  height: 64px;
+  margin-bottom: -64px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s;
+}
+.series-bar.solid { background: var(--page); }
+.series-bar-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--gray-100);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.series-bar.solid .series-bar-title { opacity: 1; }
 .series-back,
 .series-more {
-  position: absolute;
-  z-index: 1;
-  top: 16px;
+  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 22px;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
   font-size: 20px;
+  transition: background-color 0.2s, color 0.2s;
 }
-.series-back { left: 16px; }
+.series-bar.solid .series-back,
+.series-bar.solid .series-more { background: transparent; color: var(--gray-100); }
 .series-back .icon { transform: rotate(90deg); }
-.series-more { right: 16px; }
-.series-head { position: relative; display: flex; align-items: flex-end; gap: 16px; margin-top: -84px; padding: 0 20px; }
+.series-head { position: relative; display: flex; align-items: flex-end; gap: 16px; min-height: 84px; margin-top: -84px; padding: 0 20px; }
 .series-cover {
   flex: none;
   width: 116px;
@@ -185,7 +213,7 @@ body.series-open #online { display: none; }
 .series-names { min-width: 0; padding-bottom: 2px; }
 .series-names h2 { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; color: var(--gray-100); }
 .series-romaji { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--gray-400); }
-.series-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.series-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 20px 0; }
 .series-facts .chip { height: 24px; padding: 0 10px; font-size: 12px; }
 .series-facts .chip + .chip { background: var(--glass); color: var(--gray-200); }
 .series-description {
@@ -200,8 +228,73 @@ body.series-open #online { display: none; }
   overflow: hidden;
 }
 .series-description.open { display: block; }
-.series-page .list-title { margin: 24px 20px 14px; }
-.series-page .history-list { padding: 0 16px 8px; }
+
+/* Seasons of a folder with several titles. */
+.series-parts { display: flex; gap: 8px; margin-top: 18px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+.series-parts::-webkit-scrollbar { display: none; }
+.series-parts button { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; background: var(--glass); color: var(--gray-200); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.series-parts button[aria-selected='true'] { background: var(--accent-fill); color: var(--accent-ink); }
+
+.series-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 20px 0; }
+.series-play,
+.series-jump { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 52px; padding: 0 24px; border-radius: 26px; font-size: 16px; font-weight: 600; }
+.series-play { flex: 1 1 auto; background: var(--accent-fill); color: var(--accent-ink); }
+.series-jump { background: var(--glass); color: var(--gray-100); }
+.series-play:active,
+.series-jump:active,
+.series-float:active,
+.series-next:active { transform: scale(0.98); }
+
+/* What to watch now. */
+.series-next { display: flex; align-items: center; gap: 14px; width: calc(100% - 32px); margin: 16px 16px 0; padding: 12px; border-radius: 22px; background: var(--glass); text-align: left; }
+.series-next .history-picture { flex: none; width: 46%; max-width: 220px; }
+.series-next-label { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--seek); }
+
+.series-details { margin: 16px 16px 0; border-radius: 22px; background: var(--glass); }
+.series-details summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 18px; font-size: 16px; font-weight: 600; color: var(--gray-100); cursor: pointer; list-style: none; }
+.series-details summary::-webkit-details-marker { display: none; }
+.series-details summary .icon { font-size: 16px; color: var(--gray-400); transition: transform 0.2s; }
+.series-details[open] summary .icon { transform: rotate(180deg); }
+.series-details dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0; padding: 2px 18px 18px; font-size: 14px; line-height: 20px; }
+.series-details dt { color: var(--gray-400); }
+.series-details dd { margin: 0; color: var(--gray-200); overflow-wrap: anywhere; }
+
+.series-page .list-title { display: flex; align-items: center; gap: 10px; margin: 28px 20px 14px; scroll-margin-top: 72px; }
+.series-count { min-width: 28px; padding: 0 9px; border-radius: 12px; background: var(--glass); color: var(--gray-200); font-size: 13px; line-height: 24px; text-align: center; }
+.series-page .history-list { gap: 8px; padding: 0 8px 8px; }
+.series-page .history-item { padding: 8px; border-radius: 20px; }
+.series-page .history-item.next { background: var(--glass); }
+.episode-synopsis { font-size: 13px; line-height: 18px; color: var(--gray-400); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.episode-synopsis[hidden] { display: none; }
+
+.series-float {
+  position: fixed;
+  z-index: 4;
+  left: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 112px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 28px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.series-float.show { opacity: 1; transform: none; pointer-events: auto; }
+/* Above the app's bottom bar while that shows. */
+[data-animeapp-nav] .series-float.show { transform: translateY(-74px); }
+.series-float .icon { flex: none; }
+.series-float-title { overflow: hidden; text-overflow: ellipsis; font-weight: 500; opacity: 0.85; }
 .series-credit { margin: 8px 20px 0; font-size: 12px; color: var(--gray-500); }
 
 /* ---- Cari anime ---- */
@@ -220,4 +313,6 @@ body.series-open #online { display: none; }
   .hero-card { max-width: 760px; }
   .series-banner { height: 280px; }
   .series-head { padding: 0 32px; }
+  .series-play { flex: 0 0 auto; min-width: 240px; }
+  .series-next { max-width: 560px; }
 }

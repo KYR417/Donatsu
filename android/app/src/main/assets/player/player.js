@@ -22,6 +22,8 @@ import {
   chooseSeries,
   groupHistory,
   identifyHistory,
+  keepMatches,
+  matchTitles,
   onlineInfoEnabled,
   parseVideoName,
   pictureUrl,
@@ -29,6 +31,7 @@ import {
   seriesFacts,
   seriesSubtitle,
   seriesTitle,
+  setOnlineInfo,
 } from './collections.js';
 import {
   addSentenceNote,
@@ -46,13 +49,16 @@ import {
   addVideos,
   canPickFolder,
   describeLater,
+  folderWorks,
   freeSpace,
   OTHER_ARCHIVE,
   pickFolder,
   scanArchive,
   stopUnpacking,
+  titlesOf,
   unpack,
-  ZIP, folderWork } from './import.js';
+  ZIP,
+} from './import.js';
 
 const $ = (selector) => document.querySelector(selector);
 const body = document.body;
@@ -302,12 +308,119 @@ async function finishImport(found, folder, tree = null) {
     toast(archives ? 'File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.' : 'Tidak ada video yang bisa ditambahkan.', true);
     return;
   }
-  const work = tree !== null ? folderWork(tree, folder, found.videos) : null;
-  const added = await addVideos(found.videos, found.subtitles, work);
+  const works = tree !== null ? folderWorks(tree, folder, found.videos) : null;
+  let names = 'info';
+  let matches = null;
+  if (found.videos.length > 1) {
+    const choice = await askNames(found.videos, works);
+    if (!choice) return;
+    ({ names, matches } = choice);
+  }
+  if (matches?.size) {
+    showImport({ title: 'Menyimpan info anime…' });
+    await keepMatches(matches).catch(() => {});
+  }
+  const added = await addVideos(found.videos, found.subtitles, { works, names });
   await renderHistory();
+  hideImport();
+  // Everything in one collection: show its page right away.
+  const groups = new Set(found.videos.map((video) => state.groupOf.get(video.uri)?.group));
+  const [group] = groups;
+  if (groups.size === 1 && group && found.videos.length > 1) openSeries(group.id);
   if (archives && added) toast(`${added} video ditambahkan. File RAR / 7z dilewati: ekstrak dulu.`, true);
   else if (archives) toast('File RAR / 7z belum bisa dibuka. Ekstrak dulu, lalu pilih foldernya.', true);
   else toast(added ? `${added} video ditambahkan` : 'Video ini sudah ada di daftar.');
+}
+
+/**
+ * "Info anime or file names?" for the picked videos. While it is asked, their titles are looked up,
+ * so the first choice already shows which anime it will be.
+ * Resolves to { names: 'info' | 'file', matches }, or null when cancelled.
+ */
+function askNames(videos, works) {
+  const titles = titlesOf(videos, works);
+  const foundLine = $('#names-found');
+  const factsLine = $('#names-facts');
+  const covers = $('#names-covers');
+  const blank = () => {
+    const box = document.createElement('span');
+    box.className = 'names-blank';
+    box.append(icon('magnifyingGlass'));
+    return box;
+  };
+  $('#names-title').textContent = `${videos.length} video siap ditambahkan`;
+  $('#names-example').textContent = videos[0].name;
+  $('#names-file-icon').replaceChildren(icon('film'));
+  covers.replaceChildren(blank());
+  foundLine.textContent = 'Mencari di AniList…';
+  factsLine.textContent = '';
+
+  let open = true;
+  let matches = new Map();
+  const show = (found) => {
+    if (!open) return;
+    matches = new Map(found);
+    const anime = new Map();
+    for (const match of found.values()) {
+      const item = match?.kept || match?.media;
+      if (item) anime.set(item.id, { title: seriesTitle(item), facts: seriesFacts({ ...item, year: item.year || item.seasonYear }), cover: match.kept ? pictureUrl(item.cover) : item.coverImage?.large });
+    }
+    const list = [...anime.values()];
+    if (!list.length) return;
+    foundLine.textContent = list.map((item) => item.title).join('、');
+    foundLine.lang = 'ja';
+    foundLine.translate = false;
+    factsLine.textContent = list.length === 1 ? list[0].facts : `${list.length} judul dalam satu koleksi`;
+    if (list.length > 1 && !works) factsLine.textContent = `${list.length} judul`;
+    covers.replaceChildren(...list.slice(0, 3).map((item) => {
+      const img = document.createElement('img');
+      img.src = item.cover || '';
+      img.alt = '';
+      return img;
+    }));
+  };
+  foundLine.removeAttribute('lang');
+  foundLine.translate = true;
+  if (navigator.onLine === false) {
+    foundLine.textContent = 'Sedang offline. Infonya dicari nanti saat ada internet.';
+  } else {
+    matchTitles(titles, show, () => !open)
+      .then((found) => {
+        if (open && ![...found.values()].some(Boolean)) foundLine.textContent = 'Tidak ditemukan. Bisa dicari sendiri nanti dari menu ⋮.';
+      })
+      .catch(() => {
+        if (open) foundLine.textContent = 'AniList belum bisa dihubungi. Infonya dicari nanti.';
+      });
+  }
+
+  $('#names-backdrop').hidden = false;
+  return new Promise((resolve) => {
+    const done = (answer) => {
+      open = false;
+      $('#names-backdrop').hidden = true;
+      resolve(answer);
+    };
+    $('#names-info').onclick = () => {
+      // Choosing it means the info may be fetched, also when that was switched off before.
+      if (!onlineInfoEnabled()) setOnlineInfo(true);
+      done({ names: 'info', matches });
+    };
+    $('#names-file').onclick = () => done({ names: 'file', matches: null });
+    $('#names-cancel').onclick = () => done(null);
+  });
+}
+
+/** A yes / no question in the import sheet. */
+function confirmSheet(title, text, go) {
+  showImport({ title, text, go });
+  return new Promise((resolve) => {
+    const done = (answer) => {
+      hideImport();
+      resolve(answer);
+    };
+    $('#import-cancel').onclick = () => done(false);
+    $('#import-go').onclick = () => done(true);
+  });
 }
 
 function formatBytes(bytes) {
@@ -342,7 +455,7 @@ function askUnpack(packed, folder) {
       });
       if (answer.error === 'space') toast('Ruang HP penuh. Sebagian video tidak tersalin.', true);
       else if (answer.error) toast('Video di zip tidak bisa disalin.', true);
-      resolve((answer.items || []).map(({ uri, name, size }) => ({ uri, name, size })));
+      resolve((answer.items || []).map(({ uri, name, size }) => ({ uri, name, size, folder: packed.find((item) => item.name === name)?.folder })));
     };
   });
 }
@@ -469,7 +582,9 @@ async function renderHistory() {
   body.classList.toggle('has-history', entries.length > 0 || online);
   const { collections, single } = await groupHistory(entries).catch(() => ({ collections: [], single: entries }));
   state.collections = collections;
-  state.groupOf = new Map(collections.flatMap((group) => group.entries.map((entry) => [entry.id, group])));
+  state.groupOf = new Map(
+    collections.flatMap((group) => group.parts.flatMap((part) => part.entries.map((entry) => [entry.id, { ...part, group }]))),
+  );
   renderHero(entries);
   $('#collections').hidden = collections.length === 0;
   $('#collection-list').replaceChildren(...collections.map(collectionCard));
@@ -549,11 +664,13 @@ function renderHero(entries) {
 const localStill = (series, entries) => (series.local ? entries.find((entry) => entry.thumbnail)?.thumbnail || '' : '');
 
 /** One anime in the "Koleksi" row: its banner behind, poster and details in front. */
-function collectionCard({ series, entries }) {
+function collectionCard(group) {
+  const { series, entries } = group;
+  const known = group.parts.filter((part) => !part.series.local);
   const li = document.createElement('li');
   const card = document.createElement('button');
   card.className = 'collection-card';
-  card.dataset.series = series.id;
+  card.dataset.series = group.id;
   if (series.color) card.style.setProperty('--tint', series.color);
   const backdrop = document.createElement('div');
   backdrop.className = 'collection-backdrop';
@@ -578,22 +695,30 @@ function collectionCard({ series, entries }) {
   info.className = 'collection-info';
   const title = document.createElement('div');
   title.className = 'collection-title';
-  title.textContent = seriesTitle(series);
+  title.textContent = group.name;
   const sub = document.createElement('div');
   sub.className = 'collection-sub';
-  sub.textContent = seriesSubtitle(series);
+  sub.textContent = known.length > 1 ? known.map((part) => seriesTitle(part.series)).join('、') : seriesSubtitle(series);
   sub.hidden = !sub.textContent;
   const count = document.createElement('div');
   count.className = 'collection-sub';
   count.textContent = `${entries.length} video di HP`;
   const chip = document.createElement('span');
   chip.className = 'chip';
-  chip.textContent = seriesFacts(series);
+  chip.textContent = known.length > 1 ? `${known.length} judul` : seriesFacts(series);
   chip.hidden = !chip.textContent;
   info.append(title, sub, count, chip);
   card.append(backdrop, cover, info);
-  card.addEventListener('click', () => openSeries(series.id));
-  li.append(card);
+  card.addEventListener('click', () => openSeries(group.id));
+  const more = document.createElement('button');
+  more.className = 'icon-button collection-more';
+  more.title = 'Pilihan lain';
+  more.append(icon('ellipsisVertical'));
+  more.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openMenu(more, [['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)]]);
+  });
+  li.append(card, more);
   return li;
 }
 
@@ -603,6 +728,7 @@ let scrollBeforeSeries = 0;
 function openSeries(id) {
   scrollBeforeSeries = $('#start').scrollTop;
   state.seriesOpen = id;
+  state.partOpen = null;
   renderSeriesPage();
   $('#start').scrollTop = 0;
 }
@@ -612,58 +738,171 @@ function closeSeries() {
   $('#start').scrollTop = scrollBeforeSeries;
 }
 
+/** Removes a whole collection from the history, after asking. The video files stay. */
+async function removeGroup(group) {
+  const yes = await confirmSheet(
+    'Hapus semua dari riwayat?',
+    `${group.entries.length} video di grup ini dihapus dari riwayat, termasuk posisi tontonnya. File videonya di HP tetap ada.`,
+    'Hapus',
+  );
+  if (!yes) return;
+  for (const entry of group.entries) await removeEntry(entry.id, 'group');
+  if (state.seriesOpen === group.id) closeSeries();
+  toast(`${group.entries.length} video dihapus dari riwayat`);
+  await renderHistory();
+}
+
+/** Shows a collection by its file names, or (`info`) with its anime info again. */
+async function setNames(entries, names) {
+  for (const entry of entries) await updateEntry(entry.id, { names });
+  state.partOpen = null;
+  await renderHistory();
+}
+
+const isFinished = (entry) => Boolean(entry.duration && entry.position > entry.duration - 10);
+const isStarted = (entry) => entry.position >= 5 && !isFinished(entry);
+
+/** Episodes in their order; file names by name ("2" before "10"). */
+function inOrder(entries) {
+  const numberOf = (entry) => (entry.names === 'file' || entry.view?.plain ? 0 : entry.view?.episode ?? entry.episode ?? 1e9);
+  // File names: subfolder by subfolder, as in the folder itself.
+  const folderOf = (entry) => (entry.names === 'file' ? entry.work?.sub || '' : '');
+  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+  return [...entries].sort((a, b) => numberOf(a) - numberOf(b) || byName(folderOf(a), folderOf(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** What to watch now: the one stopped halfway, else the one after the last finished, else the first. */
+function nextEpisode(ordered) {
+  const newest = (list) => [...list].sort((a, b) => b.watchedAt - a.watchedAt)[0];
+  const started = newest(ordered.filter(isStarted));
+  const finished = newest(ordered.filter(isFinished));
+  if (started && (!finished || started.watchedAt > finished.watchedAt)) return started;
+  const after = finished ? ordered.slice(ordered.indexOf(finished) + 1).find((entry) => !isFinished(entry)) : null;
+  return after || started || ordered.find((entry) => !isFinished(entry)) || ordered[0];
+}
+
+const entryTitle = (entry) => {
+  if (entry.view?.title) return entry.view.title;
+  const episode = entry.view?.episode ?? entry.episode;
+  return entry.names === 'file' || entry.view?.plain || episode === null || episode === undefined ? videoTitle(entry) : `Episode ${episode}`;
+};
+
+/** A <div> whose pieces are separate texts (so that each is translated by itself), with " · " between. */
+function factLine(className, pieces) {
+  const line = document.createElement('div');
+  line.className = className;
+  pieces.filter(Boolean).forEach((piece, index) => {
+    if (index) line.append(' · ');
+    const span = document.createElement('span');
+    span.textContent = piece;
+    line.append(span);
+  });
+  return line;
+}
+const episodeFacts = (entry) =>
+  factLine('history-detail', [
+    entry.view?.airdate,
+    entry.duration ? `${Math.max(1, Math.round(entry.duration / 60))} menit` : '',
+    entry.subtitle ? 'Subtitle' : '',
+  ]);
+
+const SOURCES = {
+  ORIGINAL: 'Cerita asli', MANGA: 'Manga', LIGHT_NOVEL: 'Light novel', VISUAL_NOVEL: 'Visual novel',
+  VIDEO_GAME: 'Game', NOVEL: 'Novel', WEB_NOVEL: 'Web novel', DOUJINSHI: 'Doujinshi', ANIME: 'Anime',
+};
+
+function pill(iconName, text, className, action) {
+  const button = document.createElement('button');
+  button.className = className;
+  const label = document.createElement('span');
+  label.textContent = text;
+  button.append(icon(iconName), label);
+  button.addEventListener('click', action);
+  return button;
+}
+
+/** The "⋮" menu of a collection's page. */
+function seriesMenu(group, { series, entries }) {
+  const keys = [...new Set(entries.map((entry) => entry.seriesKey))];
+  const byFile = entries.every((entry) => entry.names === 'file');
+  return [
+    ['magnifyingGlass', series.local ? 'Cari info anime' : 'Bukan anime ini? Cari lagi', () => openSeriesSearch(keys, entries[0])],
+    byFile
+      ? ['film', 'Pakai info anime', () => setNames(group.entries, undefined)]
+      : ['film', 'Pakai nama file', () => setNames(group.entries, 'file')],
+    ['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)],
+  ];
+}
+
+let playButtonSeen = null;
 function renderSeriesPage() {
   const page = $('#series-page');
-  const group = state.collections?.find((g) => g.series.id === state.seriesOpen);
-  if (state.seriesOpen !== null && !group) state.seriesOpen = null;
+  playButtonSeen?.disconnect();
+  let group = state.collections?.find((g) => g.id === state.seriesOpen);
+  // Its id changes when the anime was chosen again: follow its videos.
+  if (!group && state.seriesOpen !== null) group = state.groupOf?.get(state.seriesEntry)?.group;
+  state.seriesOpen = group ? group.id : null;
+  state.seriesEntry = group ? group.entries[0].id : null;
   body.classList.toggle('series-open', Boolean(group));
   page.hidden = !group;
   if (!group) {
     page.replaceChildren();
     return;
   }
-  const { series, entries } = group;
+  // The season chosen, else the one watched last, else the first.
+  const watched = group.entries.find((entry) => isStarted(entry) || isFinished(entry));
+  const part =
+    group.parts.find((p) => p.series.id === state.partOpen) ||
+    group.parts.find((p) => watched && p.entries.includes(watched)) ||
+    group.parts[0];
+  state.partOpen = part.series.id;
+  const { series } = part;
+  const ordered = inOrder(part.entries);
+  const next = nextEpisode(ordered);
   page.style.setProperty('--tint', series.color || 'var(--accent-fill)');
+  const play = async () => {
+    await openFromHistory(next.id);
+    if (state.historyId === next.id) video.play().catch(() => {});
+  };
+  const playText = isStarted(next) || ordered.some(isFinished) ? 'Lanjutkan' : 'Mulai menonton';
 
-  const header = document.createElement('header');
-  header.className = 'series-banner';
-  const banner = pictureUrl(series.banner || series.cover) || localStill(series, entries);
-  if (banner) {
-    const img = document.createElement('img');
-    img.src = banner;
-    img.alt = '';
-    header.append(img);
-  }
+  // ---- Bar that stays on top ----
+  const bar = document.createElement('div');
+  bar.className = 'series-bar';
   const back = document.createElement('button');
   back.className = 'icon-button series-back';
   back.title = 'Kembali';
   back.append(icon('caretDown'));
   back.addEventListener('click', closeSeries);
+  const barTitle = document.createElement('div');
+  barTitle.className = 'series-bar-title';
+  barTitle.textContent = seriesTitle(series);
   const more = document.createElement('button');
   more.className = 'icon-button series-more';
   more.title = 'Pilihan lain';
   more.append(icon('ellipsisVertical'));
   more.addEventListener('click', (event) => {
     event.stopPropagation();
-    const keys = [...new Set(entries.map((entry) => entry.seriesKey))];
-    // A picked folder stays one collection; without AniList it only offers the search.
-    openMenu(more, series.local
-      ? [['magnifyingGlass', 'Cari info anime', () => openSeriesSearch(keys, entries[0])]]
-      : [
-          ['magnifyingGlass', 'Bukan anime ini? Cari lagi', () => openSeriesSearch(keys, entries[0])],
-          ['xmark', 'Keluarkan dari koleksi', async () => {
-            for (const key of keys) await chooseSeries(key, null);
-            closeSeries();
-            void renderHistory();
-          }],
-        ]);
+    openMenu(more, seriesMenu(group, part));
   });
-  header.append(back, more);
+  bar.append(back, barTitle, more);
 
+  const header = document.createElement('header');
+  header.className = 'series-banner';
+  const banner = pictureUrl(series.banner || series.cover) || ordered.find((entry) => entry.thumbnail)?.thumbnail || '';
+  if (banner) {
+    const img = document.createElement('img');
+    img.src = banner;
+    img.alt = '';
+    header.append(img);
+  }
+
+  // ---- Poster, title, facts ----
   const head = document.createElement('div');
   head.className = 'series-head';
   const cover = document.createElement('div');
   cover.className = 'series-cover';
+  cover.hidden = !series.cover;
   if (series.cover) {
     const img = document.createElement('img');
     img.src = pictureUrl(series.cover);
@@ -681,19 +920,48 @@ function renderSeriesPage() {
     sub.textContent = seriesSubtitle(series);
     names.append(sub);
   }
+  head.append(cover, names);
   const facts = document.createElement('div');
   facts.className = 'series-facts';
-  for (const fact of [seriesFacts(series), ...series.genres.slice(0, 3)]) {
+  const watchedCount = ordered.filter(isFinished).length;
+  for (const fact of [
+    series.score ? `★ ${(series.score / 10).toFixed(1)}` : '',
+    seriesFacts(series),
+    ...series.genres.slice(0, 4),
+    `Ditonton ${watchedCount}/${ordered.length}`,
+  ]) {
     if (!fact) continue;
     const chip = document.createElement('span');
     chip.className = 'chip';
     chip.textContent = fact;
     facts.append(chip);
   }
-  names.append(facts);
-  head.append(cover, names);
+  const parts = [bar, header, head];
 
-  const parts = [header, head];
+  // ---- Seasons of a folder with several titles ----
+  if (group.parts.length > 1) {
+    const seasons = document.createElement('div');
+    seasons.className = 'series-parts';
+    seasons.setAttribute('role', 'tablist');
+    for (const other of group.parts) {
+      const tab = document.createElement('button');
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(other === part));
+      tab.textContent = seriesTitle(other.series);
+      tab.addEventListener('click', () => {
+        const left = seasons.scrollLeft;
+        state.partOpen = other.series.id;
+        renderSeriesPage();
+        const row = $('#series-page .series-parts');
+        row.scrollLeft = left;
+        row.querySelector('[aria-selected="true"]').scrollIntoView({ block: 'nearest', inline: 'center' });
+      });
+      seasons.append(tab);
+    }
+    parts.push(seasons);
+  }
+  parts.push(facts);
+
   if (series.description) {
     const description = document.createElement('div');
     description.className = 'series-description';
@@ -703,20 +971,133 @@ function renderSeriesPage() {
     description.addEventListener('click', () => description.classList.toggle('open'));
     parts.push(description);
   }
-  const listTitle = document.createElement('h3');
-  listTitle.className = 'list-title';
-  listTitle.textContent = 'Episode di HP';
+
+  // ---- Play ----
   const list = document.createElement('ul');
+  const actions = document.createElement('div');
+  actions.className = 'series-actions';
+  const mainPlay = pill('play', playText, 'series-play', play);
+  actions.append(mainPlay, pill('list', 'Episode', 'series-jump', () => listTitle.scrollIntoView({ behavior: 'smooth' })));
+  parts.push(actions);
+
+  const card = document.createElement('button');
+  card.className = 'series-next';
+  const still = next.view?.picture ? pictureUrl(next.view.picture) : next.thumbnail || '';
+  const picture = document.createElement('div');
+  picture.className = 'history-picture';
+  if (still) {
+    const img = document.createElement('img');
+    img.src = still;
+    img.alt = '';
+    picture.append(img);
+  } else {
+    picture.append(icon('film'));
+  }
+  if (isStarted(next)) {
+    const progress = document.createElement('div');
+    progress.className = 'history-progress';
+    progress.style.setProperty('--done', `${Math.max(2, Math.round((next.position / next.duration) * 100))}%`);
+    picture.append(progress);
+  }
+  const words = document.createElement('div');
+  words.className = 'history-info';
+  const label = document.createElement('div');
+  label.className = 'series-next-label';
+  label.textContent = isStarted(next) ? 'Lanjutkan' : 'Tonton berikutnya';
+  const nextName = document.createElement('div');
+  nextName.className = 'episode-name';
+  nextName.textContent = entryTitle(next);
+  words.append(
+    label,
+    nextName,
+    isStarted(next) && next.duration
+      ? factLine('history-detail', [`${Math.max(1, Math.round((next.duration - next.position) / 60))} menit tersisa`])
+      : episodeFacts(next),
+  );
+  card.append(picture, words);
+  card.addEventListener('click', play);
+  parts.push(card);
+
+  // ---- Details, folded away ----
+  const { details } = series;
+  const rows = [
+    ['Genre', series.genres.join(' · ')],
+    ['Studio', details?.studio],
+    ['Sumber cerita', SOURCES[details?.source]],
+    ['Tayang', [series.start, details?.end].filter((date, i, all) => date && all.indexOf(date) === i).join(' – ')],
+    ['Durasi', details?.minutes ? `${details.minutes} menit` : ''],
+    ['Judul Inggris', series.title.english],
+  ].filter(([, value]) => value);
+  if (details && rows.length) {
+    const box = document.createElement('details');
+    box.className = 'series-details';
+    box.open = Boolean(state.detailsOpen);
+    box.addEventListener('toggle', () => {
+      state.detailsOpen = box.open;
+    });
+    const summary = document.createElement('summary');
+    const word = document.createElement('span');
+    word.textContent = 'Detail';
+    summary.append(word, icon('caretDown'));
+    const table = document.createElement('dl');
+    for (const [name, value] of rows) {
+      const dt = document.createElement('dt');
+      dt.textContent = name;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      table.append(dt, dd);
+    }
+    box.append(summary, table);
+    parts.push(box);
+  }
+
+  // ---- Episodes ----
+  const heading = (text, count) => {
+    const h3 = document.createElement('h3');
+    h3.className = 'list-title';
+    const word = document.createElement('span');
+    word.textContent = text;
+    const badge = document.createElement('span');
+    badge.className = 'series-count';
+    badge.textContent = count;
+    h3.append(word, badge);
+    return h3;
+  };
+  const listTitle = heading('Episode', ordered.length);
   list.className = 'history-list';
-  const numberOf = (entry) => entry.view?.episode ?? entry.episode ?? 1e9;
-  const byEpisode = [...entries].sort((a, b) => numberOf(a) - numberOf(b) || a.name.localeCompare(b.name));
-  list.append(...byEpisode.map((entry) => historyItem(entry, true)));
+  list.append(...ordered.map((entry) => {
+    const item = historyItem(entry, true);
+    item.classList.toggle('next', entry === next);
+    return item;
+  }));
+  parts.push(listTitle, list);
+
   const credit = document.createElement('div');
   credit.className = 'series-credit';
-  credit.textContent = entries.some((entry) => entry.view?.title) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
+  credit.textContent = part.entries.some((entry) => entry.view?.picture) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
   credit.hidden = Boolean(series.local);
-  parts.push(listTitle, list, credit);
+
+  // ---- The same play button, floating once the first one is scrolled away ----
+  const float = pill('play', playText, 'series-float', play);
+  const floatTitle = document.createElement('span');
+  floatTitle.className = 'series-float-title';
+  floatTitle.textContent = entryTitle(next);
+  float.append(floatTitle);
+  parts.push(credit, float);
   page.replaceChildren(...parts);
+
+  playButtonSeen = new IntersectionObserver(
+    (seen) => {
+      for (const { target, isIntersecting, boundingClientRect } of seen) {
+        const above = !isIntersecting && boundingClientRect.bottom < 80;
+        if (target === mainPlay) float.classList.toggle('show', above);
+        else bar.classList.toggle('solid', above);
+      }
+    },
+    { root: $('#start'), rootMargin: '-64px 0px 0px 0px' },
+  );
+  playButtonSeen.observe(mainPlay);
+  playButtonSeen.observe(title);
 }
 
 // ---- "Cari anime": choose the anime by hand ---------------------------------
@@ -778,8 +1159,12 @@ async function runSeriesSearch() {
       status.hidden = false;
       status.textContent = 'Menyimpan…';
       for (const key of searchKeys) await chooseSeries(key, media);
+      // Entries kept under their file names get their anime info again.
+      for (const entry of await listHistory()) {
+        if (entry.names && searchKeys.includes(entry.seriesKey)) await updateEntry(entry.id, { names: undefined });
+      }
       closeSeriesSearch();
-      if (state.seriesOpen !== null) state.seriesOpen = media.id;
+      if (state.seriesOpen !== null) state.partOpen = media.id;
       await renderHistory();
     });
     li.append(pick);
@@ -844,7 +1229,9 @@ function historyItem(entry, asEpisode = false) {
   name.className = 'history-name';
   // A file name is never translated (.history-name); "Episode 3" is.
   const episode = entry.view?.episode ?? entry.episode;
-  const episodeLabel = asEpisode && episode !== null && episode !== undefined;
+  const named = asEpisode && Boolean(entry.view?.title);
+  const byFile = entry.names === 'file' || entry.view?.plain;
+  const episodeLabel = named || (asEpisode && !byFile && episode !== null && episode !== undefined);
   if (episodeLabel) name.className = 'episode-name';
   const parts = [name];
   if (episodeLabel && entry.view?.title) {
@@ -853,7 +1240,7 @@ function historyItem(entry, asEpisode = false) {
     name.lang = /[\u3040-\u30ff\u4e00-\u9fff]/.test(entry.view.title) ? 'ja' : 'en';
     name.translate = false;
     name.textContent = entry.view.title;
-    name.title = `Episode ${episode}`;
+    if (episode) name.title = `Episode ${episode}`;
   } else {
     name.textContent = episodeLabel ? `Episode ${episode}` : videoTitle(entry);
   }
@@ -864,8 +1251,23 @@ function historyItem(entry, asEpisode = false) {
   where.textContent = entry.position >= 5 || finished ? `${position} · ${timeAgo(entry.watchedAt)}` : position;
   const sub = document.createElement('div');
   sub.className = 'history-detail';
-  sub.textContent = entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
-  info.append(...parts, where, sub);
+  const folder = byFile ? (entry.work?.sub || '').split('/').filter(Boolean).pop() : '';
+  if (folder && !entry.subtitle) sub.translate = false;
+  sub.textContent = folder && !entry.subtitle ? folder : entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
+  if (named && (entry.view.airdate || entry.view.synopsis)) {
+    // Like a streaming app: when it aired, what it is about; where you stopped only once started.
+    const facts = episodeFacts(entry);
+    const synopsis = document.createElement('div');
+    synopsis.className = 'episode-synopsis';
+    synopsis.lang = 'en';
+    synopsis.translate = false;
+    synopsis.textContent = entry.view.synopsis;
+    synopsis.hidden = !entry.view.synopsis;
+    where.hidden = !finished && entry.position < 5;
+    info.append(...parts, facts, where, synopsis);
+  } else {
+    info.append(...parts, where, sub);
+  }
   open.append(picture, info);
   open.addEventListener('click', () => {
     state.openedPicture = picture;
@@ -2012,7 +2414,8 @@ $('#magnet-close').addEventListener('click', closeMagnet);
 // The phone's Back button (AppActivity.askPage): close what is open, else leave the video for
 // the list. On the bare list it stays unhandled and the app goes to the book shelf.
 window.addEventListener('animeapp-back', (event) => {
-  if (importOpen()) $('#import-cancel').hidden || $('#import-cancel').click();
+  if (!$('#names-backdrop').hidden) $('#names-cancel').click();
+  else if (importOpen()) $('#import-cancel').hidden || $('#import-cancel').click();
   else if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
   else if (!$('#series-backdrop').hidden) closeSeriesSearch();
