@@ -207,9 +207,9 @@ class AppActivity : ComponentActivity() {
         webView = createLocalWebView(onHistoryChanged = ::onReaderHistoryChanged)
         webView.visibility = View.INVISIBLE
         webView.addJavascriptInterface(homeAnswers, HomeBridge.ANSWERS_JS_NAME)
-        // Export / backup files from ttsu are saved through this bridge.
         webView.addJavascriptInterface(bookEdges, BookEdges.JS_NAME)
         if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(webView, BookEdges.START_SCRIPT, ourOrigins)
+        // Export / backup files from ttsu are saved through this bridge.
         webView.addJavascriptInterface(DownloadBridge(applicationContext, appLanguage), DownloadBridge.JS_NAME)
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
@@ -755,6 +755,8 @@ class AppActivity : ComponentActivity() {
             it.visibility = View.INVISIBLE
             pages.addView(it)
             userWebView = it
+            // Backups and statistics are exported from the settings too.
+            it.addJavascriptInterface(DownloadBridge(applicationContext, appLanguage), DownloadBridge.JS_NAME)
             fitPages()
             it.loadUrl(userListUrl)
         }

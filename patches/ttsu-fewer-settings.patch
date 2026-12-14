@@ -1,0 +1,1683 @@
+diff --git a/apps/web/src/lib/components/settings/settings-backup.svelte b/apps/web/src/lib/components/settings/settings-backup.svelte
+new file mode 100644
+index 0000000..069f479
+--- /dev/null
++++ b/apps/web/src/lib/components/settings/settings-backup.svelte
+@@ -0,0 +1,156 @@
++<script lang="ts">
++  // AnimeApp: the whole shelf (books, places, statistics, goals) as one zip file, and back.
++  import { faFileArrowDown, faFileArrowUp } from '@fortawesome/free-solid-svg-icons';
++  import AnimeAppNoDial from '$lib/components/animeapp-no-dial.svelte';
++  import ProgressCard from '$lib/components/animeapp-progress-card.svelte';
++  import Ripple from '$lib/components/ripple.svelte';
++  import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
++  import { tellBooksChanged } from '$lib/data/animeapp-books-changed';
++  import { logger } from '$lib/data/logger';
++  import { getStorageHandler } from '$lib/data/storage/storage-handler-factory';
++  import { StorageDataType, StorageKey } from '$lib/data/storage/storage-types';
++  import { database } from '$lib/data/store';
++  import { inputFile } from '$lib/functions/file-dom/input-file';
++  import {
++    replicationProgress$,
++    type ReplicationProgress
++  } from '$lib/functions/replication/replication-progress';
++  import { importBackup, replicateData } from '$lib/functions/replication/replicator';
++  import { onDestroy } from 'svelte';
++  import Fa from 'svelte-fa';
++
++  let backupInput: HTMLInputElement;
++  let label = '';
++  let done = '';
++  let errorText = '';
++  let progress = 0;
++  let steps = 1;
++  let canceling = false;
++  let doneTimer = 0;
++  let cancelToken = new AbortController();
++
++  const subscription = replicationProgress$.subscribe((change: ReplicationProgress) => {
++    steps = change.maxProgress || steps;
++    progress += change.progressToAdd || 0;
++  });
++
++  onDestroy(() => {
++    subscription.unsubscribe();
++    clearTimeout(doneTimer);
++    cancelToken.abort();
++  });
++
++  async function run(text: string, doneText: string, task: () => Promise<string>) {
++    if (label) return;
++    clearTimeout(doneTimer);
++    logger.clearHistory();
++    cancelToken = new AbortController();
++    label = text;
++    done = '';
++    errorText = '';
++    progress = 0;
++    steps = 1;
++    canceling = false;
++
++    const error = await task().catch((caught) => caught?.message || String(caught));
++
++    label = '';
++    if (cancelToken.signal.aborted) return;
++    if (error) {
++      errorText = error;
++    } else {
++      done = doneText;
++      doneTimer = window.setTimeout(() => (done = ''), 1800);
++    }
++  }
++
++  function exportAll() {
++    return run('Membuat cadangan', 'Cadangan dibuat', async () => {
++      const source = getStorageHandler(window, StorageKey.BROWSER, '');
++      source.clearData(); // the shelf is another page; what was read here earlier can be old
++      const books = await source.getBookList();
++      if (!books.length) throw new Error('Belum ada buku untuk dicadangkan.');
++      return replicateData(
++        source,
++        getStorageHandler(window, StorageKey.BACKUP, '', false),
++        false,
++        books.map((book) => ({ id: book.id, title: book.title, imagePath: book.imagePath })),
++        [
++          StorageDataType.DATA,
++          StorageDataType.PROGRESS,
++          StorageDataType.STATISTICS,
++          StorageDataType.READING_GOALS,
++          StorageDataType.AUDIOBOOK,
++          StorageDataType.SUBTITLE
++        ],
++        cancelToken.signal
++      );
++    });
++  }
++
++  function importFile(file: File) {
++    return run('Memulihkan cadangan', 'Cadangan dipulihkan', async () => {
++      const target = getStorageHandler(window, StorageKey.BROWSER, '', true);
++      target.clearData();
++      const error = await importBackup(
++        getStorageHandler(window, StorageKey.BACKUP, undefined, true),
++        target,
++        file,
++        cancelToken.signal
++      );
++      database.bookmarksChanged$.next();
++      tellBooksChanged();
++      return error;
++    });
++  }
++</script>
++
++<div class="sm:col-span-2 lg:col-span-3">
++  <SettingsItemGroup title="Ekspor cadangan">
++    <p class="mb-2">Semua buku, posisi baca, dan statistik disimpan jadi satu file ZIP di folder Download/AnimeApp.</p>
++    <button
++      class="m-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black disabled:opacity-50"
++      disabled={!!label}
++      on:click={exportAll}
++    >
++      <Fa icon={faFileArrowDown} class="mr-2" />
++      Ekspor
++      <Ripple />
++    </button>
++  </SettingsItemGroup>
++  <SettingsItemGroup title="Impor cadangan">
++    <p class="mb-2">Pilih file ZIP cadangan. Buku yang sudah ada tidak dobel.</p>
++    <button
++      class="m-1 ml-0 flex items-center rounded-md border-2 border-gray-400 bg-white p-2 text-lg text-black disabled:opacity-50"
++      disabled={!!label}
++      on:click={() => backupInput.click()}
++    >
++      <Fa icon={faFileArrowUp} class="mr-2" />
++      Impor
++      <Ripple />
++    </button>
++    <input
++      hidden
++      type="file"
++      accept=".zip,application/zip"
++      use:inputFile={(files) => files[0] && importFile(files[0])}
++      bind:this={backupInput}
++    />
++  </SettingsItemGroup>
++  {#if errorText}
++    <p class="mt-2 whitespace-pre-line text-red-500">{errorText}</p>
++  {/if}
++</div>
++{#if label || done}
++  <AnimeAppNoDial />
++  <ProgressCard
++    label={done || label}
++    progress={Math.min(progress / steps, 0.97)}
++    done={!!done}
++    {canceling}
++    on:cancel={() => {
++      canceling = true;
++      cancelToken.abort();
++    }}
++  />
++{/if}
+diff --git a/apps/web/src/lib/components/settings/settings-content.svelte b/apps/web/src/lib/components/settings/settings-content.svelte
+index e7d56aa..b3c8a91 100644
+--- a/apps/web/src/lib/components/settings/settings-content.svelte
++++ b/apps/web/src/lib/components/settings/settings-content.svelte
+@@ -1,59 +1,32 @@
+ <script lang="ts">
+   import { browser } from '$app/environment';
+   import { faComputer, faPlus, faSpinner } from '@fortawesome/free-solid-svg-icons';
+-  import {
+-    TrackerAutoPause,
+-    TrackerSkipThresholdAction
+-  } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
+   import ButtonToggleGroup from '$lib/components/button-toggle-group/button-toggle-group.svelte';
+   import {
+     optionsForToggle,
+     type ToggleOption
+   } from '$lib/components/button-toggle-group/toggle-option';
+-  import MessageDialog from '$lib/components/message-dialog.svelte';
+   import Ripple from '$lib/components/ripple.svelte';
++  import SettingsBackup from '$lib/components/settings/settings-backup.svelte';
+   import SettingsCustomTheme from '$lib/components/settings/settings-custom-theme.svelte';
+   import SettingsDictionary from '$lib/components/settings/settings-dictionary.svelte';
+   import SettingsDimensionPopover from '$lib/components/settings/settings-dimension-popover.svelte';
+   import SettingsFontSelector from '$lib/components/settings/settings-font-selector.svelte';
+   import SettingsReadingGoals from '$lib/components/settings/settings-reading-goals.svelte';
+   import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
+-  import SettingsStorageSourceList from '$lib/components/settings/settings-storage-source-list.svelte';
+   import SettingsUserFontDialog from '$lib/components/settings/settings-user-font-dialog.svelte';
+   import { inputClasses } from '$lib/css-classes';
+   import { BlurMode } from '$lib/data/blur-mode';
+   import { dialogManager } from '$lib/data/dialog-manager';
+   import { LocalFont } from '$lib/data/fonts';
+   import { FuriganaStyle } from '$lib/data/furigana-style';
+-  import { ImportHTMLFixMode } from '$lib/data/import-html-fix-mode';
+-  import { logger } from '$lib/data/logger';
+-  import { MergeMode } from '$lib/data/merge-mode';
+-  import { isAppDefault } from '$lib/data/storage/storage-source-manager';
+-  import { defaultStorageSources } from '$lib/data/storage/storage-types';
+-  import { isStorageSourceAvailable } from '$lib/data/storage/storage-view';
+-  import {
+-    customThemes$,
+-    database,
+-    fontFamilyGroupOne$,
+-    fontFamilyGroupTwo$,
+-    horizontalCustomReadingPosition$,
+-    textMarginMode$,
+-    textMarginValue$,
+-    theme$,
+-    verticalCustomReadingPosition$
+-  } from '$lib/data/store';
++  import { customThemes$, fontFamilyGroupOne$, fontFamilyGroupTwo$, theme$ } from '$lib/data/store';
+   import type { TextMarginMode } from '$lib/data/text-margin-mode';
+   import { availableThemes as availableThemesMap } from '$lib/data/theme-option';
+-  import type { VerticalTextOrientation } from '$lib/data/vertical-text-orientation';
+   import { ViewMode } from '$lib/data/view-mode';
+   import type { WritingMode } from '$lib/data/writing-mode';
+   import { secondsToMinutes } from '$lib/functions/statistic-util';
+   import { dummyFn } from '$lib/functions/utils';
+-  import {
+-    ReplicationSaveBehavior,
+-    AutoReplicationType
+-  } from '$lib/functions/replication/replication-options';
+-  import { map } from 'rxjs';
+   import Fa from 'svelte-fa';
+   import { onDestroy } from 'svelte';
+   import SettingsShelf from '$lib/components/settings/settings-shelf.svelte';
+@@ -90,14 +63,10 @@
+ 
+   export let enableFontVPAL: boolean;
+ 
+-  export let verticalTextOrientation: VerticalTextOrientation;
+-
+   export let prioritizeReaderStyles: boolean;
+ 
+   export let enableTextJustification: boolean;
+ 
+-  export let enableTextWrapPretty: boolean;
+-
+   export let textMarginMode: TextMarginMode;
+ 
+   export let enableReaderWakeLock: boolean;
+@@ -114,84 +83,26 @@
+ 
+   export let firstDimensionMargin: number;
+ 
+-  export let swipeThreshold: number;
+-
+-  export let disableWheelNavigation: boolean;
+-
+-  export let autoPositionOnResize: boolean;
+-
+   export let avoidPageBreak: boolean;
+ 
+-  export let pauseTrackerOnCustomPointChange: boolean;
+-
+-  export let customReadingPointEnabled: boolean;
+-
+-  export let selectionToBookmarkEnabled: boolean;
+-
+   export let enableTapEdgeToFlip: boolean;
+ 
+   export let pageColumns: number;
+ 
+-  export let storageQuota: string;
+-
+-  export let persistentStorage: boolean;
+-
+-  export let hideExternalReadHint: boolean;
+-
+-  export let confirmClose: boolean;
+-
+   export let manualBookmark: boolean;
+ 
+   export let autoBookmark: boolean;
+ 
+-  export let autoBookmarkTime: number;
+-
+   export let activeSettings: string;
+ 
+-  export let importHTMLFixMode: string;
+-
+-  export let restrictImportFixToAnchor: boolean;
+-
+-  export let cacheStorageData: boolean;
+-
+-  export let autoReplication: string;
+-
+-  export let replicationSaveBehavior: string;
+-
+-  export let showExternalPlaceholder: boolean;
+-
+-  export let keepLocalStatisticsOnDeletion: boolean;
+-
+-  export let overwriteBookCompletion: boolean;
+-
+   export let startDayHoursForTracker: number;
+ 
+-  export let statisticsMergeMode: string;
+-
+-  export let readingGoalsMergeMode: string;
+-
+   export let statisticsEnabled: boolean;
+ 
+-  export let trackerAutoPause: string;
+-
+-  export let openTrackerOnCompletion: boolean;
+-
+-  export let addCharactersOnCompletion: boolean;
+-
+   export let trackerAutoStartTime: number;
+ 
+   export let trackerIdleTime: number;
+ 
+-  export let trackerForwardSkipThreshold: number;
+-
+-  export let trackerBackwardSkipThreshold: number;
+-
+-  export let trackerSkipThresholdAction: string;
+-
+-  export let trackerPopupDetection: boolean;
+-
+-  export let adjustStatisticsAfterIdleTime: boolean;
+-
+   $: availableThemes = (
+     browser
+       ? [...Array.from(availableThemesMap.entries()), ...Object.entries($customThemes$)]
+@@ -214,25 +125,6 @@
+ 
+   onDestroy(() => dialogManager.dialogs$.next([]));
+ 
+-  const optionsForFuriganaStyle: ToggleOption<FuriganaStyle>[] = [
+-    {
+-      id: FuriganaStyle.Hide,
+-      text: 'Sembunyi'
+-    },
+-    {
+-      id: FuriganaStyle.Partial,
+-      text: 'Samar'
+-    },
+-    {
+-      id: FuriganaStyle.Toggle,
+-      text: 'Ketuk'
+-    },
+-    {
+-      id: FuriganaStyle.Full,
+-      text: 'Sentuh'
+-    }
+-  ];
+-
+   const optionsForWritingMode: ToggleOption<WritingMode>[] = [
+     {
+       id: 'horizontal-tb',
+@@ -244,28 +136,6 @@
+     }
+   ];
+ 
+-  const optionsForVerticalTextOrientation: ToggleOption<VerticalTextOrientation>[] = [
+-    {
+-      id: 'mixed',
+-      text: 'Diputar'
+-    },
+-    {
+-      id: 'upright',
+-      text: 'Berdiri'
+-    }
+-  ];
+-
+-  const optionsForTextMarginMode: ToggleOption<TextMarginMode>[] = [
+-    {
+-      id: 'auto',
+-      text: 'Otomatis'
+-    },
+-    {
+-      id: 'manual',
+-      text: 'Manual'
+-    }
+-  ];
+-
+   const optionsForViewMode: ToggleOption<ViewMode>[] = [
+     {
+       id: ViewMode.Continuous,
+@@ -277,223 +147,74 @@
+     }
+   ];
+ 
+-  const optionsForBlurMode: ToggleOption<BlurMode>[] = [
+-    {
+-      id: BlurMode.ALL,
+-      text: 'Semua'
+-    },
+-    {
+-      id: BlurMode.AFTER_TOC,
+-      text: 'Setelah daftar isi'
+-    }
++  // One choice each for what ttsu spreads over two to four settings.
++  const optionsForFurigana: ToggleOption<string>[] = [
++    { id: 'show', text: 'Tampil' },
++    { id: FuriganaStyle.Partial, text: 'Samar' },
++    { id: FuriganaStyle.Toggle, text: 'Ketuk' },
++    { id: FuriganaStyle.Full, text: 'Sentuh' },
++    { id: FuriganaStyle.Hide, text: 'Sembunyi' }
+   ];
+-
+-  const optionsForImportHTMLFixes: ToggleOption<ImportHTMLFixMode>[] = [
+-    {
+-      id: ImportHTMLFixMode.OFF,
+-      text: 'Mati'
+-    },
+-    {
+-      id: ImportHTMLFixMode.STANDARD,
+-      text: 'Standar'
+-    },
+-    {
+-      id: ImportHTMLFixMode.EXTENDED,
+-      text: 'Lengkap'
+-    }
++  let furigana: string = hideFurigana ? furiganaStyle : 'show';
++  $: hideFurigana = furigana !== 'show';
++  $: if (furigana !== 'show') furiganaStyle = furigana as FuriganaStyle;
++
++  const optionsForBlur: ToggleOption<string>[] = [
++    { id: 'off', text: 'Mati' },
++    { id: BlurMode.AFTER_TOC, text: 'Setelah daftar isi' },
++    { id: BlurMode.ALL, text: 'Semua' }
+   ];
+-
+-  const optionsForAutoReplicationType: ToggleOption<AutoReplicationType>[] = [
+-    {
+-      id: AutoReplicationType.Off,
+-      text: 'Mati'
+-    },
+-    {
+-      id: AutoReplicationType.Up,
+-      text: 'Kirim'
+-    },
+-    {
+-      id: AutoReplicationType.Down,
+-      text: 'Ambil'
+-    },
+-    {
+-      id: AutoReplicationType.All,
+-      text: 'Semua'
+-    }
++  let blur: string = blurImage ? blurImageMode : 'off';
++  $: blurImage = blur !== 'off';
++  $: if (blur !== 'off') blurImageMode = blur;
++
++  const optionsForPageInfo: ToggleOption<string>[] = [
++    { id: 'none', text: 'Tanpa' },
++    { id: 'percent', text: 'Persen' },
++    { id: 'book', text: 'Persen dan karakter' },
++    { id: 'chapter', text: 'Ditambah bab' }
+   ];
+-
+-  const optionsForReplicationSaveBehavior: ToggleOption<ReplicationSaveBehavior>[] = [
+-    {
+-      id: ReplicationSaveBehavior.NewOnly,
+-      text: 'Hanya yang baru'
+-    },
+-    {
+-      id: ReplicationSaveBehavior.Overwrite,
+-      text: 'Timpa'
+-    }
+-  ];
+-
+-  const optionsForTrackerAutoPause: ToggleOption<TrackerAutoPause>[] = [
+-    {
+-      id: TrackerAutoPause.OFF,
+-      text: 'Mati'
+-    },
+-    {
+-      id: TrackerAutoPause.MODERATE,
+-      text: 'Sedang'
+-    },
+-    {
+-      id: TrackerAutoPause.STRICT,
+-      text: 'Ketat'
+-    }
+-  ];
+-
+-  const optionsForTrackerSkipThresholdAction: ToggleOption<TrackerSkipThresholdAction>[] = [
+-    {
+-      id: TrackerSkipThresholdAction.IGNORE,
+-      text: 'Abaikan'
+-    },
+-    {
+-      id: TrackerSkipThresholdAction.PAUSE,
+-      text: 'Jeda pencatat'
+-    }
+-  ];
+-
+-  const optionsForMergeMode: ToggleOption<MergeMode>[] = [
+-    {
+-      id: MergeMode.MERGE,
+-      text: 'Gabung'
+-    },
+-    {
+-      id: MergeMode.REPLACE,
+-      text: 'Ganti'
+-    }
+-  ];
+-
+-  const storageSources$ = database.storageSourcesChanged$.pipe(
+-    map((storageSources) => [
+-      ...defaultStorageSources
+-        .filter((defaultStorageSource) =>
+-          isStorageSourceAvailable(defaultStorageSource.type, defaultStorageSource.name, window)
+-        )
+-        .map((defaultStorageSource) => ({
+-          name: defaultStorageSource.name,
+-          type: defaultStorageSource.type,
+-          storedInManager: false,
+-          encryptionDisabled: false,
+-          data: new ArrayBuffer(0),
+-          lastSourceModified: 0
+-        })),
+-      ...storageSources.filter((storageSource) => !isAppDefault(storageSource.name))
+-    ])
+-  );
++  let pageInfo = 'none';
++  if (showFooterChapterCharacterCounter || showFooterChapterPercentage) pageInfo = 'chapter';
++  else if (showCharacterCounter) pageInfo = 'book';
++  else if (showPercentage) pageInfo = 'percent';
++  $: showPercentage = pageInfo !== 'none';
++  $: showCharacterCounter = pageInfo === 'book' || pageInfo === 'chapter';
++  $: showFooterChapterCharacterCounter = pageInfo === 'chapter';
++  $: showFooterChapterPercentage = pageInfo === 'chapter';
++
++  let tightText = enableFontKerning || enableFontVPAL;
++  $: enableFontKerning = tightText;
++  $: enableFontVPAL = tightText;
++
++  // On: the place is saved while reading and on leaving. Off: only when the reader asks.
++  let bookmarkByItself = autoBookmark;
++  $: autoBookmark = bookmarkByItself;
++  $: manualBookmark = !bookmarkByItself;
++
++  // 0: the book's own distance between paragraphs.
++  $: textMarginMode = textMarginValue > 0 ? 'manual' : 'auto';
+ 
+   let showSpinner = false;
+-  let furiganaStyleTooltip = '';
+-  let importHTMLFixModeTooltip = '';
+-  let autoReplicationTypeTooltip = '';
+-  let trackerAutoPauseTooltip = '';
+-
+-  $: if ($textMarginMode$ === 'auto') {
+-    $textMarginValue$ = 0;
+-  }
+-
+-  $: verticalTextOrientationTooltip =
+-    verticalTextOrientation === 'mixed'
+-      ? 'Huruf latin diputar 90° searah jarum jam'
+-      : 'Huruf latin berdiri tegak seperti huruf Jepang';
+-  $: autoBookmarkTooltip = `Penanda dipasang sendiri setelah ${autoBookmarkTime} detik tanpa menggulir atau ganti halaman`;
+   $: wakeLockSupported = browser && 'wakeLock' in navigator;
+   $: verticalMode = writingMode === 'vertical-rl';
+   $: fontCacheSupported = browser && 'caches' in window;
+-  $: switch (furiganaStyle) {
+-    case FuriganaStyle.Hide:
+-      furiganaStyleTooltip = 'Selalu disembunyikan';
+-      break;
+-    case FuriganaStyle.Toggle:
+-      furiganaStyleTooltip = 'Tersembunyi, ketuk untuk menampilkan';
+-      break;
+-    case FuriganaStyle.Full:
+-      furiganaStyleTooltip = 'Tersembunyi, tampil saat disentuh atau diketuk';
+-      break;
+-    default:
+-      furiganaStyleTooltip = 'Furigana tampil samar (abu-abu)';
+-      break;
+-  }
++  $: bookmarkTooltip = bookmarkByItself
++    ? 'Posisi baca disimpan sendiri, juga saat keluar dari buku'
++    : 'Posisi baca hanya disimpan kalau kamu menandainya sendiri';
++  $: furiganaTooltip = {
++    show: 'Furigana selalu tampil',
++    [FuriganaStyle.Hide]: 'Selalu disembunyikan',
++    [FuriganaStyle.Partial]: 'Furigana tampil samar (abu-abu)',
++    [FuriganaStyle.Toggle]: 'Tersembunyi, ketuk untuk menampilkan',
++    [FuriganaStyle.Full]: 'Tersembunyi, tampil saat disentuh atau diketuk'
++  }[furigana];
+   $: avoidPageBreakTooltip = avoidPageBreak
+     ? 'Kata/kalimat tidak terpotong ke halaman berikutnya'
+     : 'Kata/kalimat boleh terpotong ke halaman berikutnya';
+-  $: persistentStorageTooltip = persistentStorage
+-    ? 'Data buku disimpan permanen dengan batas ruang lebih besar'
+-    : 'Data buku disimpan sementara dengan batas ruang lebih kecil';
+-  $: switch (importHTMLFixMode) {
+-    case ImportHTMLFixMode.OFF:
+-      importHTMLFixModeTooltip = 'EPUB diimpor apa adanya';
+-      break;
+-    case ImportHTMLFixMode.EXTENDED:
+-      importHTMLFixModeTooltip =
+-        'Perbaikan standar ditambah membersihkan karakter aneh';
+-      break;
+-    default:
+-      importHTMLFixModeTooltip =
+-        'Memperbaiki kesalahan umum pada file EPUB';
+-      break;
+-  }
+-  $: cacheStorageDataTooltip = cacheStorageData
+-    ? 'Storage data is cached. Saves network traffic/latency but requires to reload current/open a new tab to retrieve data changes'
+-    : 'Storage data is refetched on every action. May consume more network traffic/latency but ensures current data';
+-  $: replicationSaveBehaviorTooltip =
+-    replicationSaveBehavior === ReplicationSaveBehavior.Overwrite
+-      ? 'Data di tujuan selalu ditimpa'
+-      : 'Data hanya ditulis jika di tujuan belum ada atau lebih lama';
+-  $: switch (autoReplication) {
+-    case AutoReplicationType.Up:
+-      autoReplicationTypeTooltip =
+-        'Data dikirim ke tujuan sinkron tiap menit saat membaca';
+-      break;
+-    case AutoReplicationType.Down:
+-      autoReplicationTypeTooltip = 'Data diambil dari tujuan sinkron saat membuka buku';
+-      break;
+-    case AutoReplicationType.All:
+-      autoReplicationTypeTooltip = 'Data dikirim dan diambil';
+-      break;
+-    default:
+-      autoReplicationTypeTooltip = 'Tidak ada sinkron otomatis';
+-      break;
+-  }
+-  $: showExternalPlaceholderToolTip = showExternalPlaceholder
+-    ? 'Placeholder data for external books is shown in the browser source manager'
+-    : 'Placeholder data for external books is hidden';
+-
+   $: startOfDayHours = `${`${startDayHoursForTracker}`.padStart(2, '0')}:00`;
+ 
+   $: trackerIdleTimeInMin = secondsToMinutes(trackerIdleTime);
+-
+-  $: switch (trackerAutoPause) {
+-    case TrackerAutoPause.OFF:
+-      trackerAutoPauseTooltip = 'Pencatat hanya berhenti sendiri pada kejadian tertentu';
+-      break;
+-    case TrackerAutoPause.STRICT:
+-      trackerAutoPauseTooltip =
+-        'Pencatat berhenti sendiri juga saat kamus dibuka';
+-      break;
+-    default:
+-      trackerAutoPauseTooltip =
+-        'Pencatat berhenti sendiri saat kamu meninggalkan buku';
+-      break;
+-  }
+-
+-  $: if ((activeSettings === 'Data' || activeSettings === 'Statistics') && !$storageSources$) {
+-    database
+-      .getStorageSources()
+-      .then((storageSources) => {
+-        database.storageSourcesChanged$.next(storageSources);
+-      })
+-      .catch((error) => {
+-        logger.error(`Failed to retrieve storage sources: ${error.message}`);
+-        database.storageSourcesChanged$.next([]);
+-      });
+-  }
+ </script>
+ 
+ <div class="grid grid-cols-1 items-center sm:grid-cols-2 sm:gap-6 lg:md:gap-8 lg:grid-cols-3">
+@@ -670,24 +391,22 @@
+         }}
+       />
+     </SettingsItemGroup>
+-    {#if textMarginMode === 'manual'}
+-      <SettingsItemGroup title="Jarak antarparagraf" tooltip="Jarak kosong di antara paragraf">
+-        <input
+-          type="number"
+-          class={inputClasses}
+-          step=".5"
+-          min="0"
+-          bind:value={textMarginValue}
+-          on:blur={() => {
+-            const newValue = Number.parseFloat(`${textMarginValue ?? 0}`);
++    <SettingsItemGroup title="Jarak antarparagraf" tooltip="0 = ikut jarak dari bukunya">
++      <input
++        type="number"
++        class={inputClasses}
++        step=".5"
++        min="0"
++        bind:value={textMarginValue}
++        on:blur={() => {
++          const newValue = Number.parseFloat(`${textMarginValue ?? 0}`);
+ 
+-            if (isNaN(newValue) || newValue < 1) {
+-              textMarginValue = 0;
+-            }
+-          }}
+-        />
+-      </SettingsItemGroup>
+-    {/if}
++          if (isNaN(newValue) || newValue < 1) {
++            textMarginValue = 0;
++          }
++        }}
++      />
++    </SettingsItemGroup>
+     <SettingsItemGroup
+       title={verticalMode ? 'Reader Left/right margin' : 'Reader Top/bottom margin'}
+     >
+@@ -719,60 +438,15 @@
+         bind:value={secondDimensionMaxValue}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Kepekaan geser"
+-      tooltip={'Distance which you need to swipe in order trigger a navigation'}
+-    >
+-      <input
+-        type="number"
+-        step="1"
+-        min="10"
+-        class={inputClasses}
+-        bind:value={swipeThreshold}
+-        on:blur={() => {
+-          if (swipeThreshold < 10 || typeof swipeThreshold !== 'number') {
+-            swipeThreshold = 10;
+-          }
+-        }}
+-      />
+-    </SettingsItemGroup>
+-    {#if autoBookmark}
+-      <SettingsItemGroup title="Jeda penanda otomatis" tooltip={'Berapa detik diam sebelum penanda dipasang otomatis'}>
+-        <input
+-          type="number"
+-          step="1"
+-          min="1"
+-          class={inputClasses}
+-          bind:value={autoBookmarkTime}
+-          on:blur={() => {
+-            if (autoBookmarkTime < 1 || typeof autoBookmarkTime !== 'number') {
+-              autoBookmarkTime = 3;
+-            }
+-          }}
+-        />
+-      </SettingsItemGroup>
+-    {/if}
+     <SettingsItemGroup title="Arah tulisan">
+       <ButtonToggleGroup options={optionsForWritingMode} bind:selectedOptionId={writingMode} />
+     </SettingsItemGroup>
+     {#if verticalMode}
+       <SettingsItemGroup
+-        title="Rapatkan jarak huruf"
+-        tooltip={'Can lead to better visual balance for vertical spacing of text if font and browser supports it'}
++        title="Rapatkan huruf dan tanda baca"
++        tooltip="Jarak tulisan tegak terlihat lebih rapat, kalau hurufnya mendukung"
+       >
+-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontKerning} />
+-      </SettingsItemGroup>
+-      <SettingsItemGroup
+-        title="Rapatkan tanda baca"
+-        tooltip={'Can lead to more natural spacing for vertically laid-out text if font and browser supports it'}
+-      >
+-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontVPAL} />
+-      </SettingsItemGroup>
+-      <SettingsItemGroup title="Posisi huruf latin" tooltip={verticalTextOrientationTooltip}>
+-        <ButtonToggleGroup
+-          options={optionsForVerticalTextOrientation}
+-          bind:selectedOptionId={verticalTextOrientation}
+-        />
++        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={tightText} />
+       </SettingsItemGroup>
+     {/if}
+     <SettingsItemGroup
+@@ -793,21 +467,6 @@
+         bind:selectedOptionId={enableTextJustification}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Potong baris lebih rapi"
+-      tooltip={'When enabled the reader adds the pretty text wrap style to supported browsers'}
+-    >
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableTextWrapPretty} />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Atur jarak paragraf"
+-      tooltip={'When set to manual it allows to specify a margin value which should be applied to paragraphs'}
+-    >
+-      <ButtonToggleGroup
+-        options={optionsForTextMarginMode}
+-        bind:selectedOptionId={textMarginMode}
+-      />
+-    </SettingsItemGroup>
+     {#if wakeLockSupported}
+       <SettingsItemGroup
+         title="Layar tetap menyala"
+@@ -819,123 +478,22 @@
+         />
+       </SettingsItemGroup>
+     {/if}
+-    <SettingsItemGroup title="Tampilkan jumlah karakter">
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={showCharacterCounter} />
++    <SettingsItemGroup title="Info di bawah halaman" tooltip="Jumlah karakter dan persen yang sudah dibaca">
++      <ButtonToggleGroup options={optionsForPageInfo} bind:selectedOptionId={pageInfo} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Tampilkan persen">
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={showPercentage} />
++    <SettingsItemGroup title="Penanda otomatis" tooltip={bookmarkTooltip}>
++      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={bookmarkByItself} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Karakter bab di bawah">
+-      <ButtonToggleGroup
+-        options={optionsForToggle}
+-        bind:selectedOptionId={showFooterChapterCharacterCounter}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Persen bab di bawah">
+-      <ButtonToggleGroup
+-        options={optionsForToggle}
+-        bind:selectedOptionId={showFooterChapterPercentage}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Matikan gulir mouse">
+-      <ButtonToggleGroup
+-        options={optionsForToggle}
+-        bind:selectedOptionId={disableWheelNavigation}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Tanya sebelum menutup buku"
+-      tooltip={`When enabled asks for confirmation on closing/reloading a reader tab and unsaved changes were detected`}
+-    >
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={confirmClose} />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Penanda manual"
+-      tooltip={'If enabled current position will not be bookmarked when leaving the reader via menu elements'}
+-    >
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={manualBookmark} />
++    <SettingsItemGroup title="Samarkan gambar" tooltip="Gambar tampil jelas setelah diketuk">
++      <ButtonToggleGroup options={optionsForBlur} bind:selectedOptionId={blur} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Penanda otomatis" tooltip={autoBookmarkTooltip}>
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={autoBookmark} />
++    <SettingsItemGroup title="Furigana" tooltip={furiganaTooltip}>
++      <ButtonToggleGroup options={optionsForFurigana} bind:selectedOptionId={furigana} />
+     </SettingsItemGroup>
+-    <SettingsItemGroup title="Samarkan gambar">
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={blurImage} />
+-    </SettingsItemGroup>
+-    {#if blurImage}
+-      <SettingsItemGroup
+-        title="Gambar yang disamarkan"
+-        tooltip="Semua gambar, atau hanya gambar setelah daftar isi"
+-      >
+-        <ButtonToggleGroup options={optionsForBlurMode} bind:selectedOptionId={blurImageMode} />
+-      </SettingsItemGroup>
+-    {/if}
+-    <SettingsItemGroup title="Sembunyikan furigana">
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={hideFurigana} />
+-    </SettingsItemGroup>
+-    {#if hideFurigana}
+-      <SettingsItemGroup title="Cara menyembunyikan furigana" tooltip={furiganaStyleTooltip}>
+-        <ButtonToggleGroup
+-          options={optionsForFuriganaStyle}
+-          bind:selectedOptionId={furiganaStyle}
+-        />
+-      </SettingsItemGroup>
+-    {/if}
+-    {#if statisticsEnabled}
+-      <SettingsItemGroup
+-        title="Titik baca menjeda pencatat"
+-        tooltip={'When enabled the tracker will auto pause and unpause while setting a custom reading point'}
+-      >
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={pauseTrackerOnCustomPointChange}
+-        />
+-      </SettingsItemGroup>
+-    {/if}
+-    {#if viewMode === ViewMode.Continuous}
+-      <SettingsItemGroup
+-        title="Titik baca sendiri"
+-        tooltip={'Allows to set a persistent custom point in the reader from which the current progress and bookmark is calculated when enabled'}
+-      >
+-        <div class="flex items-center">
+-          <ButtonToggleGroup
+-            options={optionsForToggle}
+-            bind:selectedOptionId={customReadingPointEnabled}
+-          />
+-          {#if customReadingPointEnabled}
+-            <div
+-              tabindex="0"
+-              role="button"
+-              class="ml-4 hover:underline"
+-              on:click={() => {
+-                verticalCustomReadingPosition$.next(100);
+-                horizontalCustomReadingPosition$.next(0);
+-              }}
+-              on:keyup={dummyFn}
+-            >
+-              Hapus titik baca
+-            </div>
+-          {/if}
+-        </div>
+-      </SettingsItemGroup>
+-      <SettingsItemGroup title="Jaga posisi saat layar berubah">
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={autoPositionOnResize}
+-        />
+-      </SettingsItemGroup>
+-    {:else}
++    {#if viewMode === ViewMode.Paginated}
+       <SettingsItemGroup title="Jangan potong kalimat antarhalaman" tooltip={avoidPageBreakTooltip}>
+         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={avoidPageBreak} />
+       </SettingsItemGroup>
+-      <SettingsItemGroup
+-        title="Tandai dari teks pilihan"
+-        tooltip={'When enabled bookmarks will be placed to a near paragraph of current/previous selected text instead of page start'}
+-      >
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={selectionToBookmarkEnabled}
+-        />
+-      </SettingsItemGroup>
+       <SettingsItemGroup
+         title="Ketuk tepi untuk ganti halaman"
+         tooltip="Ketuk tepi kiri/kanan layar untuk pindah halaman"
+@@ -951,104 +509,13 @@
+   {:else if activeSettings === 'Dictionary'}
+     <SettingsDictionary />
+   {:else if activeSettings === 'Data'}
+-    <SettingsItemGroup title="Simpan data permanen" tooltip={persistentStorageTooltip}>
+-      <div class="flex items-center">
+-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={persistentStorage} />
+-        {#if storageQuota}
+-          <div class="ml-4">{storageQuota}</div>
+-        {/if}
+-      </div>
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Sembunyikan info sumber"
+-      tooltip="Tidak menampilkan peringatan saat membuka buku dari sumber luar"
+-    >
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={hideExternalReadHint} />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Perbaikan EPUB saat impor" tooltip={importHTMLFixModeTooltip}>
+-      <ButtonToggleGroup
+-        options={optionsForImportHTMLFixes}
+-        bind:selectedOptionId={importHTMLFixMode}
+-      />
+-    </SettingsItemGroup>
+-    {#if importHTMLFixMode !== ImportHTMLFixMode.OFF}
+-      <SettingsItemGroup
+-        title="Hanya untuk tautan"
+-        tooltip="Perbaikan hanya diterapkan pada tautan"
+-      >
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={restrictImportFixToAnchor}
+-        />
+-      </SettingsItemGroup>
+-    {/if}
+-    <SettingsItemGroup title="Simpan sementara (cache)" tooltip={cacheStorageDataTooltip}>
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={cacheStorageData} />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Sinkron otomatis" tooltip={autoReplicationTypeTooltip}>
+-      <ButtonToggleGroup
+-        options={optionsForAutoReplicationType}
+-        bind:selectedOptionId={autoReplication}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Saat sinkron" tooltip={replicationSaveBehaviorTooltip}>
+-      <ButtonToggleGroup
+-        options={optionsForReplicationSaveBehavior}
+-        bind:selectedOptionId={replicationSaveBehavior}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup title="Tampilkan buku dari sumber luar" tooltip={showExternalPlaceholderToolTip}>
+-      <ButtonToggleGroup
+-        options={optionsForToggle}
+-        bind:selectedOptionId={showExternalPlaceholder}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsStorageSourceList storageSources={$storageSources$} />
++    <SettingsBackup />
+   {:else}
+     <SettingsItemGroup
+-      title="Simpan data saat buku dihapus"
+-      tooltip={'Determines if local statistics will be deleted or not when removing a local book copy'}
+-    >
+-      <div class="flex items-center">
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={keepLocalStatisticsOnDeletion}
+-        />
+-        <div
+-          tabindex="0"
+-          role="button"
+-          class="ml-4 hover:underline"
+-          on:click={() => {
+-            showSpinner = true;
+-            database
+-              .clearZombieStatistics()
+-              .catch(({ message }) =>
+-                dialogManager.dialogs$.next([
+-                  {
+-                    component: MessageDialog,
+-                    props: {
+-                      title: 'Error',
+-                      message: `Error clearing Zombie Statistics: ${message}`
+-                    }
+-                  }
+-                ])
+-              )
+-              .finally(() => (showSpinner = false));
+-          }}
+-          on:keyup={() => {}}
+-        >
+-          Bersihkan statistik buku terhapus
+-        </div>
+-      </div>
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Timpa status selesai baca"
+-      tooltip={`Determines if only the first Book Completion will be tracked or if it always updates to the latest one`}
++      title="Catat statistik"
++      tooltip="Menampilkan tombol pencatat di kiri bawah buku untuk mulai mencatat waktu baca"
+     >
+-      <ButtonToggleGroup
+-        options={optionsForToggle}
+-        bind:selectedOptionId={overwriteBookCompletion}
+-      />
++      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={statisticsEnabled} />
+     </SettingsItemGroup>
+     <SettingsItemGroup
+       title={`Start Day Hours: ${startOfDayHours}`}
+@@ -1063,52 +530,7 @@
+         bind:value={startDayHoursForTracker}
+       />
+     </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Gabung statistik"
+-      tooltip={`Determines if statistics will be merged entry by entry or replaced completely on a sync`}
+-    >
+-      <ButtonToggleGroup
+-        options={optionsForMergeMode}
+-        bind:selectedOptionId={statisticsMergeMode}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Gabung target baca"
+-      tooltip={`Determines if reading goals will be merged entry by entry or replaced completely on a sync`}
+-    >
+-      <ButtonToggleGroup
+-        options={optionsForMergeMode}
+-        bind:selectedOptionId={readingGoalsMergeMode}
+-      />
+-    </SettingsItemGroup>
+-    <SettingsItemGroup
+-      title="Catat statistik"
+-      tooltip="Menampilkan tombol pencatat di kiri bawah buku untuk mulai mencatat waktu baca"
+-    >
+-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={statisticsEnabled} />
+-    </SettingsItemGroup>
+     {#if statisticsEnabled}
+-      <SettingsItemGroup title="Jeda otomatis pencatat" tooltip={trackerAutoPauseTooltip}>
+-        <ButtonToggleGroup
+-          options={optionsForTrackerAutoPause}
+-          bind:selectedOptionId={trackerAutoPause}
+-        />
+-      </SettingsItemGroup>
+-      <SettingsItemGroup title="Buka pencatat saat buku selesai">
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={openTrackerOnCompletion}
+-        />
+-      </SettingsItemGroup>
+-      <SettingsItemGroup
+-        title="Perbarui saat selesai"
+-        tooltip={`Determines if the missing amount of characters between the current position and the book total will be added to the statistics or not`}
+-      >
+-        <ButtonToggleGroup
+-          options={optionsForToggle}
+-          bind:selectedOptionId={addCharactersOnCompletion}
+-        />
+-      </SettingsItemGroup>
+       <SettingsItemGroup
+         title="Mulai pencatat otomatis (detik)"
+         tooltip={'Time in seconds without a change to the character count after which the tracker will initially auto start (0 = disabled, higher value recommended to avoid racing conditions)'}
+@@ -1149,82 +571,7 @@
+           }}
+         />
+       </SettingsItemGroup>
+-      <SettingsItemGroup
+-        title="Batas lompat maju"
+-        tooltip={'Amount of positive characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+-      >
+-        <input
+-          type="number"
+-          class={inputClasses}
+-          step="1"
+-          min="0"
+-          bind:value={trackerForwardSkipThreshold}
+-          on:blur={() => {
+-            if (trackerForwardSkipThreshold === 0) {
+-              trackerForwardSkipThreshold = 0;
+-            } else if (!trackerForwardSkipThreshold || trackerForwardSkipThreshold < 0) {
+-              trackerForwardSkipThreshold = 2700;
+-            }
+-          }}
+-        />
+-      </SettingsItemGroup>
+-      <SettingsItemGroup
+-        title="Batas lompat mundur"
+-        tooltip={'Amount of negative characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+-      >
+-        <input
+-          type="number"
+-          class={inputClasses}
+-          step="1"
+-          bind:value={trackerBackwardSkipThreshold}
+-          on:blur={() => {
+-            if (trackerBackwardSkipThreshold < 0) {
+-              trackerBackwardSkipThreshold = Math.abs(trackerBackwardSkipThreshold);
+-            } else if (trackerBackwardSkipThreshold === 0) {
+-              trackerBackwardSkipThreshold = 0;
+-            } else if (!trackerBackwardSkipThreshold) {
+-              trackerBackwardSkipThreshold = 2700;
+-            }
+-          }}
+-        />
+-      </SettingsItemGroup>
+-      {#if trackerForwardSkipThreshold || trackerBackwardSkipThreshold}
+-        <SettingsItemGroup
+-          title="Jika melewati batas"
+-          tooltip={`Determines what action will be executed in case a skip threshold was triggered`}
+-        >
+-          <ButtonToggleGroup
+-            options={optionsForTrackerSkipThresholdAction}
+-            bind:selectedOptionId={trackerSkipThresholdAction}
+-          />
+-        </SettingsItemGroup>
+-      {/if}
+-      {#if trackerAutoPause !== TrackerAutoPause.OFF}
+-        <SettingsItemGroup
+-          title="Kenali saat buka kamus"
+-          tooltip={`If enabled auto pause is skipped if open yomitan/jpdb-browser-reader was detected - yomitan requires disabled 'Secure Container' settings`}
+-        >
+-          <ButtonToggleGroup
+-            options={optionsForToggle}
+-            bind:selectedOptionId={trackerPopupDetection}
+-          />
+-        </SettingsItemGroup>
+-      {/if}
+-      {#if trackerIdleTime > 0}
+-        <SettingsItemGroup
+-          title="Batalkan statistik saat diam"
+-          tooltip={`If enabled attempts to rollback statistics by subtracting the idled time value back from the session`}
+-        >
+-          <ButtonToggleGroup
+-            options={optionsForToggle}
+-            bind:selectedOptionId={adjustStatisticsAfterIdleTime}
+-          />
+-        </SettingsItemGroup>
+-      {/if}
+-      <SettingsReadingGoals
+-        storageSources={$storageSources$}
+-        on:spinner={({ detail }) => (showSpinner = detail)}
+-      />
++      <SettingsReadingGoals on:spinner={({ detail }) => (showSpinner = detail)} />
+     {/if}
+   {/if}
+   {#if showSpinner}
+diff --git a/apps/web/src/lib/components/settings/settings-header.svelte b/apps/web/src/lib/components/settings/settings-header.svelte
+index 0ca40ac..0b64b61 100644
+--- a/apps/web/src/lib/components/settings/settings-header.svelte
++++ b/apps/web/src/lib/components/settings/settings-header.svelte
+@@ -2,7 +2,7 @@
+   // AnimeApp: tab names in Indonesian (the English label stays the tab id, used in ?tab=).
+   const tabNames: Record<string, string> = {
+     Reader: 'Membaca',
+-    Data: 'Data',
++    Data: 'Cadangan',
+     Statistics: 'Statistik',
+     Dictionary: 'Kamus'
+   };
+diff --git a/apps/web/src/lib/components/settings/settings-reading-goals.svelte b/apps/web/src/lib/components/settings/settings-reading-goals.svelte
+index 66a0a87..762e41f 100644
+--- a/apps/web/src/lib/components/settings/settings-reading-goals.svelte
++++ b/apps/web/src/lib/components/settings/settings-reading-goals.svelte
+@@ -1,50 +1,19 @@
+ <script lang="ts">
+-  import {
+-    faCancel,
+-    faChevronLeft,
+-    faChevronRight,
+-    faEdit,
+-    faRotate,
+-    faSave,
+-    faTrash
+-  } from '@fortawesome/free-solid-svg-icons';
++  import { faCancel, faChevronLeft, faChevronRight, faEdit, faSave, faTrash } from '@fortawesome/free-solid-svg-icons';
+   import { ReadingGoalFrequency } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
+   import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+   import MessageDialog from '$lib/components/message-dialog.svelte';
+   import SettingsReadingGoalsMerge from '$lib/components/settings/settings-reading-goals-merge.svelte';
+-  import SettingsSyncDialog from '$lib/components/settings/settings-sync-dialog.svelte';
+   import { buttonClasses } from '$lib/css-classes';
+-  import type {
+-    BooksDbReadingGoal,
+-    BooksDbStorageSource
+-  } from '$lib/data/database/books-db/versions/books-db';
+-  import { dialogManager, type SyncSelection } from '$lib/data/dialog-manager';
+-  import {
+-    getCurrentReadingGoal,
+-    getDateRangeLabel,
+-    type ReadingGoal,
+-    type ReadingGoalSaveResult
+-  } from '$lib/data/reading-goal';
+-  import { getStorageHandler } from '$lib/data/storage/storage-handler-factory';
+-  import { StorageDataType, StorageKey } from '$lib/data/storage/storage-types';
+-  import {
+-    cacheStorageData$,
+-    database,
+-    isOnline$,
+-    readingGoal$,
+-    readingGoalsMergeMode$,
+-    replicationSaveBehavior$,
+-    startDayHoursForTracker$,
+-    statisticsMergeMode$
+-  } from '$lib/data/store';
+-  import { replicateData } from '$lib/functions/replication/replicator';
+-  import { isOnlineSourceAvailable, pluralize } from '$lib/functions/utils';
++  import type { BooksDbReadingGoal } from '$lib/data/database/books-db/versions/books-db';
++  import { dialogManager } from '$lib/data/dialog-manager';
++  import { getCurrentReadingGoal, getDateRangeLabel, type ReadingGoal, type ReadingGoalSaveResult } from '$lib/data/reading-goal';
++  import { database, readingGoal$, startDayHoursForTracker$ } from '$lib/data/store';
++  import { pluralize } from '$lib/functions/utils';
+   import { getDateKey, secondsToMinutes } from '$lib/functions/statistic-util';
+   import { createEventDispatcher, onMount, tick } from 'svelte';
+   import Fa from 'svelte-fa';
+ 
+-  export let storageSources: BooksDbStorageSource[] = [];
+-
+   const dispatch = createEventDispatcher<{
+     spinner: boolean;
+   }>();
+@@ -71,10 +40,6 @@
+   let historyIndex = 0;
+   const itemsPerPage = 1;
+ 
+-  $: availableSources = storageSources.filter((source) =>
+-    isOnlineSourceAvailable($isOnline$, source.type)
+-  );
+-
+   $: saveDisabled = !!((currentTimeGoal || currentCharacterGoal) && !currentReadingGoalStartDate);
+ 
+   $: currentTimeGoalInMin = secondsToMinutes(currentTimeGoal);
+@@ -204,74 +169,6 @@
+     }
+   }
+ 
+-  async function syncReadingGoals() {
+-    const [source, target] = await new Promise<SyncSelection[]>((resolver) => {
+-      dialogManager.dialogs$.next([
+-        {
+-          component: SettingsSyncDialog,
+-          props: {
+-            settingsSyncHeader: 'Sync Reading Goals',
+-            storageSources: availableSources,
+-            resolver
+-          },
+-          disableCloseOnClick: true
+-        }
+-      ]);
+-    });
+-
+-    if (!source || !target) {
+-      return;
+-    }
+-
+-    dispatch('spinner', true);
+-
+-    try {
+-      const error = await replicateData(
+-        getStorageHandler(
+-          window,
+-          source.type,
+-          source.id,
+-          target.type === StorageKey.BROWSER,
+-          $cacheStorageData$,
+-          $replicationSaveBehavior$,
+-          $statisticsMergeMode$,
+-          $readingGoalsMergeMode$
+-        ),
+-        getStorageHandler(
+-          window,
+-          target.type,
+-          target.id,
+-          target.type === StorageKey.BROWSER,
+-          $cacheStorageData$,
+-          $replicationSaveBehavior$,
+-          $statisticsMergeMode$,
+-          $readingGoalsMergeMode$
+-        ),
+-        false,
+-        [],
+-        [StorageDataType.READING_GOALS]
+-      );
+-
+-      if (error) {
+-        throw new Error(error);
+-      }
+-
+-      await updateReadingGoalsData();
+-    } catch ({ message }: any) {
+-      dialogManager.dialogs$.next([
+-        {
+-          component: MessageDialog,
+-          props: {
+-            title: 'Error',
+-            message: `Error syncing Reading Goals: ${message}`
+-          }
+-        }
+-      ]);
+-    } finally {
+-      dispatch('spinner', false);
+-    }
+-  }
+-
+   async function deleteReadingGoals(readingGoalToDelete?: ReadingGoal, dateRangeLabel?: string) {
+     let dialogMessage = '';
+ 
+@@ -402,12 +299,6 @@
+         </div>
+       </button>
+     {:else}
+-      <button class={buttonClasses} on:click={syncReadingGoals}>
+-        <div class="flex items-center justify-center hover:opacity-50">
+-          <span class="mr-2">Sync</span>
+-          <Fa icon={faRotate} />
+-        </div>
+-      </button>
+       <button class={buttonClasses} on:click={() => (isInEditMode = true)}>
+         <div class="flex items-center justify-center hover:opacity-50">
+           <span class="mr-2">Edit</span>
+diff --git a/apps/web/src/lib/data/animeapp-books-changed.ts b/apps/web/src/lib/data/animeapp-books-changed.ts
+new file mode 100644
+index 0000000..721bf80
+--- /dev/null
++++ b/apps/web/src/lib/data/animeapp-books-changed.ts
+@@ -0,0 +1,17 @@
++/**
++ * AnimeApp: the shelf and the settings are two pages in two tabs of the app. When one of them
++ * changes the books (a backup put back), the other hears it here.
++ */
++const CHANNEL = 'animeapp-books';
++
++export function tellBooksChanged() {
++  const channel = new BroadcastChannel(CHANNEL);
++  channel.postMessage('changed');
++  channel.close();
++}
++
++export function onBooksChanged(listener: () => void) {
++  const channel = new BroadcastChannel(CHANNEL);
++  channel.onmessage = listener;
++  return () => channel.close();
++}
+diff --git a/apps/web/src/lib/data/animeapp-retired-settings.ts b/apps/web/src/lib/data/animeapp-retired-settings.ts
+new file mode 100644
+index 0000000..856aa4d
+--- /dev/null
++++ b/apps/web/src/lib/data/animeapp-retired-settings.ts
+@@ -0,0 +1,53 @@
++/**
++ * AnimeApp: settings that no longer have a switch. Their saved values are forgotten before the
++ * store reads them, so the defaults in store.ts apply (nothing can stay changed out of sight).
++ */
++const RETIRED = [
++  // Reading
++  'verticalTextOrientation',
++  'enableTextWrapPretty',
++  'swipeThreshold',
++  'disableWheelNavigation',
++  'autoPositionOnResize',
++  'customReadingPointEnabled',
++  'pauseTrackerOnCustomPointChange',
++  'selectionToBookmarkEnabled',
++  'confirmClose',
++  'autoBookmarkTime',
++  // Data: syncing and other sources of books
++  'requestPersistentStorage',
++  'hideExternalReadHint',
++  'importHTMLFixMode',
++  'restrictImportFixToAnchor',
++  'cacheStorageData',
++  'autoReplication',
++  'replicationSaveBehavior',
++  'showExternalPlaceholder',
++  'syncTarget',
++  // Statistics
++  'keepLocalStatisticsOnDeletion',
++  'overwriteBookCompletion',
++  'statisticsMergeMode',
++  'readingGoalsMergeMode',
++  'trackerAutoPause',
++  'openTrackerOnCompletion',
++  'addCharactersOnCompletion',
++  'trackerForwardSkipThreshold',
++  'trackerBackwardSkipThreshold',
++  'trackerSkipThresholdAction',
++  'trackerPopupDetection',
++  'adjustStatisticsAfterIdleTime'
++];
++
++if (typeof window !== 'undefined') {
++  for (const key of RETIRED) window.localStorage.removeItem(key);
++
++  // "Manual" and "automatic" bookmarks are one switch now: on saves the place by itself (while
++  // reading and on leaving), off only when the reader asks. Whoever had either keeps it on.
++  const manual = window.localStorage.getItem('manualBookmark') === '1';
++  const automatic = window.localStorage.getItem('autoBookmark') !== '0';
++  if (manual === automatic) {
++    window.localStorage.setItem('manualBookmark', '0');
++    window.localStorage.setItem('autoBookmark', '1');
++  }
++}
+diff --git a/apps/web/src/lib/data/store.ts b/apps/web/src/lib/data/store.ts
+index 4fd79e3..7cf5ab0 100644
+--- a/apps/web/src/lib/data/store.ts
++++ b/apps/web/src/lib/data/store.ts
+@@ -4,6 +4,8 @@
+  * All rights reserved.
+  */
+ 
++// First: forgets settings that are gone, before they are read below.
++import './animeapp-retired-settings';
+ import { browser } from '$app/environment';
+ import {
+   ReaderImageGalleryAvailableKeybind,
+diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+index a98aa9a..166dd85 100644
+--- a/apps/web/src/routes/manage/+page.svelte
++++ b/apps/web/src/routes/manage/+page.svelte
+@@ -18,6 +18,7 @@
+   import { preFilteredTitlesForStatistics$ } from '$lib/components/statistics/statistics-types';
+   import { pxScreen } from '$lib/css-classes';
+   import type { BooksDbBookmarkData } from '$lib/data/database/books-db/versions/books-db';
++  import { onBooksChanged } from '$lib/data/animeapp-books-changed';
+   import { dialogManager } from '$lib/data/dialog-manager';
+   import { pagePath } from '$lib/data/env';
+   import { logger } from '$lib/data/logger';
+@@ -144,7 +145,17 @@
+ 
+   onMount(() => {
+     window.addEventListener('animeapp-back', handleBack);
+-    return () => window.removeEventListener('animeapp-back', handleBack);
++    // A backup was put back in the settings (another page).
++    const stopListening = onBooksChanged(() => {
++      const shelf = getStorageHandler(window, StorageKey.BROWSER, '');
++      shelf.clearData();
++      database.dataListChanged$.next(shelf);
++      database.bookmarksChanged$.next();
++    });
++    return () => {
++      window.removeEventListener('animeapp-back', handleBack);
++      stopListening();
++    };
+   });
+ 
+   onDestroy(() => {
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index 55d39d1..e236627 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -1,28 +1,17 @@
+ <script lang="ts">
+   import { onDestroy, onMount } from 'svelte';
+   import { browser } from '$app/environment';
+-  import { tap } from 'rxjs';
+   import { afterNavigate } from '$app/navigation';
+   import SettingsContent from '$lib/components/settings/settings-content.svelte';
+   import SettingsHeader from '$lib/components/settings/settings-header.svelte';
+   import { pxScreen } from '$lib/css-classes';
+   import {
+-    addCharactersOnCompletion$,
+-    adjustStatisticsAfterIdleTime$,
+     autoBookmark$,
+-    autoBookmarkTime$,
+-    autoPositionOnResize$,
+-    autoReplication$,
+     avoidPageBreak$,
+-    cacheStorageData$,
+-    confirmClose$,
+-    customReadingPointEnabled$,
+-    disableWheelNavigation$,
+     enableFontVPAL$,
+     enableReaderWakeLock$,
+     enableTapEdgeToFlip$,
+     enableTextJustification$,
+-    enableTextWrapPretty$,
+     enableVerticalFontKerning$,
+     firstDimensionMargin$,
+     fontFamilyGroupOne$,
+@@ -30,57 +19,33 @@
+     fontSize$,
+     fontWeight$,
+     furiganaStyle$,
+-    hideExternalReadHint$,
+     hideFurigana$,
+     hideSpoilerImage$,
+-    importHTMLFixMode$,
+     lineHeight$,
+     manualBookmark$,
+-    keepLocalStatisticsOnDeletion$,
+-    openTrackerOnCompletion$,
+-    overwriteBookCompletion$,
+     pageColumns$,
+-    pauseTrackerOnCustomPointChange$,
+     prioritizeReaderStyles$,
+-    replicationSaveBehavior$,
+-    restrictImportFixToAnchor$,
+     secondDimensionMaxValue$,
+-    selectionToBookmarkEnabled$,
+     showCharacterCounter$,
+     showPercentage$,
+     showFooterChapterCharacterCounter$,
+     showFooterChapterPercentage$,
+-    showExternalPlaceholder$,
+     startDayHoursForTracker$,
+     statisticsEnabled$,
+-    statisticsMergeMode$,
+-    swipeThreshold$,
+     textIndentation$,
+     textMarginMode$,
+     textMarginValue$,
+     theme$,
+-    trackerAutoPause$,
+-    trackerBackwardSkipThreshold$,
+-    trackerForwardSkipThreshold$,
+     trackerAutostartTime$,
+     trackerIdleTime$,
+-    trackerPopupDetection$,
+-    trackerSkipThresholdAction$,
+-    verticalTextOrientation$,
+     viewMode$,
+     writingMode$,
+-    readingGoalsMergeMode$,
+     hideSpoilerImageMode$
+   } from '$lib/data/store';
+   import { mergeEntries } from '$lib/components/merged-header-icon/merged-entries';
+   import { pagePath } from '$lib/data/env';
+   import { storage } from '$lib/data/window/navigator/storage';
+   import { formatPageTitle } from '$lib/functions/format-page-title';
+-  import { writableSubject } from '$lib/functions/svelte/store';
+-  import { reduceToEmptyString } from '$lib/functions/rxjs/reduce-to-empty-string';
+-
+-  const persistentStorage$ = writableSubject(false);
+-  let persistentStorageReactive = false;
+ 
+   onMount(() => {
+     // AnimeApp: /settings?tab=Dictionary opens a tab directly (used by the dictionary popup).
+@@ -96,9 +61,8 @@
+     const find = new URLSearchParams(window.location.search).get('find');
+     if (find) showSetting(find);
+ 
+-    storage.persisted().then(setPersistentStorage);
+-
+-    setStorageQuota();
++    // Always: Android should not clear the books away when space runs low.
++    void storage.persist().catch(() => false);
+   });
+ 
+   // The tab's contents can come a little later (the dictionary list), so it looks a few times.
+@@ -118,8 +82,6 @@
+ 
+   let activeSettings = 'Reader';
+ 
+-  let storageQuota = '';
+-
+   // AnimeApp: slide the settings in from the side of the chosen tab
+   // (e.g. Reader → Data slides in from the right, Data → Reader from the left).
+   const tabOrder = ['Reader', 'Data', 'Statistics', 'Dictionary'];
+@@ -145,41 +107,6 @@
+     prevPage = `${from.url.pathname}${from.url.search}`;
+   });
+ 
+-  const setPersistentStorage$ = persistentStorage$.pipe(
+-    tap((value) => {
+-      if (!persistentStorageReactive) return;
+-      if (!value) {
+-        setPersistentStorage(true);
+-        return;
+-      }
+-
+-      storage.persist().then(setPersistentStorage).finally(setStorageQuota);
+-    }),
+-    reduceToEmptyString()
+-  );
+-
+-  function setPersistentStorage(value: boolean) {
+-    persistentStorageReactive = false;
+-    persistentStorage$.next(value);
+-    persistentStorageReactive = true;
+-  }
+-
+-  function setStorageQuota() {
+-    storage
+-      .estimate()
+-      .then((storageData) => {
+-        const { usage, quota } = storageData;
+-
+-        if (usage === undefined || quota === undefined) {
+-          return;
+-        }
+-
+-        storageQuota = `${Math.round(((usage / quota) * 100 + Number.EPSILON) * 100) / 100} % terpakai`;
+-      })
+-      .catch(() => {
+-        // no-op
+-      });
+-  }
+   // AnimeApp: dark like the book shelf and the Player (see app.scss).
+   if (browser) {
+     document.body.classList.add('animeapp-dark-ui');
+@@ -199,7 +126,6 @@
+   <div class="max-w-5xl pb-28" bind:this={tabContent}>
+     <SettingsContent
+       {activeSettings}
+-      {storageQuota}
+       bind:selectedTheme={$theme$}
+       bind:fontFamilyGroupOne={$fontFamilyGroupOne$}
+       bind:fontFamilyGroupTwo={$fontFamilyGroupTwo$}
+@@ -215,10 +141,8 @@
+       bind:writingMode={$writingMode$}
+       bind:enableFontKerning={$enableVerticalFontKerning$}
+       bind:enableFontVPAL={$enableFontVPAL$}
+-      bind:verticalTextOrientation={$verticalTextOrientation$}
+       bind:prioritizeReaderStyles={$prioritizeReaderStyles$}
+       bind:enableTextJustification={$enableTextJustification$}
+-      bind:enableTextWrapPretty={$enableTextWrapPretty$}
+       bind:textMarginMode={$textMarginMode$}
+       bind:enableReaderWakeLock={$enableReaderWakeLock$}
+       bind:showCharacterCounter={$showCharacterCounter$}
+@@ -228,44 +152,15 @@
+       bind:viewMode={$viewMode$}
+       bind:secondDimensionMaxValue={$secondDimensionMaxValue$}
+       bind:firstDimensionMargin={$firstDimensionMargin$}
+-      bind:swipeThreshold={$swipeThreshold$}
+-      bind:disableWheelNavigation={$disableWheelNavigation$}
+-      bind:autoPositionOnResize={$autoPositionOnResize$}
+       bind:avoidPageBreak={$avoidPageBreak$}
+-      bind:pauseTrackerOnCustomPointChange={$pauseTrackerOnCustomPointChange$}
+-      bind:customReadingPointEnabled={$customReadingPointEnabled$}
+-      bind:selectionToBookmarkEnabled={$selectionToBookmarkEnabled$}
+       bind:enableTapEdgeToFlip={$enableTapEdgeToFlip$}
+       bind:pageColumns={$pageColumns$}
+-      bind:persistentStorage={$persistentStorage$}
+-      bind:hideExternalReadHint={$hideExternalReadHint$}
+-      bind:confirmClose={$confirmClose$}
+       bind:manualBookmark={$manualBookmark$}
+       bind:autoBookmark={$autoBookmark$}
+-      bind:autoBookmarkTime={$autoBookmarkTime$}
+-      bind:importHTMLFixMode={$importHTMLFixMode$}
+-      bind:restrictImportFixToAnchor={$restrictImportFixToAnchor$}
+-      bind:cacheStorageData={$cacheStorageData$}
+-      bind:replicationSaveBehavior={$replicationSaveBehavior$}
+-      bind:autoReplication={$autoReplication$}
+-      bind:showExternalPlaceholder={$showExternalPlaceholder$}
+-      bind:keepLocalStatisticsOnDeletion={$keepLocalStatisticsOnDeletion$}
+-      bind:overwriteBookCompletion={$overwriteBookCompletion$}
+       bind:startDayHoursForTracker={$startDayHoursForTracker$}
+-      bind:statisticsMergeMode={$statisticsMergeMode$}
+-      bind:readingGoalsMergeMode={$readingGoalsMergeMode$}
+       bind:statisticsEnabled={$statisticsEnabled$}
+-      bind:trackerAutoPause={$trackerAutoPause$}
+-      bind:openTrackerOnCompletion={$openTrackerOnCompletion$}
+-      bind:addCharactersOnCompletion={$addCharactersOnCompletion$}
+       bind:trackerAutoStartTime={$trackerAutostartTime$}
+       bind:trackerIdleTime={$trackerIdleTime$}
+-      bind:trackerForwardSkipThreshold={$trackerForwardSkipThreshold$}
+-      bind:trackerBackwardSkipThreshold={$trackerBackwardSkipThreshold$}
+-      bind:trackerSkipThresholdAction={$trackerSkipThresholdAction$}
+-      bind:trackerPopupDetection={$trackerPopupDetection$}
+-      bind:adjustStatisticsAfterIdleTime={$adjustStatisticsAfterIdleTime$}
+     />
+   </div>
+ </div>
+-{$setPersistentStorage$ ?? ''}

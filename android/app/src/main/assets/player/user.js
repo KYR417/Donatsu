@@ -22,7 +22,11 @@ function svg(path, className) {
 // name on a ttsu page, which then scrolls to it.
 const searchInput = document.getElementById('settings-search');
 if (searchInput) {
-  const inReader = ['Warna halaman', 'Cara membaca', 'Arah tulisan', 'Huruf utama', 'Huruf cadangan', 'Ukuran huruf', 'Jarak antarbaris', 'Layar tetap menyala', 'Sembunyikan furigana', 'Samarkan gambar', 'Penanda otomatis', 'Tampilkan persen'];
+  const inReader = [
+    'Warna halaman', 'Cara membaca', 'Arah tulisan', 'Huruf utama', 'Huruf cadangan', 'Ketebalan huruf', 'Ukuran huruf',
+    'Jarak antarbaris', 'Jarak antarparagraf', 'Menjorok awal paragraf', 'Rata kiri-kanan', 'Layar tetap menyala', 'Furigana',
+    'Samarkan gambar', 'Penanda otomatis', 'Info di bawah halaman',
+  ];
   const inDictionary = ['Daftar kamus', 'Cari arti kata', 'Warna popup', 'Huruf popup', 'Ukuran huruf popup', 'Lebar popup', 'Tinggi popup', 'Semua pengaturan Yomitan'];
   const ttsu = (tab, page) => (name) => [name, page, `${TTSU_ORIGIN}/settings?tab=${tab}&find=${encodeURIComponent(name)}`];
   const settings = [
@@ -34,12 +38,11 @@ if (searchInput) {
     ...inReader.map(ttsu('Reader', 'Tampilan baca')),
     ['Urutan buku', 'Membaca', `${TTSU_ORIGIN}/settings?tab=Reader&section=shelf`],
     ['Statistik', 'Membaca', `${TTSU_ORIGIN}/statistics`],
-    ...['Catat statistik', 'Gabung statistik'].map(ttsu('Statistics', 'Atur statistik')),
+    ...['Catat statistik'].map(ttsu('Statistics', 'Atur statistik')),
     ['Info anime', 'Menonton', 'anime-info.html'],
     ...inDictionary.map(ttsu('Dictionary', 'Kamus')),
     ['Kartu Anki', 'Kamus & Anki', `${TTSU_ORIGIN}/settings?tab=Dictionary&section=anki`],
-    ['Cadangan', 'Lainnya', `${TTSU_ORIGIN}/settings?tab=Data`],
-    ...['Simpan data permanen'].map(ttsu('Data', 'Cadangan')),
+    ...['Ekspor cadangan', 'Impor cadangan'].map(ttsu('Data', 'Cadangan')),
     ['Tentang', 'Lainnya', 'about.html'],
   ];
   const list = document.getElementById('search-list');

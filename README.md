@@ -44,6 +44,7 @@ git apply ..\patches\ttsu-own-fonts.patch  # impor huruf sendiri, nama jenis kar
 git apply ..\patches\ttsu-real-books.patch  # buku timbul di rak, kartu kemajuan saat impor
 git apply ..\patches\ttsu-full-page.patch  # halaman buku mengisi seluruh layar
 git apply ..\patches\ttsu-find-setting.patch  # pencarian di Setelan langsung menuju pengaturannya
+git apply ..\patches\ttsu-fewer-settings.patch  # pengaturan baca digabung dan dikurangi, halaman Cadangan
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -115,6 +116,10 @@ Kolom "Cari setelan" mencari satu per satu pengaturan (daftarnya di `user.js`); 
 `/settings?tab=…&find=<nama>` membuka halaman ttsu tepat di pengaturan itu. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
 keluar ttsu atau tombol Kembali kembali ke daftar. Menu Settings/Statistics di rak buku dihapus;
 tombol Settings/Statistics di dalam buku (dan tombol pengaturan di popup kamus) membuka tab User.
+
+Pengaturan ttsu yang jarang dipakai sudah dihapus dan selalu kembali ke bawaan (daftarnya di
+`animeapp-retired-settings.ts`). Cadangan hanya punya dua tombol: Ekspor menyimpan semua buku, posisi baca, dan
+statistik jadi satu ZIP di `Download/AnimeApp`, Impor mengembalikannya tanpa menggandakan buku.
 Pengaturan yang diubah di tab User langsung berlaku di Reader (lewat event `storage` browser).
 
 ## Popup kamus
