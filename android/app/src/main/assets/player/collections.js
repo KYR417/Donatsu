@@ -10,6 +10,10 @@
 // episode on the phone gets its title, airing date and picture from Kitsu (kitsu.io, free, no
 // account), found through the AniList number.
 //
+// The title logo comes from TheTVDB, found through ani.zip (free, no account, only the AniList
+// number is sent), or for films from metahub.space. Seasons with a title of their own share one
+// logo there, so it is only used where the title fits (see findLogo).
+//
 // A picked folder is one collection. When it holds several titles (a whole "Monogatari Series"
 // folder), each title is looked up by itself and becomes a part (season) of that collection.
 // Videos added with "Pakai nama file" (entry.names === 'file') are never looked up.
@@ -17,6 +21,7 @@
 import { storeAll, storeGet, storePut, updateEntry } from './library.js';
 
 const API = 'https://graphql.anilist.co';
+const ANIZIP = 'https://api.ani.zip/mappings';
 const KITSU = 'https://kitsu.io/api/edge';
 const SETTING = 'animeapp.player.anilist';
 /** A title AniList did not know is asked again after this long. */
@@ -195,6 +200,8 @@ export async function saveSeries(media) {
     cover: cover || known?.cover || null,
     banner: banner || known?.banner || null,
     details: details || known?.details || null,
+    logo: known?.logo,
+    logoCheckedAt: known?.logoCheckedAt || 0,
     savedAt: Date.now(),
   };
   await storePut('series', series);
@@ -359,7 +366,13 @@ export async function groupHistory(entries) {
     const series = parts[0].series;
     const name = known.length > 1 && folderName && !PLAIN_FOLDER.test(folderName) ? folderName : seriesTitle(series);
     group.entries.sort((a, b) => b.watchedAt - a.watchedAt);
-    return { id: group.id, name, series, parts, entries: group.entries };
+    // The title as a picture: one chosen by hand also serves the seasons that have none.
+    const choice = lookupOf.get(logoKey(group.id));
+    const logoOf = (own) => (choice?.off ? null : (parts.length === 1 && choice?.logo) || own || choice?.logo || null);
+    for (const part of parts) part.logo = logoOf(part.series.logo);
+    const logo = logoOf(known.length > 1 && name !== seriesTitle(series) ? null : series.logo);
+    const hasLogo = Boolean(choice?.logo || parts.some((part) => part.series.logo));
+    return { id: group.id, name, logo, logoOff: Boolean(choice?.off), hasLogo, series, parts, entries: group.entries };
   });
   collections.sort((a, b) => b.entries[0].watchedAt - a.entries[0].watchedAt);
   return { collections, single };
@@ -493,6 +506,109 @@ async function describeSeries(parts) {
   return found;
 }
 
+/** A title for comparing: "進撃の巨人 attack on titan Season 2" and "進撃の巨人" begin alike. */
+const bareTitle = (title) => String(title || '').replace(/\(\d{4}\)/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function sameBeginning(one, other) {
+  const [a, b] = [bareTitle(one), bareTitle(other)];
+  let same = 0;
+  while (same < Math.min(a.length, b.length) && a[same] === b[same]) same++;
+  return same > 0 && same >= Math.min(4, a.length, b.length);
+}
+
+/**
+ * The anime meant by a title from a file name: one called exactly that, else AniList's first
+ * ("Kimi no Na wa" also finds a commercial with the film's characters, and lists it first).
+ */
+function bestMatch(results, search) {
+  const wanted = bareTitle(search);
+  const exact = results.find((media) =>
+    [media.title?.romaji, media.title?.english, media.title?.native].some((title) => bareTitle(title) === wanted),
+  );
+  return exact || results[0] || null;
+}
+
+async function anizip(query) {
+  const response = await fetch(`${ANIZIP}?${query}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`ani.zip ${response.status}`);
+  return response.json();
+}
+
+/** The title drawn as a picture (transparent PNG) for an AniList anime, or null. */
+async function findLogo(id) {
+  const info = await anizip(`anilist_id=${id}`);
+  if (!info) return null;
+  const { thetvdb_id: tvdb, imdb_id: imdb } = info.mappings || {};
+  const logo = (info.images || []).find((image) => image.coverType === 'Clearlogo')?.url;
+  if (tvdb) {
+    // TheTVDB keeps all seasons as one series with the logo of the first: 偽物語 would get 化物語's.
+    const firstEpisode = Object.values(info.episodes || {}).find((episode) => episode.seasonNumber > 0);
+    const isFirst = firstEpisode?.seasonNumber === 1 && firstEpisode.episodeNumber === 1;
+    const first = isFirst ? info : await anizip(`thetvdb_id=${tvdb}`);
+    if (!first || !sameBeginning(first.titles?.ja, info.titles?.ja)) return null;
+  }
+  const blob = logo ? await download(`/picture?u=${encodeURIComponent(logo)}`) : null;
+  return trimLogo(blob || (imdb ? await download(`https://images.metahub.space/logo/medium/${imdb}/img`) : null));
+}
+
+/** Cuts the empty border off a logo and makes it at most 800 px wide; null when it is no picture. */
+export async function trimLogo(blob) {
+  if (!blob) return null;
+  let picture;
+  try {
+    picture = await createImageBitmap(blob);
+  } catch (_) {
+    return null;
+  }
+  const scale = Math.min(1, 800 / picture.width, 800 / picture.height);
+  const width = Math.max(1, Math.round(picture.width * scale));
+  const height = Math.max(1, Math.round(picture.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(picture, 0, 0, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] < 16) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  const cut = document.createElement('canvas');
+  cut.width = right - left + 1;
+  cut.height = bottom - top + 1;
+  cut.getContext('2d').drawImage(canvas, -left, -top);
+  return new Promise((resolve) => cut.toBlob(resolve, 'image/webp', 0.92));
+}
+
+/** Gets the title logos not looked up yet (a missing one is asked again after a week). */
+async function describeLogos(parts) {
+  let found = false;
+  for (const { series } of parts) {
+    if (series.local || series.logo) continue;
+    if (Date.now() - (series.logoCheckedAt || 0) < RETRY_UNKNOWN_MS) continue;
+    const logo = await findLogo(series.id);
+    const kept = await storeGet('series', series.id);
+    if (!kept) continue;
+    await storePut('series', { ...kept, logo, logoCheckedAt: Date.now() });
+    if (logo) found = true;
+  }
+  return found;
+}
+
+/** A collection's own choice: { logo: picture chosen by hand, off: show the title as text }. */
+const logoKey = (groupId) => `logo ${groupId}`;
+export async function chooseLogo(groupId, changes) {
+  const kept = (await storeGet('lookups', logoKey(groupId))) || {};
+  await storePut('lookups', { ...kept, ...changes, key: logoKey(groupId) });
+}
+
 /**
  * Looks up several titles ([{ key, search }]) before their videos are added, for the question
  * "info anime or file names?". `onFound(Map key -> media | null)` is called after each one.
@@ -508,7 +624,7 @@ export async function matchTitles(titles, onFound, stopped) {
       matches.set(key, { kept });
     } else {
       try {
-        const [media] = await searchAnime(search, 3);
+        const media = bestMatch(await searchAnime(search), search);
         matches.set(key, media ? { media } : null);
       } catch (error) {
         if (!matches.size) throw error;
@@ -544,9 +660,10 @@ export function identifyHistory(entries) {
       const known = await storeGet('lookups', key);
       if (known && (known.seriesId !== null || known.manual || Date.now() - known.checkedAt < RETRY_UNKNOWN_MS)) continue;
       try {
-        const results = await searchAnime(entry.seriesSearch || key, 3, true);
-        await chooseSeries(key, results[0] || null, false);
-        if (results[0]) found = true;
+        const search = entry.seriesSearch || key;
+        const media = bestMatch(await searchAnime(search, 8, true), search);
+        await chooseSeries(key, media, false);
+        if (media) found = true;
       } catch (_) {
         return found; // offline or AniList busy: try again next time
       }
@@ -557,6 +674,7 @@ export function identifyHistory(entries) {
       const parts = collections.flatMap((collection) => collection.parts);
       if (await describeEpisodes(parts)) found = true;
       if (await describeSeries(parts)) found = true;
+      if (await describeLogos(parts)) found = true;
     } catch (_) {
       // Kitsu or AniList unreachable: what is known stays; asked again next time.
     }

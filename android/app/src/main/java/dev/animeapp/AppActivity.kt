@@ -416,7 +416,7 @@ class AppActivity : ComponentActivity() {
 
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
+                    type = if (params.acceptTypes.singleOrNull() == "image/*") "image/*" else "*/*"
                     putExtra(
                         Intent.EXTRA_ALLOW_MULTIPLE,
                         params.mode == FileChooserParams.MODE_OPEN_MULTIPLE,

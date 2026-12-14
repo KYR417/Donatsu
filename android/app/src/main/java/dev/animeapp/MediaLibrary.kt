@@ -45,7 +45,7 @@ import java.util.zip.InflaterInputStream
 class MediaLibrary(private val context: Context) {
 
     companion object {
-        private val PICTURE_HOSTS = setOf("media.kitsu.app", "media.kitsu.io")
+        private val PICTURE_HOSTS = setOf("media.kitsu.app", "media.kitsu.io", "artworks.thetvdb.com")
         const val JS_NAME = "AnimeAppMedia"
         private const val TAG = "AnimeAppMedia"
         private const val MAX_KEPT = 100 // Android allows a few hundred lasting permissions per app

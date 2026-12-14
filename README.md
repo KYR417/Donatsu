@@ -144,6 +144,10 @@ Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 - **Halaman koleksi**: nilai, genre, jumlah yang sudah ditonton, tombol Mulai / Lanjutkan (tetap
   terlihat saat digulir), kartu episode berikutnya, Detail (studio, sumber cerita, tanggal tayang),
   dan ringkasan tiap episode.
+- **Logo judul**: judul tampil sebagai gambar logonya (TheTVDB lewat `api.ani.zip`, atau Metahub;
+  gratis, tanpa akun, yang dikirim hanya nomor anime). TheTVDB memakai satu logo untuk semua season,
+  jadi logo hanya dipakai kalau judul season-nya sama (偽物語 tidak memakai logo 化物語). Menu ⋮ →
+  "Pilih gambar judul" memakai gambar dari HP, "Pakai judul tulisan" kembali ke tulisan.
 - **Hapus dari riwayat**: menu ⋮ di koleksi menghapus seluruh grup (ditanya dulu), menu ⋮ di satu
   video menghapus video itu saja. File videonya tidak pernah dihapus.
 - **Judul dan gambar episode** (`collections.js`): nomor episode dari nama file dicocokkan

@@ -19,6 +19,7 @@ import {
 } from './library.js';
 import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
 import {
+  chooseLogo,
   chooseSeries,
   groupHistory,
   identifyHistory,
@@ -32,6 +33,7 @@ import {
   seriesSubtitle,
   seriesTitle,
   setOnlineInfo,
+  trimLogo,
 } from './collections.js';
 import {
   addSentenceNote,
@@ -634,7 +636,7 @@ function renderHero(entries) {
   chip.textContent = 'Lanjutkan menonton';
   const title = document.createElement('div');
   title.className = 'hero-title';
-  title.textContent = series ? seriesTitle(series) : videoTitle(entry);
+  drawTitle(title, series ? seriesTitle(series) : videoTitle(entry), series && state.groupOf.get(entry.id).logo);
   const detail = document.createElement('div');
   detail.className = 'hero-detail';
   const minutes = Math.max(1, Math.round((entry.duration - entry.position) / 60));
@@ -695,7 +697,7 @@ function collectionCard(group) {
   info.className = 'collection-info';
   const title = document.createElement('div');
   title.className = 'collection-title';
-  title.textContent = group.name;
+  drawTitle(title, group.name, group.logo);
   const sub = document.createElement('div');
   sub.className = 'collection-sub';
   sub.textContent = known.length > 1 ? known.map((part) => seriesTitle(part.series)).join('、') : seriesSubtitle(series);
@@ -781,6 +783,52 @@ function nextEpisode(ordered) {
   return after || started || ordered.find((entry) => !isFinished(entry)) || ordered[0];
 }
 
+/** Fills `box` with the title: as its logo when there is one, else as text. */
+function drawTitle(box, text, logo) {
+  if (!logo) {
+    box.textContent = text;
+    return;
+  }
+  const img = document.createElement('img');
+  img.className = 'title-logo';
+  img.src = pictureUrl(logo);
+  img.alt = text;
+  box.classList.add('with-logo');
+  box.replaceChildren(img);
+}
+
+/** "Pilih gambar judul": a picture from the phone as this collection's title. */
+let logoGroup = null;
+$('#logo-input').addEventListener('change', async (event) => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file || !logoGroup) return;
+  const logo = await trimLogo(file);
+  const uri = pickedUri(file);
+  if (uri) window.AnimeAppMedia?.forget(uri); // a copy is kept, the file itself is not needed again
+  if (!logo) {
+    toast('File ini bukan gambar.', true);
+    return;
+  }
+  await chooseLogo(logoGroup, { logo, off: false });
+  await renderHistory();
+});
+function logoMenu(group) {
+  const items = [
+    ['image', 'Pilih gambar judul', () => {
+      logoGroup = group.id;
+      $('#logo-input').click();
+    }],
+  ];
+  if (group.hasLogo) {
+    items.push(['textT', group.logoOff ? 'Pakai gambar judul' : 'Pakai judul tulisan', async () => {
+      await chooseLogo(group.id, { off: !group.logoOff });
+      await renderHistory();
+    }]);
+  }
+  return items;
+}
+
 const entryTitle = (entry) => {
   if (entry.view?.title) return entry.view.title;
   const episode = entry.view?.episode ?? entry.episode;
@@ -830,6 +878,7 @@ function seriesMenu(group, { series, entries }) {
     byFile
       ? ['film', 'Pakai info anime', () => setNames(group.entries, undefined)]
       : ['film', 'Pakai nama file', () => setNames(group.entries, 'file')],
+    ...logoMenu(group),
     ['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)],
   ];
 }
@@ -912,7 +961,7 @@ function renderSeriesPage() {
   const names = document.createElement('div');
   names.className = 'series-names';
   const title = document.createElement('h2');
-  title.textContent = seriesTitle(series);
+  drawTitle(title, seriesTitle(series), part.logo);
   names.append(title);
   if (seriesSubtitle(series)) {
     const sub = document.createElement('div');
@@ -1074,7 +1123,7 @@ function renderSeriesPage() {
 
   const credit = document.createElement('div');
   credit.className = 'series-credit';
-  credit.textContent = part.entries.some((entry) => entry.view?.picture) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
+  credit.textContent = series.logo ? 'Info dan gambar dari AniList, Kitsu, dan TheTVDB' : part.entries.some((entry) => entry.view?.picture) ? 'Info dan gambar dari AniList dan Kitsu' : 'Info dan gambar dari AniList';
   credit.hidden = Boolean(series.local);
 
   // ---- The same play button, floating once the first one is scrolled away ----
