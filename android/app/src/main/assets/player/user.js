@@ -1,4 +1,5 @@
-// The User tab (user.html), its colour page (color.html) and the About page (about.html).
+// The User tab (user.html), its pages (look.html, language.html, anime-info.html) and the About
+// page (about.html).
 import { USER_ICONS } from './user-icons.js';
 import { stepSlider } from './steps.js';
 
@@ -15,6 +16,74 @@ function svg(path, className) {
   p.setAttribute('fill', 'currentColor');
   el.append(p);
   return el;
+}
+
+// Searching the settings: one row for each, [setting, its page, address]. "find" is the setting's
+// name on a ttsu page, which then scrolls to it.
+const searchInput = document.getElementById('settings-search');
+if (searchInput) {
+  const inReader = ['Warna halaman', 'Cara membaca', 'Arah tulisan', 'Huruf utama', 'Huruf cadangan', 'Ukuran huruf', 'Jarak antarbaris', 'Layar tetap menyala', 'Sembunyikan furigana', 'Samarkan gambar', 'Penanda otomatis', 'Tampilkan persen'];
+  const inDictionary = ['Daftar kamus', 'Cari arti kata', 'Warna popup', 'Huruf popup', 'Ukuran huruf popup', 'Lebar popup', 'Tinggi popup', 'Semua pengaturan Yomitan'];
+  const ttsu = (tab, page) => (name) => [name, page, `${TTSU_ORIGIN}/settings?tab=${tab}&find=${encodeURIComponent(name)}`];
+  const settings = [
+    ['Tema', 'Tampilan', 'look.html'],
+    ['Warna aplikasi', 'Tampilan', 'look.html'],
+    ['Bar waktu video', 'Tampilan', 'look.html'],
+    ['Bahasa', 'Bahasa dan nama', 'language.html'],
+    ['Nama aplikasi', 'Bahasa dan nama', 'language.html'],
+    ...inReader.map(ttsu('Reader', 'Tampilan baca')),
+    ['Urutan buku', 'Membaca', `${TTSU_ORIGIN}/settings?tab=Reader&section=shelf`],
+    ['Statistik', 'Membaca', `${TTSU_ORIGIN}/statistics`],
+    ...['Catat statistik', 'Gabung statistik'].map(ttsu('Statistics', 'Atur statistik')),
+    ['Info anime', 'Menonton', 'anime-info.html'],
+    ...inDictionary.map(ttsu('Dictionary', 'Kamus')),
+    ['Kartu Anki', 'Kamus & Anki', `${TTSU_ORIGIN}/settings?tab=Dictionary&section=anki`],
+    ['Cadangan', 'Lainnya', `${TTSU_ORIGIN}/settings?tab=Data`],
+    ...['Simpan data permanen'].map(ttsu('Data', 'Cadangan')),
+    ['Tentang', 'Lainnya', 'about.html'],
+  ];
+  const list = document.getElementById('search-list');
+  const rows = settings.map(([name, page, href]) => {
+    const row = document.createElement('li');
+    const link = document.createElement('a');
+    const small = document.createElement('small');
+    small.textContent = page;
+    link.href = href;
+    link.append(name, small);
+    row.append(link);
+    // The shown text is translated (i18n.js), the Indonesian name is always found too.
+    return { row, name };
+  });
+  list.append(...rows.map(({ row }) => row));
+
+  const clear = document.getElementById('search-clear');
+  clear.append(svg(USER_ICONS.x, 'icon'));
+  searchInput.before(svg(USER_ICONS.magnifyingGlass, 'icon'));
+  const plain = (text) => text.normalize('NFKC').toLowerCase();
+  const search = () => {
+    const words = plain(searchInput.value).split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const { row, name } of rows) {
+      const text = plain(`${row.textContent} ${name}`);
+      row.hidden = !words.every((word) => text.includes(word));
+      if (!row.hidden) found++;
+    }
+    const searching = words.length > 0;
+    document.getElementById('search-found').hidden = !searching;
+    document.getElementById('search-none').hidden = found > 0;
+    list.hidden = found === 0;
+    clear.hidden = !searchInput.value;
+    for (const group of document.querySelectorAll('.group')) group.hidden = searching;
+  };
+  searchInput.addEventListener('input', search);
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) searchInput.blur();
+  });
+  clear.addEventListener('click', () => {
+    searchInput.value = '';
+    search();
+    searchInput.focus();
+  });
 }
 
 for (const link of document.querySelectorAll('.menu a')) {
@@ -140,7 +209,7 @@ if (themeBridge && themeSection) {
   show();
 }
 
-// The two colours (color.html): the app's, and the time bar's (which can be the app's). Saved by
+// The two colours (look.html): the app's, and the time bar's (which can be the app's). Saved by
 // the app (AppTheme.kt), which also recolours every page and the bars.
 const COLORS = ['#5865f2', '#1f8bff', '#1abc9c', '#23a55a', '#f0b232', '#f47b3a', '#ff0033', '#eb459e', '#9b59b6'];
 const colorSection = document.getElementById('color-section');

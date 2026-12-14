@@ -10,25 +10,6 @@ p, dl, dd { margin: 0; }
 .home-head p { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--gray-400); }
 .card { padding: 18px; border: 1px solid var(--glass-border); border-radius: 20px; background: var(--glass); }
 
-/* ---- Dictionary search ---- */
-.search {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 52px;
-  margin-bottom: 28px;
-  padding: 0 18px;
-  border: 1px solid var(--glass-border);
-  border-radius: 26px;
-  background: var(--field);
-  color: var(--gray-400);
-  font-size: 18px;
-}
-.search:focus-within { border-color: var(--accent); }
-.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--gray-100); font: inherit; font-size: 16px; }
-.search input::placeholder { color: var(--gray-400); }
-.search input::-webkit-search-cancel-button { display: none; }
-
 /* ---- Persiapan ---- */
 .section-head { display: flex; align-items: baseline; gap: 8px; }
 .section-head .count { flex: 1; font-size: 13px; line-height: 18px; color: var(--gray-400); }

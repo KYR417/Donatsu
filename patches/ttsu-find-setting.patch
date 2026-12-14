@@ -1,0 +1,113 @@
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index 2a417c8..4fb644c 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -808,29 +808,36 @@ body.animeapp-dark-ui [role='banner']:active { transform: scale(0.97); }
+   body.animeapp-dark-ui .aa-empty,
+   body.animeapp-dark-ui [data-popover] > div { animation: none; }
+ }
+-
+-/* The book fills the whole screen (the app hides the status bar). Its text keeps clear of the
+-   camera, what stands in the corners also of the screen's round corners. The app sets
+-   --animeapp-cutout-*. */
+-div.animeapp-page {
+-  padding: max(2rem, calc(var(--animeapp-cutout-top, 0px) + 0.5rem))
+-    max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem))
+-    max(2rem, calc(var(--animeapp-cutout-bottom, 0px) + 0.5rem))
+-    max(1rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
+-}
+-@media (min-width: 768px) {
+-  div.animeapp-page {
+-    padding-left: max(2rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
+-    padding-right: max(2rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
+-  }
+-}
+-#ttu-page-footer { padding-left: max(0.75rem, var(--animeapp-cutout-left, 0px)); }
+-#ttu-page-footer > .fixed {
+-  bottom: 0.75rem;
+-  right: max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
+-}
+-/* Contents, reading tracker, pictures: panels over the book. */
+-.writing-horizontal-tb.fixed.top-0.left-0.h-full {
+-  padding-top: var(--animeapp-cutout-top, 0px);
+-  padding-left: var(--animeapp-cutout-left, 0px);
+-}
++
++/* The book fills the whole screen (the app hides the status bar). Its text keeps clear of the
++   camera, what stands in the corners also of the screen's round corners. The app sets
++   --animeapp-cutout-*. */
++div.animeapp-page {
++  padding: max(2rem, calc(var(--animeapp-cutout-top, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem))
++    max(2rem, calc(var(--animeapp-cutout-bottom, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++}
++@media (min-width: 768px) {
++  div.animeapp-page {
++    padding-left: max(2rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++    padding-right: max(2rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++  }
++}
++#ttu-page-footer { padding-left: max(0.75rem, var(--animeapp-cutout-left, 0px)); }
++#ttu-page-footer > .fixed {
++  bottom: 0.75rem;
++  right: max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++}
++/* Contents, reading tracker, pictures: panels over the book. */
++.writing-horizontal-tb.fixed.top-0.left-0.h-full {
++  padding-top: var(--animeapp-cutout-top, 0px);
++  padding-left: var(--animeapp-cutout-left, 0px);
++}
++
++/* The setting found with the search in the User tab: lit up for a moment. */
++body.animeapp-dark-ui .aa-found { animation: aa-found 1.8s ease-out; }
++@keyframes aa-found {
++  0%, 55% { box-shadow: 0 0 0 2px var(--user-accent, #5865f2); }
++  100% { box-shadow: 0 0 0 2px transparent; }
++}
+diff --git a/apps/web/src/lib/components/settings/settings-item-group.svelte b/apps/web/src/lib/components/settings/settings-item-group.svelte
+index 2ec37d1..b6e4554 100644
+--- a/apps/web/src/lib/components/settings/settings-item-group.svelte
++++ b/apps/web/src/lib/components/settings/settings-item-group.svelte
+@@ -9,7 +9,7 @@
+ </script>
+ 
+ <!-- AnimeApp: the aa-* classes turn each setting into a card in the app look (app.scss). -->
+-<section class="aa-group pb-8 md:pb-3">
++<section class="aa-group pb-8 md:pb-3" data-setting={title}>
+   <div class="aa-group-head flex">
+     <h2
+       class="aa-group-title mb-2"
+diff --git a/apps/web/src/routes/settings/+page.svelte b/apps/web/src/routes/settings/+page.svelte
+index bef7578..55d39d1 100644
+--- a/apps/web/src/routes/settings/+page.svelte
++++ b/apps/web/src/routes/settings/+page.svelte
+@@ -92,11 +92,28 @@
+       setTimeout(() => document.getElementById(`animeapp-${section}`)?.scrollIntoView(), 400);
+     }
+ 
++    // AnimeApp: ?find=<name of a setting> (from the search in the User tab) shows that setting.
++    const find = new URLSearchParams(window.location.search).get('find');
++    if (find) showSetting(find);
++
+     storage.persisted().then(setPersistentStorage);
+ 
+     setStorageQuota();
+   });
+ 
++  // The tab's contents can come a little later (the dictionary list), so it looks a few times.
++  function showSetting(name: string, triesLeft = 15) {
++    const setting = document.querySelector(`[data-setting="${CSS.escape(name)}"]`);
++    if (!setting) {
++      if (triesLeft) setTimeout(() => showSetting(name, triesLeft - 1), 200);
++      return;
++    }
++    setTimeout(() => {
++      setting.scrollIntoView({ block: 'center' });
++      setting.classList.add('aa-found');
++    }, 300);
++  }
++
+   let prevPage = `${pagePath}${mergeEntries.MANAGE.routeId}`;
+ 
+   let activeSettings = 'Reader';

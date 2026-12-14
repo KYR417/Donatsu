@@ -164,9 +164,34 @@ html[data-animeapp-theme='light'] .player { --panel: #fff; --panel-raised: #ebed
 /* Language: two choices instead of three. */
 .theme-choice.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-#color-menu { margin-top: 12px; }
+/* ---- Search field (Home: the dictionary, Setelan: the settings) ---- */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin-bottom: 28px;
+  padding: 0 18px;
+  border: 1px solid var(--glass-border);
+  border-radius: 26px;
+  background: var(--field);
+  color: var(--gray-400);
+  font-size: 18px;
+}
+.search:focus-within { border-color: var(--accent); }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--gray-100); font: inherit; font-size: 16px; }
+.search input::placeholder { color: var(--gray-400); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search .icon { flex: none; width: 18px; height: 18px; }
+.search button { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -14px; padding: 0; border: 0; background: none; color: inherit; }
+.search [hidden],
+#search-list [hidden] { display: none; }
+#search-list a { min-height: 64px; grid-template-columns: 1fr 16px; }
+#search-list small { grid-column: 1; }
+#search-list .caret { grid-column: 2; }
+#search-list li::before { left: 16px; }
 
-/* Colours (color.html): the app's and the time bar's. */
+/* Colours (look.html): the app's and the time bar's. */
 .color-card { padding: 0 16px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--glass); }
 .color-row { padding: 14px 0; }
 .color-row + .color-row { border-top: 1px solid var(--glass-border); }

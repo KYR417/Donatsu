@@ -43,6 +43,7 @@ git apply ..\patches\ttsu-user-colors.patch  # warna aplikasi bisa dipilih di Se
 git apply ..\patches\ttsu-own-fonts.patch  # impor huruf sendiri, nama jenis kartu, tombol kamus
 git apply ..\patches\ttsu-real-books.patch  # buku timbul di rak, kartu kemajuan saat impor
 git apply ..\patches\ttsu-full-page.patch  # halaman buku mengisi seluruh layar
+git apply ..\patches\ttsu-find-setting.patch  # pencarian di Setelan langsung menuju pengaturannya
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -75,8 +76,8 @@ supaya APK tidak membengkak.
 
 ## Tampilan: gelap / terang / ikut HP
 
-Warna ala Discord; warna aksen dan bar waktu video bisa dipilih di Setelan → Warna. Pilih tema di
-Setelan → Tema: **Gelap**, **Terang**, atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah
+Warna ala Discord; warna aksen dan bar waktu video bisa dipilih di Setelan → Tampilan. Temanya juga di
+sana: **Gelap**, **Terang**, atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah
 mode gelap/terang).
 
 - `AppTheme.kt` menyimpan pilihan dan memberi tahu semua halaman lewat
@@ -87,7 +88,7 @@ mode gelap/terang).
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
-**Bahasa:** pilih **Indonesia**, **English**, atau **日本語** di Setelan → Bahasa; semua halaman langsung
+**Bahasa:** pilih **Indonesia**, **English**, atau **日本語** di Setelan → Bahasa dan nama; semua halaman langsung
 berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi daftar terjemahan.
 Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu, dan
 bahasa Jepangnya ke `assets/animeapp/i18n-ja.js`.
@@ -109,11 +110,18 @@ Data buku dibaca dari database ttsu lewat `assets/animeapp/home-books.js`, tanpa
 ## Menu bawah: Beranda · Tonton · Baca · Setelan
 
 Empat tab (di kode: Home, Player, Reader, User). Tombol Kembali dari tab lain menuju Beranda. **Setelan** berisi semua pengaturan (`assets/player/user.html`):
-Tampilan baca, Statistik membaca, Pengaturan statistik, Kamus & popup, Kartu Anki, Data & cadangan,
-serta Versi & lisensi. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
+Umum (`look.html`, `language.html`), Membaca, Menonton (`anime-info.html`), Kamus & Anki, dan Lainnya.
+Kolom "Cari setelan" mencari satu per satu pengaturan (daftarnya di `user.js`); alamat
+`/settings?tab=…&find=<nama>` membuka halaman ttsu tepat di pengaturan itu. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
 keluar ttsu atau tombol Kembali kembali ke daftar. Menu Settings/Statistics di rak buku dihapus;
 tombol Settings/Statistics di dalam buku (dan tombol pengaturan di popup kamus) membuka tab User.
 Pengaturan yang diubah di tab User langsung berlaku di Reader (lewat event `storage` browser).
+
+## Popup kamus
+
+Tampilan halusnya ada di `patches/yomitan-animeapp.patch`: `css/animeapp.css` (isi popup dan halaman
+cari) dan `css/popup-outer.css` (sudut bulat, bayangan, gerakan muncul). Warnanya ikut warna aplikasi.
+Tombol Kembali menutup popup dulu (`animeappClosePopup`).
 
 ## Player (halaman video)
 

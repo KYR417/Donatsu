@@ -13,46 +13,25 @@
     <!-- The User tab: every setting of the app, one list. Each row opens its page in this tab. -->
     <main class="user">
       <h1>Setelan</h1>
-      <section id="theme-section" hidden>
-        <h2>Tema</h2>
-        <div class="theme-choice" role="group" aria-label="Tema">
-          <button type="button" data-mode="dark">Gelap</button>
-          <button type="button" data-mode="light">Terang</button>
-          <button type="button" data-mode="system">Ikut HP</button>
-        </div>
-        <ul class="menu" id="color-menu">
-          <li><a data-icon="drop" href="color.html">Warna<small>Warna aplikasi dan bar waktu video</small></a></li>
+      <label class="search">
+        <input id="settings-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cari setelan" aria-label="Cari setelan" />
+        <button type="button" id="search-clear" aria-label="Hapus" hidden></button>
+      </label>
+      <!-- One row for each single setting (user.js), shown while searching. -->
+      <section id="search-found" hidden>
+        <ul class="menu" id="search-list"></ul>
+        <p class="note" id="search-none" hidden>Tidak ada setelan yang cocok.</p>
+      </section>
+
+      <section class="group">
+        <h2>Umum</h2>
+        <ul class="menu">
+          <li><a data-icon="palette" href="look.html">Tampilan<small>Tema, warna aplikasi, warna bar waktu</small></a></li>
+          <li><a data-icon="translate" href="language.html">Bahasa dan nama<small>Bahasa aplikasi, nama di layar utama</small></a></li>
         </ul>
       </section>
 
-      <section id="language-section" hidden>
-        <h2>Bahasa</h2>
-        <div class="theme-choice" role="group" aria-label="Bahasa">
-          <button type="button" data-language="id" translate="no">Indonesia</button>
-          <button type="button" data-language="en" translate="no">English</button>
-          <button type="button" data-language="ja" translate="no">日本語</button>
-        </div>
-      </section>
-
-      <section id="name-section" hidden>
-        <h2>Nama aplikasi</h2>
-        <div class="theme-choice two" role="group" aria-label="Nama aplikasi">
-          <button type="button" data-name="Donatsu" translate="no">Donatsu</button>
-          <button type="button" data-name="ドーナツ" translate="no">ドーナツ</button>
-        </div>
-        <p class="note" id="name-note" hidden>Nama di layar utama berganti setelah Anda keluar dari aplikasi.</p>
-      </section>
-
-      <section id="anime-info-section">
-        <h2>Info anime</h2>
-        <div class="theme-choice two" role="group" aria-label="Info anime">
-          <button type="button" data-anilist="on">Ambil dari internet</button>
-          <button type="button" data-anilist="off">Mati</button>
-        </div>
-        <p class="note">Judul dari nama file dicari di AniList (poster dan info seri) dan Kitsu (judul dan gambar episode). Logo judul dari TheTVDB dan Metahub. Yang sudah tersimpan tetap tampil saat offline.</p>
-      </section>
-
-      <section>
+      <section class="group">
         <h2>Membaca</h2>
         <ul class="menu">
           <li><a data-icon="textAa" data-ttsu="/settings?tab=Reader">Tampilan baca<small>Tema, huruf, ukuran, tata letak halaman</small></a></li>
@@ -62,15 +41,23 @@
         </ul>
       </section>
 
-      <section>
+      <section class="group">
+        <h2>Menonton</h2>
+        <ul class="menu">
+          <li><a data-icon="filmSlate" href="anime-info.html">Info anime<small>Judul, poster, dan gambar episode</small></a></li>
+        </ul>
+      </section>
+
+      <section class="group">
         <h2>Kamus &amp; Anki</h2>
         <ul class="menu">
-          <li><a data-icon="books" data-ttsu="/settings?tab=Dictionary">Kamus<small>Daftar kamus, tema dan huruf popup</small></a></li>
+          <li><a data-icon="books" data-ttsu="/settings?tab=Dictionary">Kamus<small>Pasang dan urutkan kamus</small></a></li>
+          <li><a data-icon="chatText" data-ttsu="/settings?tab=Dictionary&amp;find=Warna popup">Popup kamus<small>Warna, huruf, dan ukuran popup</small></a></li>
           <li><a data-icon="cards" data-ttsu="/settings?tab=Dictionary&amp;section=anki">Kartu Anki<small>Dek, jenis kartu, huruf kartu</small></a></li>
         </ul>
       </section>
 
-      <section>
+      <section class="group">
         <h2>Lainnya</h2>
         <ul class="menu">
           <li><a data-icon="database" data-ttsu="/settings?tab=Data">Cadangan<small>Penyimpanan, impor dan ekspor</small></a></li>

@@ -36,7 +36,9 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
         /** At document start, in every frame: the theme before anything is drawn. */
         const val START_SCRIPT =
             "(function(){try{var t=window.AnimeAppTheme&&window.AnimeAppTheme.resolved();" +
-                "document.documentElement.dataset.animeappTheme=t||'dark';}catch(e){}})();" + COLORS_SCRIPT
+                "document.documentElement.dataset.animeappTheme=t||'dark';}catch(e){}})();" + COLORS_SCRIPT +
+                // The dictionary popup is a frame that stays: it looks at the colours again each time it opens.
+                "if(window!==window.top)window.addEventListener('animeapp-popup',function(){$COLORS_SCRIPT});"
     }
 
     /** Native colours for one theme (the web pages use matching CSS). */

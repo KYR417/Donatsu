@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bahasa dan nama</title>
+    <link rel="stylesheet" href="user.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <script type="module" src="user.js"></script>
+  </head>
+  <body>
+    <!-- Opened from the User tab: the app's language and its name on the home screen. -->
+    <main class="user">
+      <header class="page-head">
+        <a class="back" href="user.html" aria-label="Kembali"></a>
+        <h1>Bahasa dan nama</h1>
+      </header>
+      <section id="language-section" hidden>
+        <h2>Bahasa</h2>
+        <div class="theme-choice" role="group" aria-label="Bahasa">
+          <button type="button" data-language="id" translate="no">Indonesia</button>
+          <button type="button" data-language="en" translate="no">English</button>
+          <button type="button" data-language="ja" translate="no">日本語</button>
+        </div>
+      </section>
+
+      <section id="name-section" hidden>
+        <h2>Nama aplikasi</h2>
+        <div class="theme-choice two" role="group" aria-label="Nama aplikasi">
+          <button type="button" data-name="Donatsu" translate="no">Donatsu</button>
+          <button type="button" data-name="ドーナツ" translate="no">ドーナツ</button>
+        </div>
+        <p class="note" id="name-note" hidden>Nama di layar utama berganti setelah Anda keluar dari aplikasi.</p>
+      </section>
+    </main>
+  </body>
+</html>

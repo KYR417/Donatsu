@@ -500,12 +500,13 @@ class AppActivity : ComponentActivity() {
     private fun isShelf(url: String?) = url?.substringBefore('?')?.trimEnd('/') == shelfUrl
 
     /**
-     * Back was pressed: the page gets an "animeapp-back" event. If it did something with it (it
+     * Back was pressed: an open dictionary popup closes. Without one the page gets an "animeapp-back" event. If it did something with it (it
      * called preventDefault) that was all, else [otherwise] runs.
      */
     private fun askPage(view: WebView, otherwise: () -> Unit) {
         view.evaluateJavascript(
-            "!window.dispatchEvent(new CustomEvent('animeapp-back', {cancelable: true, detail: {home: false}}))",
+            "!!(window.animeappClosePopup && animeappClosePopup()) || " +
+                "!window.dispatchEvent(new CustomEvent('animeapp-back', {cancelable: true, detail: {home: false}}))",
         ) { handled -> if (handled != "true") otherwise() }
     }
 

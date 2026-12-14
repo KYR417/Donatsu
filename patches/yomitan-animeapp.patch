@@ -1,3 +1,192 @@
+diff --git a/ext/css/animeapp.css b/ext/css/animeapp.css
+new file mode 100644
+index 00000000..1f97487a
+--- /dev/null
++++ b/ext/css/animeapp.css
+@@ -0,0 +1,183 @@
++/*
++ * AnimeApp (Donatsu): the softer look of the dictionary popup and the search page.
++ * Loaded after Yomitan's own styles and before the user's popup CSS, which still wins.
++ * --user-accent / --user-ink are the app's colour (AppTheme.kt). Icons: Phosphor (MIT).
++ */
++:root {
++    --accent-color: var(--user-accent, #5865f2);
++    --aa-tint: rgba(6, 6, 7, 0.06);
++    --aa-accent-text: color-mix(in srgb, var(--accent-color) 55%, #1e1f22);
++
++    --text-color: #1e1f22;
++    --link-color: var(--aa-accent-text);
++    --light-border-color: rgba(6, 6, 7, 0.08);
++    --medium-border-color: rgba(6, 6, 7, 0.14);
++    --dark-border-color: rgba(6, 6, 7, 0.24);
++    --sidebar-background-color: transparent;
++    --action-button-hover-color: var(--aa-tint);
++    --action-button-active-color: var(--aa-tint);
++
++    --entry-horizontal-padding: 1.15em;
++    --entry-vertical-padding: 1em;
++    --query-horizontal-padding: 1.15em;
++    --tag-font-weight: 500;
++}
++:root[data-theme=dark] {
++    --accent-color: var(--user-accent, #5865f2);
++    --background-color: #2b2d31;
++    --text-color: #f2f3f5;
++    --aa-tint: rgba(255, 255, 255, 0.08);
++    --aa-accent-text: color-mix(in srgb, var(--accent-color) 70%, #fff);
++    --light-border-color: rgba(255, 255, 255, 0.08);
++    --medium-border-color: rgba(255, 255, 255, 0.14);
++    --dark-border-color: rgba(255, 255, 255, 0.24);
++}
++
++/* Links: a faint line, the colour is enough. */
++a,
++a:has(rt),
++.gloss-link {
++    text-decoration-color: color-mix(in srgb, var(--link-color) 30%, transparent);
++    border-bottom-color: color-mix(in srgb, var(--link-color) 30%, transparent);
++}
++.headword-kanji-link {
++    text-decoration-style: dotted;
++}
++:root[data-page-type] .headword-current-indicator {
++    display: none;
++}
++
++/* Round buttons: adding a card is the main one, in the app's colour. */
++button.action-button {
++    border-radius: 50%;
++}
++:root[data-page-type] {
++    --action-button-size-no-units: 18;
++    --action-button-padding: 0.65em;
++}
++.actions {
++    gap: 0.5em;
++    margin: -0.1em -0.2em 0.25em 0.5em;
++}
++.note-actions-container {
++    gap: 0.5em;
++}
++.note-actions-container .action-button-container::after {
++    display: none;
++}
++.actions button.action-button[data-action=play-audio],
++.actions button.action-button[data-action=view-note] {
++    background-color: var(--aa-tint);
++}
++.actions button.action-button[data-action=save-note]:not(:disabled) {
++    background-color: var(--accent-color);
++    --text-color: var(--user-ink, #fff);
++}
++.actions button.action-button:active:not(:disabled) {
++    transform: scale(0.94);
++}
++/* A second card format that isn't set up: an empty grey dot otherwise. */
++.action-button-container:has(> button.action-button:disabled > [data-icon=small-circle]) {
++    display: none;
++}
++
++.action-icon.color-icon {
++    background-image: none;
++    background-color: var(--text-color);
++    -webkit-mask: var(--aa-icon) center / contain no-repeat;
++    mask: var(--aa-icon) center / contain no-repeat;
++}
++.action-icon[data-icon$=circle],
++.action-icon[data-icon$=square],
++.action-icon[data-icon$=diamond] { --aa-icon: url('/images/animeapp-plus.svg'); }
++.action-icon[data-icon=play-audio] { --aa-icon: url('/images/animeapp-speaker.svg'); }
++.action-icon[data-icon^=view-note] { --aa-icon: url('/images/animeapp-cards.svg'); }
++/* The word already has a card: still possible to add, but not the main button any more. */
++.actions button.action-button[data-action=save-note]:not(:disabled):has([data-icon^=add-duplicate], [data-icon^=overwrite]) {
++    background-color: var(--aa-tint);
++    --text-color: inherit;
++}
++.action-button:has([data-icon^=add-duplicate], [data-icon^=overwrite]) .action-icon.color-icon {
++    background-color: var(--aa-accent-text);
++}
++
++/* Labels: a light tint of their colour instead of a solid block. */
++.tag-label {
++    border-radius: 0.5em;
++    padding-left: 0.55em;
++    padding-right: 0.55em;
++    background-color: color-mix(in srgb, var(--tag-color) 16%, transparent);
++    color: color-mix(in srgb, var(--tag-color) 70%, var(--text-color));
++}
++.tag[data-category=dictionary],
++.tag[data-category=pronunciation-dictionary] {
++    --tag-color: var(--text-color-light3);
++}
++.tag-body,
++.tag-body::before {
++    border-top-right-radius: 0.5em;
++    border-bottom-right-radius: 0.5em;
++}
++.tag-body::before {
++    border-color: color-mix(in srgb, var(--tag-color) 16%, transparent);
++}
++
++/* How the word was bent back to its dictionary form: small and quiet, no emoji. */
++.inflection-source-icon {
++    display: none;
++}
++.inflection-rule-chains {
++    margin: 0.25em 0 0.35em;
++    font-size: 0.86em;
++}
++
++/* Thin scrollbar without a track, also in the dark theme. */
++:root .scrollbar,
++:root:not([data-theme=light]) .scrollbar {
++    scrollbar-width: thin;
++    scrollbar-color: var(--medium-border-color) transparent;
++}
++
++/* The corner to drag for another size, inside the rounded edge. */
++.frame-resizer-container {
++    right: 5px;
++    bottom: 5px;
++}
++
++/* Bar with back, forward and close, after following a link in the popup. */
++.content-sidebar {
++    padding: 0.4em 0.5em 0;
++    box-sizing: border-box;
++}
++button.sidebar-button,
++button.sidebar-button.danger {
++    --button-hover-background-color: var(--aa-tint);
++    --button-active-background-color: var(--aa-tint);
++    --button-hover-content-color: var(--sidebar-button-icon-color);
++    --button-active-content-color: var(--sidebar-button-icon-color);
++    border-radius: 999px;
++}
++.footer-notification {
++    border-radius: 1em;
++    margin: 0.5em;
++}
++
++/* Search page (opened from Home). */
++:root[data-page-type=search][data-theme=dark] {
++    --background-color: #313338;
++    --input-background-color: #1e1f22;
++    --input-background-color-dark: #1e1f22;
++}
++:root[data-page-type=search] .search-textbox-container {
++    box-sizing: border-box;
++    overflow: hidden;
++    border-radius: 1.8em;
++    padding: 0.35em 0.6em;
++    background-color: var(--input-background-color);
++}
++
++/* 明鏡国語辞典 colours its labels for a white page; in the dark theme their text was unreadable. */
++:root[data-theme=dark] [data-sc-fbox],
++:root[data-theme=dark] [data-sc-class=hinkaku] {
++    background-color: rgba(255, 130, 130, 0.14) !important;
++}
 diff --git a/ext/css/display.css b/ext/css/display.css
 index e379aaf5..79a7a332 100644
 --- a/ext/css/display.css
@@ -15,11 +204,96 @@ index e379aaf5..79a7a332 100644
  .actions {
      display: flex;
      flex-flow: row nowrap;
+diff --git a/ext/css/popup-outer.css b/ext/css/popup-outer.css
+index edd7bcfa..1957bdc8 100644
+--- a/ext/css/popup-outer.css
++++ b/ext/css/popup-outer.css
+@@ -20,20 +20,38 @@ iframe.yomitan-popup {
+     all: initial;
+     font-size: 1px;
+     background-color: #ffffff;
+-    border: 1em solid #999999;
+-    box-shadow: 0 0 10em rgba(0, 0, 0, 0.5);
++    /* AnimeApp: a rounded card that fades in, instead of a square with a grey line. */
++    border: 1px solid rgba(6, 6, 7, 0.08);
++    border-radius: 20px;
++    overflow: hidden;
++    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.22);
++    opacity: 0;
++    transform: translateY(6px) scale(0.98);
++    transition: opacity 0.12s ease-out, transform 0.12s ease-out, visibility 0.12s;
+     position: fixed;
+     resize: none;
+     visibility: hidden;
+     z-index: 2147483647;
+     box-sizing: border-box;
+ }
++iframe.yomitan-popup[data-visible=true] {
++    opacity: 1;
++    transform: none;
++    transition: opacity 0.16s ease-out, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s;
++}
++@media (prefers-reduced-motion: reduce) {
++    iframe.yomitan-popup,
++    iframe.yomitan-popup[data-visible=true] {
++        transform: none;
++        transition: none;
++    }
++}
+ iframe.yomitan-popup[data-theme=dark] {
+-    background-color: #1e1e1e;
+-    border-color: #666666;
++    background-color: #2b2d31;
++    border-color: rgba(255, 255, 255, 0.1);
+ }
+ iframe.yomitan-popup[data-outer-theme=dark] {
+-    box-shadow: 0 0 10em rgba(255, 255, 255, 0.5);
++    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.5);
+ }
+ iframe.yomitan-popup[data-outer-theme=none] {
+     box-shadow: none;
+diff --git a/ext/images/animeapp-cards.svg b/ext/images/animeapp-cards.svg
+new file mode 100644
+index 00000000..a9a2e31f
+--- /dev/null
++++ b/ext/images/animeapp-cards.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="M180,72H36A20,20,0,0,0,16,92V204a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V92A20,20,0,0,0,180,72Zm-4,128H40V96H176ZM240,52V176a12,12,0,0,1-24,0V56H64a12,12,0,0,1,0-24H220A20,20,0,0,1,240,52Z"/></svg>
+diff --git a/ext/images/animeapp-plus.svg b/ext/images/animeapp-plus.svg
+new file mode 100644
+index 00000000..7d666d7a
+--- /dev/null
++++ b/ext/images/animeapp-plus.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg>
+diff --git a/ext/images/animeapp-speaker.svg b/ext/images/animeapp-speaker.svg
+new file mode 100644
+index 00000000..14622ce2
+--- /dev/null
++++ b/ext/images/animeapp-speaker.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><path d="M160,32V224a8,8,0,0,1-12.91,6.31L77.25,176H32a16,16,0,0,1-16-16V96A16,16,0,0,1,32,80H77.25l69.84-54.31A8,8,0,0,1,160,32Zm32,64a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V104A8,8,0,0,0,192,96Zm32-16a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V88A8,8,0,0,0,224,80Z"/></svg>
 diff --git a/ext/js/app/frontend.js b/ext/js/app/frontend.js
-index 46280d80..4b588a26 100644
+index 46280d80..2667bce3 100644
 --- a/ext/js/app/frontend.js
 +++ b/ext/js/app/frontend.js
-@@ -579,6 +579,11 @@ export class Frontend {
+@@ -182,6 +182,15 @@ export class Frontend {
+         this._application.on('optionsUpdated', this.updateOptions.bind(this));
+         this._application.on('zoomChanged', this._onZoomChanged.bind(this));
+         this._application.on('closePopups', this._onClosePopups.bind(this));
++        // AnimeApp: the phone's Back button closes the popup first (AppActivity.askPage). True: it was open.
++        if (this._pageType === 'web') {
++            Reflect.set(window, 'animeappClosePopup', () => {
++                const popup = this._popup;
++                if (popup === null || !('isVisibleSync' in popup) || !popup.isVisibleSync()) { return false; }
++                this._onClosePopups();
++                return true;
++            });
++        }
+         chrome.runtime.onMessage.addListener(this._onRuntimeMessage.bind(this));
+ 
+         this._textScanner.on('clear', this._onTextScannerClear.bind(this));
+@@ -579,6 +588,11 @@ export class Frontend {
              }
              this._textScanner.excludeSelector = excludeSelectors.join(',');
              this._textScanner.touchEventExcludeSelector = '.gloss-link, .gloss-link *, .tag, .tag *, .inflection';
@@ -31,6 +305,30 @@ index 46280d80..4b588a26 100644
          }
  
          this._updateContentScale();
+diff --git a/ext/js/app/popup.js b/ext/js/app/popup.js
+index 7aa6d1c6..8eab2954 100644
+--- a/ext/js/app/popup.js
++++ b/ext/js/app/popup.js
+@@ -707,6 +707,11 @@ export class Popup extends EventDispatcher {
+         if (!injected) { return; }
+ 
+         const viewport = this._getViewport(this._scaleRelativeToVisualViewport);
++        // AnimeApp: the rounded popup keeps a little distance from the edges of the screen.
++        viewport.left += 8;
++        viewport.top += 8;
++        viewport.right -= 8;
++        viewport.bottom -= 8;
+         let {left, top, width, height, after, below} = this._getPosition(sourceRects, writingMode, viewport);
+ 
+         if (this._displayModeIsFullWidth) {
+@@ -771,6 +776,7 @@ export class Popup extends EventDispatcher {
+     _onVisibleChange({value}) {
+         if (this._visibleValue === value) { return; }
+         this._visibleValue = value;
++        this._frame.dataset.visible = `${value}`; // AnimeApp: fades in and out (popup-outer.css)
+         this._frame.style.setProperty('visibility', value ? 'visible' : 'hidden', 'important');
+         void this._invokeSafe('displayVisibilityChanged', {value});
+     }
 diff --git a/ext/js/application.js b/ext/js/application.js
 index e9536fd1..c4b4086d 100644
 --- a/ext/js/application.js
@@ -94,3 +392,40 @@ index 83b628c8..d5e303c5 100644
              workerScripts: {
                  deflate: ['../../lib/z-worker.js'],
                  inflate: ['../../lib/z-worker.js'],
+diff --git a/ext/js/display/display.js b/ext/js/display/display.js
+index fb8acc5b..fa77caf4 100644
+--- a/ext/js/display/display.js
++++ b/ext/js/display/display.js
+@@ -782,6 +782,8 @@ export class Display extends EventDispatcher {
+ 
+     /** @type {import('display').DirectApiHandler<'displayVisibilityChanged'>} */
+     _onMessageVisibilityChanged({value}) {
++        // AnimeApp: the app's colour may have changed while the popup was hidden (AppTheme.kt).
++        window.dispatchEvent(new Event('animeapp-popup'));
+         this._frameVisible = value;
+         this.trigger('frameVisibilityChange', {value});
+     }
+diff --git a/ext/popup.html b/ext/popup.html
+index 592797dc..edf53f41 100644
+--- a/ext/popup.html
++++ b/ext/popup.html
+@@ -15,6 +15,7 @@
+     <link rel="stylesheet" type="text/css" href="/css/display.css">
+     <link rel="stylesheet" type="text/css" href="/css/display-pronunciation.css">
+     <link rel="stylesheet" type="text/css" href="/css/structured-content.css">
++    <link rel="stylesheet" type="text/css" href="/css/animeapp.css">
+     <script src="/js/display/popup-main.js" type="module"></script>
+ </head>
+ <body>
+diff --git a/ext/search.html b/ext/search.html
+index ec59cdc2..5b2b0b31 100644
+--- a/ext/search.html
++++ b/ext/search.html
+@@ -17,6 +17,7 @@
+     <link rel="stylesheet" type="text/css" href="/css/structured-content.css">
+     <link rel="stylesheet" type="text/css" href="/css/search.css">
+     <link rel="stylesheet" type="text/css" href="/css/search-settings.css">
++    <link rel="stylesheet" type="text/css" href="/css/animeapp.css">
+     <script src="/js/display/search-main.js" type="module"></script>
+ </head>
+ <body hidden>
