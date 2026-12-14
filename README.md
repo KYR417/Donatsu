@@ -128,6 +128,10 @@ Tombol Kembali menutup popup dulu (`animeappClosePopup`).
 Pemutar video buatan kita sendiri, tanpa langkah build: HTML/JS/CSS biasa di
 `android/app/src/main/assets/player/`. Tampilannya senada dengan ttsu (lihat Tampilan di atas), ikon Phosphor.
 
+Tombol layar penuh memiringkan layar walau rotasi otomatis HP mati. Tombol daftar di sebelahnya
+membuka daftar subtitle di samping video; pilihan di layar penuh diingat terpisah (`panelFull`).
+Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `AppActivity.kt`).
+
 - Pilih file video dan subtitle (.srt, .vtt, .ass) sekaligus. Video .mkv (H.264) juga bisa.
 - **Riwayat tontonan** di layar awal Player: video yang pernah dibuka bisa ditonton lagi tanpa
   memilih file ulang, juga setelah aplikasi ditutup. Lanjut dari posisi terakhir, subtitle,

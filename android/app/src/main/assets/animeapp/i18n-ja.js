@@ -179,6 +179,7 @@ window.AnimeAppJapanese = [
   ["Buat kartu", "カード作成"],
   ["Buat kartu Anki dari adegan ini", "この場面からAnkiカードを作成"],
   ["Ganti subtitle", "字幕を変更"],
+  ["Daftar subtitle", "字幕リスト"],
   ["Panel subtitle", "字幕パネル"],
   ["Subtitle", "字幕"],
   ["Putar / jeda", "再生 / 一時停止"],

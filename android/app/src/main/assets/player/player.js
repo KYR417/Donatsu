@@ -94,7 +94,7 @@ const state = {
   userScrolledAt: 0,
 };
 
-const settings = { size: 26, subtitleBg: 'dark', speed: 1, subtitles: true, panel: true, syncMode: 'auto', ...loadSettings() };
+const settings = { size: 26, subtitleBg: 'dark', speed: 1, subtitles: true, panel: true, panelFull: false, syncMode: 'auto', ...loadSettings() };
 
 function loadSettings() {
   try {
@@ -1602,7 +1602,7 @@ $('#stage').addEventListener('click', (event) => {
   lastTap = { time: event.timeStamp, side };
   clearTimeout(showTimer);
   if (again) {
-    skip(side);
+    skip(side, event);
     return;
   }
   skipped = 0;
@@ -1612,7 +1612,7 @@ $('#stage').addEventListener('click', (event) => {
 
 const SKIP_SHOWN_MS = 700;
 let skipTimer = 0;
-function skip(side) {
+function skip(side, tap) {
   if (!Number.isFinite(video.duration)) return;
   skipped += SKIP_SECONDS;
   video.currentTime = Math.min(video.duration, Math.max(0, video.currentTime + side * SKIP_SECONDS));
@@ -1620,8 +1620,22 @@ function skip(side) {
   shown.classList.toggle('back', side < 0);
   $('#skip-text').textContent = `${skipped} detik`;
   shown.classList.add('show');
+  ripple(tap);
+  if (skipped > SKIP_SECONDS) $('#skip-text').animate({ scale: ['1.14', '1'] }, { duration: 220, easing: 'ease-out' });
   clearTimeout(skipTimer);
   skipTimer = setTimeout(() => shown.classList.remove('show'), SKIP_SHOWN_MS);
+}
+// A soft circle that grows from the finger and fades.
+function ripple({ clientX, clientY }) {
+  const box = $('#stage').getBoundingClientRect();
+  const circle = document.createElement('span');
+  circle.className = 'skip-ripple';
+  circle.style.left = `${clientX - box.left}px`;
+  circle.style.top = `${clientY - box.top}px`;
+  $('#skip').before(circle);
+  circle
+    .animate({ scale: ['0.2', '1'], opacity: [0, 1, 0], offset: [0, 0.25, 1] }, { duration: 650, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' })
+    .finished.finally(() => circle.remove());
 }
 $('.skip-arrows').append(icon('play'), icon('play'), icon('play'));
 
@@ -1668,7 +1682,7 @@ $('#stage').addEventListener('pointermove', (event) => {
 let loadingTimer = 0;
 function setLoading(on) {
   clearTimeout(loadingTimer);
-  if (on) loadingTimer = setTimeout(() => body.classList.add('video-loading'), 250);
+  if (on) loadingTimer = setTimeout(() => body.classList.add('video-loading'), skipped ? 900 : 250); // not at once over the skip arrows
   else body.classList.remove('video-loading');
 }
 video.addEventListener('loadstart', () => {
@@ -1789,15 +1803,18 @@ $('#cc-button').addEventListener('click', () => {
   showControls();
 });
 
+// The list beside the video; fullscreen remembers its own choice (at first only the picture).
+const panelOpen = () => !body.classList.contains('panel-closed');
 function applyPanel(open) {
-  settings.panel = open;
+  settings[document.fullscreenElement ? 'panelFull' : 'panel'] = open;
   body.classList.toggle('panel-closed', !open);
+  $('#list-button').setAttribute('aria-pressed', String(open));
   saveSettings();
   if (open) updateSubtitles(true);
 }
 function togglePanel() {
   return morph('panel', $('.stage'), () => {
-    applyPanel(!settings.panel);
+    applyPanel(!panelOpen());
     return $('.stage');
   });
 }
@@ -1992,6 +2009,7 @@ document.addEventListener('fullscreenchange', () => {
   body.classList.toggle('fullscreen', full);
   setIcon($('#fullscreen-button'), full ? 'compress' : 'expand');
   if (!full) screen.orientation?.unlock?.();
+  applyPanel(full ? settings.panelFull : settings.panel);
   updateSubtitles(true);
 });
 
@@ -2010,20 +2028,24 @@ $('#adjust-close').addEventListener('click', () => showAdjust(false));
 
 async function openAdjust() {
   showAdjust(true);
-  if (!settings.panel) await togglePanel();
+  if (!panelOpen()) await togglePanel();
 }
 
 $('#adjust-button').addEventListener('click', () => showAdjust(true));
 $('#panel-close').addEventListener('click', () => void togglePanel());
+$('#list-button').addEventListener('click', () => {
+  if (!panelOpen()) showAdjust(false);
+  void togglePanel();
+});
 $('#gear-button').addEventListener('click', () => {
-  if (settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
+  if (panelOpen() && !$('#tab-adjust').hidden) showAdjust(false);
   else void openAdjust();
 });
 
 async function openSearch() {
   showAdjust(false);
   $('#search-bar').hidden = false;
-  if (!settings.panel) await togglePanel();
+  if (!panelOpen()) await togglePanel();
   $('#search').focus();
 }
 function closeSearch() {
@@ -2464,8 +2486,9 @@ window.addEventListener('animeapp-back', (event) => {
   else if (!$('#series-backdrop').hidden) closeSeriesSearch();
   else if ($('#history-menu')) closeHistoryMenu();
   else if ($('#player').hidden && state.seriesOpen !== null) closeSeries();
-  else if (!$('#player').hidden && settings.panel && !$('#tab-adjust').hidden) showAdjust(false);
-  else if (!$('#player').hidden && settings.panel && !$('#search-bar').hidden) closeSearch();
+  else if (!$('#player').hidden && panelOpen() && !$('#tab-adjust').hidden) showAdjust(false);
+  else if (!$('#player').hidden && panelOpen() && !$('#search-bar').hidden) closeSearch();
+  else if (document.fullscreenElement) return; // the app leaves fullscreen
   else if (!$('#player').hidden) void goHome();
   else return;
   event.preventDefault();
@@ -2479,7 +2502,7 @@ const pickMedia = { label: 'Buka video', icon: ICONS.video, tap: true, run: () =
 window.animeAppDial = {
   idle: () => !$('#player').hidden,
   watching: () => !$('#player').hidden,
-  hidden: () => !$('#player').hidden && settings.panel && !$('#tab-adjust').hidden, // it would cover the sliders
+  hidden: () => !$('#player').hidden && panelOpen() && !$('#tab-adjust').hidden, // it would cover the sliders
   small: () => !$('#player').hidden, // beside the search field, when that is open
   nav: () => ($('#player').hidden ? undefined : false), // no bottom bar over a video
   // Without the subtitle panel the video's own buttons are at the bottom right.
@@ -2504,7 +2527,7 @@ window.animeAppDial = {
       { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
       ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
       {
-        label: settings.panel ? 'Tutup daftar' : 'Buka daftar',
+        label: panelOpen() ? 'Tutup daftar' : 'Buka daftar',
         icon: ICONS.closedCaptioning,
         run: () => void togglePanel(),
       },

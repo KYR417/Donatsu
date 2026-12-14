@@ -13,6 +13,11 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.os.Build
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.annotation.RequiresApi
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -292,6 +297,8 @@ class AppActivity : ComponentActivity() {
                 isEnabled = true
             }
             when {
+                // The Player first closes its popup or the settings beside the video.
+                fullscreenView != null && bottomNav.selected == AppPage.PLAYER -> askPage(playerWebView) { leaveFullscreen() }
                 fullscreenView != null -> leaveFullscreen()
                 dial.isOpen -> dial.close()
                 bottomNav.selected == AppPage.USER && user != null && !isUserList(user.url) ->
@@ -479,6 +486,7 @@ class AppActivity : ComponentActivity() {
                 fullscreenCallback = callback
                 fullscreenLayer.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 fullscreenLayer.visibility = View.VISIBLE
+                takeFullscreenBack(true)
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     hide(WindowInsetsCompat.Type.systemBars())
@@ -545,6 +553,27 @@ class AppActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * In fullscreen WebView takes Back for itself and leaves at once; we ask the page first. Android 13
+     * and later: [fullscreenBack], above WebView's own callback. Before that: the key (below).
+     */
+    @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private val fullscreenBack by lazy {
+        OnBackInvokedCallback { onBackPressedDispatcher.onBackPressed() }
+    }
+
+    private fun takeFullscreenBack(take: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (take) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, fullscreenBack)
+        else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(fullscreenBack)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (fullscreenView == null || event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
     private fun isPlayer(view: WebView) = ::playerWebView.isInitialized && view === playerWebView
 
     private fun leaveFullscreen() {
@@ -554,6 +583,7 @@ class AppActivity : ComponentActivity() {
         fullscreenCallback = null
         fullscreenLayer.removeView(shown)
         fullscreenLayer.visibility = View.GONE
+        takeFullscreenBack(false)
         barsHidden = false
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED

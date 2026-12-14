@@ -15,9 +15,9 @@ body.has-history .start { padding-bottom: 104px; }
   .player .overlay-bottom { padding-left: calc(18px + var(--left)); padding-right: 18px; padding-bottom: var(--bottom); }
   .player .subtitle-overlay { left: max(4%, calc(var(--left) + 8px)); bottom: calc(70px + var(--bottom)); }
   body:not(.controls-visible) .player .subtitle-overlay { bottom: max(4%, calc(var(--bottom) + 4px)); }
-  body:is(.panel-closed, .fullscreen) .player .overlay-top { padding-right: calc(10px + var(--right)); }
-  body:is(.panel-closed, .fullscreen) .player .overlay-bottom { padding-right: calc(18px + var(--right)); }
-  body:is(.panel-closed, .fullscreen) .player .subtitle-overlay { right: max(4%, calc(var(--right) + 8px)); }
+  body.panel-closed .player .overlay-top { padding-right: calc(10px + var(--right)); }
+  body.panel-closed .player .overlay-bottom { padding-right: calc(18px + var(--right)); }
+  body.panel-closed .player .subtitle-overlay { right: max(4%, calc(var(--right) + 8px)); }
   .player .panel { padding-right: var(--right); }
   .player .panel-bar { padding-right: 10px; }
   .player .lines { padding-bottom: calc(90px + var(--bottom)); }

@@ -190,6 +190,7 @@
     ["Buat kartu", "Make card"],
     ["Buat kartu Anki dari adegan ini", "Make an Anki card from this scene"],
     ["Ganti subtitle", "Change subtitles"],
+    ["Daftar subtitle", "Subtitle list"],
     ["Panel subtitle", "Subtitle panel"],
     ["Subtitle", "Subtitles"],
     ["Putar / jeda", "Play / pause"],
