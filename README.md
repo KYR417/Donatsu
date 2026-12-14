@@ -92,9 +92,23 @@ berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi d
 Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu, dan
 bahasa Jepangnya ke `assets/animeapp/i18n-ja.js`.
 
-## Menu bawah: Tonton · Baca · Setelan
+## Beranda
 
-Tiga tab seperti jidoujisho (di kode: Player, Reader, User). **Setelan** berisi semua pengaturan (`assets/player/user.html`):
+Halaman pertama saat aplikasi dibuka (`assets/player/home.html`, `HomeBridge.kt`):
+
+- **Cari kata di kamus**: membuka halaman pencarian Yomitan di tab ini. Tombol mengambang juga
+  bisa mencari teks yang sedang disalin.
+- **Persiapan**: kamus, AnkiDroid, buku, video. Hanya tampil selama ada yang belum, bisa disembunyikan.
+- **Lanjutkan**: buku dengan penanda terbaru dan video terakhir (atau episode berikutnya).
+- **7 hari terakhir**: menit menonton (`days.js`), karakter dibaca (statistik ttsu, kalau dinyalakan),
+  dan kartu yang dibuat lewat Donatsu. Ketuk satu hari untuk angkanya.
+- **Kartu Anki**: jumlah yang perlu diulang di dek terpilih, dibaca dari AnkiDroid.
+
+Data buku dibaca dari database ttsu lewat `assets/animeapp/home-books.js`, tanpa mengubahnya.
+
+## Menu bawah: Beranda · Tonton · Baca · Setelan
+
+Empat tab (di kode: Home, Player, Reader, User). Tombol Kembali dari tab lain menuju Beranda. **Setelan** berisi semua pengaturan (`assets/player/user.html`):
 Tampilan baca, Statistik membaca, Pengaturan statistik, Kamus & popup, Kartu Anki, Data & cadangan,
 serta Versi & lisensi. Tiap menu membuka halaman Settings/Statistics ttsu di dalam tab User; tombol
 keluar ttsu atau tombol Kembali kembali ke daftar. Menu Settings/Statistics di rak buku dihapus;

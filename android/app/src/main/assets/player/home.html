@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beranda</title>
+    <link rel="stylesheet" href="user.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="collections.css" />
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <script type="module" src="home.js"></script>
+  </head>
+  <body>
+    <!-- The Home tab: look a word up, go on where you stopped, and what was done this week. -->
+    <main class="user home">
+      <header class="home-head">
+        <h1>Beranda</h1>
+        <p id="date" translate="no"></p>
+      </header>
+
+      <form id="search" class="search" role="search">
+        <span data-icon="magnifyingGlass"></span>
+        <input id="search-input" type="search" lang="ja" placeholder="Cari kata di kamus" aria-label="Cari kata di kamus" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+      </form>
+
+      <section id="setup" hidden>
+        <div class="section-head">
+          <h2>Persiapan</h2>
+          <span id="setup-count" class="count"></span>
+          <button type="button" id="setup-hide" class="plain">Sembunyikan</button>
+        </div>
+        <ul id="setup-list" class="menu setup-list"></ul>
+      </section>
+
+      <section id="continue">
+        <h2>Lanjutkan</h2>
+        <div id="continue-list" class="continue-list"></div>
+      </section>
+
+      <section id="week">
+        <h2>7 hari terakhir</h2>
+        <div class="card">
+          <p id="day-name" class="day-name"></p>
+          <dl class="numbers">
+            <div><dd id="day-watched" translate="no">0</dd><dt>menit menonton</dt></div>
+            <div><dd id="day-read" translate="no">0</dd><dt>karakter dibaca</dt></div>
+            <div><dd id="day-cards" translate="no">0</dd><dt>kartu dibuat</dt></div>
+          </dl>
+          <div id="bars" class="bars" role="group" aria-label="Menit menonton dan membaca per hari"></div>
+          <p class="bars-note">Tinggi batang: menit menonton dan membaca</p>
+          <a id="statistics-off" class="statistics-off" href="https://appassets.androidplatform.net/settings?tab=Statistics" hidden>Catatan membaca belum menyala. Nyalakan di Setelan.</a>
+        </div>
+      </section>
+
+      <section id="anki" hidden>
+        <h2>Kartu Anki</h2>
+        <div class="card anki-card">
+          <span class="anki-icon" data-icon="cards"></span>
+          <div class="anki-text">
+            <p id="anki-review"></p>
+            <p id="anki-fresh"></p>
+          </div>
+          <button type="button" id="anki-open" class="open">Buka AnkiDroid</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

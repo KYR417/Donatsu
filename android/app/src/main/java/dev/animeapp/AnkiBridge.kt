@@ -14,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.time.LocalDate
 
 /**
  * Talks to AnkiDroid directly through its official content provider
@@ -52,6 +53,7 @@ class AnkiBridge(
             // These work even when AnkiDroid is missing.
             "version" -> { ensureReady(); return API_VERSION }
             "animeappStatus" -> return status()
+            "animeappHome" -> return homeFacts()
             "apiReflect" -> return apiReflect(params)
             "animeappFonts" -> return userFonts.list()
             "animeappFontAdd" -> return userFonts.add(
@@ -118,6 +120,38 @@ class AnkiBridge(
         .put("permission", hasPermission())
         .put("deck", prefs.getString(PREF_DECK, "").orEmpty())
         .put("modelNames", JSONArray(ourModelNames()))
+
+    /** For the Home tab: cards waiting today and cards made per day. Never asks for permission. */
+    private fun homeFacts(): JSONObject {
+        val facts = JSONObject()
+            .put("ready", isInstalled() && hasPermission())
+            .put("made", JSONObject(prefs.getString(PREF_MADE, null) ?: "{}"))
+        if (!facts.getBoolean("ready")) return facts
+        // One deck and its subdecks, or every top deck (their counts include the subdecks').
+        val chosen = chosenDeck()
+        var review = 0
+        var fresh = 0
+        resolver.query(DECKS_URI, arrayOf("deck_name", "deck_count"), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0)
+                if (if (chosen != null) name != chosen else "::" in name) continue
+                val counts = JSONArray(c.getString(1)) // [learning, review, new]
+                review += counts.optInt(0) + counts.optInt(1)
+                fresh += counts.optInt(2)
+            }
+        }
+        return facts.put("review", review).put("fresh", fresh)
+    }
+
+    /** Counts a new card for the Home tab; keeps the last two weeks. */
+    private fun countMade() {
+        val today = LocalDate.now()
+        val made = JSONObject(prefs.getString(PREF_MADE, null) ?: "{}")
+        made.put(today.toString(), made.optInt(today.toString()) + 1)
+        val oldest = today.minusDays(14).toString()
+        for (day in made.keys().asSequence().toList()) if (day < oldest) made.remove(day)
+        prefs.edit().putString(PREF_MADE, made.toString()).apply()
+    }
 
     // --- the chosen deck ------------------------------------------------------
     //
@@ -353,6 +387,7 @@ class AnkiBridge(
                 resolver.update(Uri.withAppendedPath(cardsUri, c.getString(0)), cardValues, null, null)
             }
         }
+        countMade()
         return noteUri.lastPathSegment!!.toLong()
     }
 
@@ -533,6 +568,7 @@ class AnkiBridge(
         // The ready-made note type created by "animeappSetup".
         private const val PREF_CARD_FONT_CSS = "card_font_css"
         private const val PREF_DECK = "deck"
+        private const val PREF_MADE = "made"
         private const val PREF_FONT_FILE = "font_file_"
         private const val PREF_MODEL_ID = "model_id"
         private const val PREF_MODEL_NAMES = "model_names"

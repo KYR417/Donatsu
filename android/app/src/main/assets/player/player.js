@@ -17,14 +17,19 @@ import {
   trimHistory,
   updateEntry,
 } from './library.js';
+import { addWatched } from './days.js';
 import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
 import {
   chooseLogo,
   chooseSeries,
   groupHistory,
   identifyHistory,
+  inOrder,
+  isFinished,
+  isStarted,
   keepMatches,
   matchTitles,
+  nextEpisode,
   onlineInfoEnabled,
   parseVideoName,
   pictureUrl,
@@ -554,6 +559,15 @@ video.addEventListener('timeupdate', () => {
   if (Date.now() - lastProgressSave > 5000) saveProgress();
 });
 video.addEventListener('pause', () => saveProgress(true));
+
+// How long was watched each day, for the Home tab: real time, so a faster speed counts less.
+let watchedAt = 0;
+video.addEventListener('timeupdate', () => {
+  const now = Date.now();
+  const seconds = (now - watchedAt) / 1000;
+  watchedAt = now;
+  if (!video.paused && seconds < 2) addWatched(seconds);
+});
 video.addEventListener('seeked', () => {
   if (video.paused) saveProgress(true);
 });
@@ -759,28 +773,6 @@ async function setNames(entries, names) {
   for (const entry of entries) await updateEntry(entry.id, { names });
   state.partOpen = null;
   await renderHistory();
-}
-
-const isFinished = (entry) => Boolean(entry.duration && entry.position > entry.duration - 10);
-const isStarted = (entry) => entry.position >= 5 && !isFinished(entry);
-
-/** Episodes in their order; file names by name ("2" before "10"). */
-function inOrder(entries) {
-  const numberOf = (entry) => (entry.names === 'file' || entry.view?.plain ? 0 : entry.view?.episode ?? entry.episode ?? 1e9);
-  // File names: subfolder by subfolder, as in the folder itself.
-  const folderOf = (entry) => (entry.names === 'file' ? entry.work?.sub || '' : '');
-  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
-  return [...entries].sort((a, b) => numberOf(a) - numberOf(b) || byName(folderOf(a), folderOf(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-}
-
-/** What to watch now: the one stopped halfway, else the one after the last finished, else the first. */
-function nextEpisode(ordered) {
-  const newest = (list) => [...list].sort((a, b) => b.watchedAt - a.watchedAt)[0];
-  const started = newest(ordered.filter(isStarted));
-  const finished = newest(ordered.filter(isFinished));
-  if (started && (!finished || started.watchedAt > finished.watchedAt)) return started;
-  const after = finished ? ordered.slice(ordered.indexOf(finished) + 1).find((entry) => !isFinished(entry)) : null;
-  return after || started || ordered.find((entry) => !isFinished(entry)) || ordered[0];
 }
 
 /** Fills `box` with the title: as its logo when there is one, else as text. */
@@ -1406,6 +1398,8 @@ async function goHome() {
   }
 }
 window.animeAppHome = () => void goHome();
+/** The Home tab's "Lanjutkan". */
+window.animeAppPlay = (id) => void openFromHistory(id).then(() => state.historyId === id && video.play().catch(() => {}));
 /** The app calls this when another tab is shown or the app is left. */
 window.animeAppPause = () => video.pause();
 

@@ -51,6 +51,8 @@ class AppActivity : ComponentActivity() {
     private lateinit var pages: FrameLayout
     private lateinit var playerPage: View
     private lateinit var playerWebView: WebView
+    /** The Home tab; a looked-up word opens the dictionary's search page in it. */
+    private lateinit var homeWebView: WebView
     /** The User tab (all settings): made the first time it is opened. */
     private var userWebView: WebView? = null
     private lateinit var bottomNav: BottomNav
@@ -149,6 +151,7 @@ class AppActivity : ComponentActivity() {
     private lateinit var downloadsScript: String
     private lateinit var yomitanShim: String
     private lateinit var i18nScript: String
+    private lateinit var homeBooksScript: String
     private var hasStartScripts = false
     private var isDebuggable = false
 
@@ -181,6 +184,7 @@ class AppActivity : ComponentActivity() {
         downloadsScript = readAsset("animeapp/downloads.js")
         i18nScript = readAsset("animeapp/i18n-ja.js") + readAsset("animeapp/i18n.js")
         dialScript = readAsset("animeapp/dial.js")
+        homeBooksScript = readAsset("animeapp/home-books.js")
         // Stand-in for the browser-extension system, so Yomitan can run in our WebViews.
         yomitanShim = readAsset("animeapp/yomitan-shim.js")
             .replace("__ANIMEAPP_YOMITAN_ORIGIN__", yomitanServer.origin)
@@ -189,7 +193,15 @@ class AppActivity : ComponentActivity() {
         hasStartScripts = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (!hasStartScripts) Log.w(TAG, "This WebView is too old for Yomitan (no document-start scripts)")
 
+        homeWebView = createLocalWebView(onHistoryChanged = null, ownYomitan = false)
+        homeWebView.addJavascriptInterface(HomeBridge(applicationContext, homeActions), HomeBridge.JS_NAME)
+        val homeAnswers = HomeBridge.Answers { kind, json ->
+            runOnUiThread { homeWebView.evaluateJavascript("window.homeAnswer && homeAnswer(${JSONObject.quote(kind)}, $json)", null) }
+        }
+
         webView = createLocalWebView(onHistoryChanged = ::onReaderHistoryChanged)
+        webView.visibility = View.INVISIBLE
+        webView.addJavascriptInterface(homeAnswers, HomeBridge.ANSWERS_JS_NAME)
         // Export / backup files from ttsu are saved through this bridge.
         webView.addJavascriptInterface(bookEdges, BookEdges.JS_NAME)
         if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(webView, BookEdges.START_SCRIPT, ourOrigins)
@@ -197,6 +209,7 @@ class AppActivity : ComponentActivity() {
 
         // The Player page (assets/player): video + subtitles, with the same dictionary popup.
         playerWebView = createLocalWebView(onHistoryChanged = null)
+        playerWebView.addJavascriptInterface(homeAnswers, HomeBridge.ANSWERS_JS_NAME)
         playerWebView.addJavascriptInterface(bookEdges, BookEdges.JS_NAME)
         if (hasStartScripts) WebViewCompat.addDocumentStartJavaScript(playerWebView, BookEdges.START_SCRIPT, ourOrigins)
         // Watch history: videos stay playable after the app was closed (see MediaLibrary).
@@ -216,11 +229,12 @@ class AppActivity : ComponentActivity() {
         playerPage = BottomNav.playerPage(this, playerWebView)
             .apply { visibility = View.GONE }
 
-        // Main screen: the pages; the Player / Reader / User bar floats over them (in root).
+        // Main screen: the pages; the Home / Player / Reader / User bar floats over them (in root).
         pages = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(webView)
             addView(playerPage)
+            addView(homeWebView)
         }
         motion = PageMotion(this, pages)
         bottomNav = BottomNav(this, ::onTabTapped).also { it.applyLanguage(appLanguage) }
@@ -269,7 +283,7 @@ class AppActivity : ComponentActivity() {
         updateBottomNav()
 
         // The phone's Back button: first close what is open on the page (fullscreen, a menu, the
-        // video), then the book shelf, then leave the app.
+        // video or the book), then the Home tab, then leave the app.
         onBackPressedDispatcher.addCallback(this) {
             val user = userWebView
             val leaveApp = {
@@ -284,24 +298,33 @@ class AppActivity : ComponentActivity() {
                     // Yomitan's own settings open from the dictionary page: back there, else the menu.
                     if (Uri.parse(user.url ?: "").host == LocalAssetServer.YOMITAN_HOST && user.canGoBack()) user.goBack()
                     else backToUserList()
-                bottomNav.selected == AppPage.USER -> goToShelf()
-                bottomNav.selected == AppPage.PLAYER -> askPage(playerWebView) { goToShelf() }
-                else -> askPage(webView) { if (isShelf(webView.url)) leaveApp() else webView.loadUrl(shelfUrl) }
+                bottomNav.selected == AppPage.USER -> showPage(AppPage.HOME)
+                bottomNav.selected == AppPage.PLAYER -> askPage(playerWebView) { showPage(AppPage.HOME) }
+                bottomNav.selected == AppPage.READER ->
+                    askPage(webView) { if (isShelf(webView.url)) showPage(AppPage.HOME) else webView.loadUrl(shelfUrl) }
+                !isHome(homeWebView.url) -> motion.open(homeWebView, homeUrl, forward = false)
+                else -> leaveApp()
             }
         }
 
+        homeWebView.loadUrl(homeUrl)
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(startUrl(intent) ?: shelfUrl)
         }
         playerWebView.loadUrl("${playerServer.origin}/")
+        // Asked for a page of the Reader, or Android closed the app while a book was open: back there.
+        if (startUrl(intent) != null || savedInstanceState?.getString(STATE_PAGE) == AppPage.READER.name) {
+            showPage(AppPage.READER, slide = false)
+        }
     }
 
     /**
      * A WebView for our own local pages (ttsu, the Player): files come from the APK, Yomitan's
      * popup works, cards go to AnkiDroid, and links to other websites open in the browser.
+     * [ownYomitan] false: no popup on our pages in it, only Yomitan's own pages work (less to start).
      */
     @SuppressLint("SetJavaScriptEnabled")
-    private fun createLocalWebView(onHistoryChanged: (() -> Unit)?): WebView = WebView(this).apply {
+    private fun createLocalWebView(onHistoryChanged: (() -> Unit)?, ownYomitan: Boolean = true): WebView = WebView(this).apply {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
@@ -328,7 +351,7 @@ class AppActivity : ComponentActivity() {
             WebViewCompat.addDocumentStartJavaScript(this, dialScript, ourOrigins)
             WebViewCompat.addDocumentStartJavaScript(this, downloadsScript, ourOrigins)
             // Must run before any Yomitan code, in every frame of our origins.
-            WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, ourOrigins)
+            WebViewCompat.addDocumentStartJavaScript(this, yomitanShim, if (ownYomitan) ourOrigins else setOf(yomitanServer.origin))
         }
 
         // Yomitan adds cards to AnkiDroid through this channel (only our own pages can use it).
@@ -362,6 +385,7 @@ class AppActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (view === homeWebView && isDictionarySearch(url)) view.evaluateJavascript(HomeBridge.SEARCH_STYLE, null)
                 motion.pageLoaded(view, url)
                 // Older WebViews: add the script once the page has loaded.
                 if (!hasStartScripts && Uri.parse(url).host in ourHosts) {
@@ -377,6 +401,16 @@ class AppActivity : ComponentActivity() {
                 // in the User tab, where all settings live.
                 if (view !== userWebView && isSettingsPage(request.url)) {
                     openInUser(request.url.toString())
+                    return true
+                }
+                // Links on the Home tab to the settings, its own or Yomitan's.
+                if (view === homeWebView && request.isForMainFrame && request.url.host in ourHosts) {
+                    val url = request.url.toString()
+                    when {
+                        isUserList(url) -> onTabTapped(AppPage.USER)
+                        isHome(url) || isDictionarySearch(url) -> return false
+                        else -> openInUser(url)
+                    }
                     return true
                 }
                 if (view === userWebView && request.isForMainFrame && request.url.host in ourHosts) {
@@ -467,34 +501,47 @@ class AppActivity : ComponentActivity() {
 
     /**
      * Back was pressed: the page gets an "animeapp-back" event. If it did something with it (it
-     * called preventDefault) that was all, else [otherwise] runs. [home]: go straight to the shelf.
+     * called preventDefault) that was all, else [otherwise] runs.
      */
-    private fun askPage(view: WebView, home: Boolean = false, otherwise: () -> Unit) {
+    private fun askPage(view: WebView, otherwise: () -> Unit) {
         view.evaluateJavascript(
-            "!window.dispatchEvent(new CustomEvent('animeapp-back', {cancelable: true, detail: {home: $home}}))",
+            "!window.dispatchEvent(new CustomEvent('animeapp-back', {cancelable: true, detail: {home: false}}))",
         ) { handled -> if (handled != "true") otherwise() }
     }
 
-    /** True while the book open in the hidden Reader is being closed, before Reader is shown. */
-    private var shelfPending = false
+    // ---- The Home tab (home.html, HomeBridge) ----
 
-    /** From another tab to the book shelf; an open book is closed first (its place is saved). */
-    private fun goToShelf() {
-        if (isShelf(webView.url)) {
-            showPage(AppPage.READER)
-            return
+    private val homeUrl get() = "${playerServer.origin}/home.html"
+
+    private fun isHome(url: String?) = url == null || url.substringBefore('?') == homeUrl
+
+    private fun isDictionarySearch(url: String?) = url?.substringBefore('?') == "${yomitanServer.origin}/search.html"
+
+    /** The Home tab comes on screen: it looks again at what was watched, read and made. */
+    private fun refreshHome() = homeWebView.evaluateJavascript("window.homeRefresh && homeRefresh()", null)
+
+    private val homeActions = object : HomeBridge.Actions {
+        override fun askPages() = runOnUiThread {
+            webView.evaluateJavascript(homeBooksScript, null)
+            playerWebView.evaluateJavascript(HomeBridge.DICTIONARIES_SCRIPT, null)
         }
-        if (shelfPending) return
-        shelfPending = true
-        askPage(webView, home = true) { webView.loadUrl(shelfUrl) }
-        // Normally Reader is shown as soon as the shelf is there; this is for when the book asks first.
-        pages.postDelayed(::showPendingShelf, 1500)
-    }
 
-    private fun showPendingShelf() {
-        if (!shelfPending) return
-        shelfPending = false
-        showPage(AppPage.READER)
+        override fun openVideo(id: String) = runOnUiThread {
+            showPage(AppPage.PLAYER)
+            playerWebView.evaluateJavascript("window.animeAppPlay && animeAppPlay(${JSONObject.quote(id)})", null)
+        }
+
+        override fun openBook(id: Int) = runOnUiThread {
+            val open = webView.url?.let(Uri::parse)
+            if (!isBook(webView.url) || open?.getQueryParameter("id") != "$id") webView.loadUrl("${ttsuServer.origin}/b?id=$id")
+            showPage(AppPage.READER)
+        }
+
+        override fun openTab(page: AppPage) = runOnUiThread { showPage(page) }
+
+        override fun search(text: String) = runOnUiThread {
+            motion.open(homeWebView, "${yomitanServer.origin}/search.html?query=${Uri.encode(text)}", forward = true)
+        }
     }
 
     private fun isPlayer(view: WebView) = ::playerWebView.isInitialized && view === playerWebView
@@ -516,7 +563,10 @@ class AppActivity : ComponentActivity() {
     /** "Local media" in the Player's top bar: back to the player's start screen to pick files. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        startUrl(intent)?.let { webView.loadUrl(it) }
+        startUrl(intent)?.let {
+            webView.loadUrl(it)
+            showPage(AppPage.READER)
+        }
     }
 
     /** Optional start page (only our own local pages), e.g. Yomitan's settings. */
@@ -538,6 +588,7 @@ class AppActivity : ComponentActivity() {
     }
 
     private fun currentWebView(): WebView? = when (bottomNav.selected) {
+        AppPage.HOME -> homeWebView
         AppPage.PLAYER -> playerWebView
         AppPage.READER -> webView
         AppPage.USER -> userWebView
@@ -568,7 +619,7 @@ class AppActivity : ComponentActivity() {
         val url = webView.url
         // On its way from a book to the settings, the Reader comes back to the book at once.
         if (!isSettingsPage(url?.let(Uri::parse))) bookFillsScreen = isBook(url)
-        for (page in listOfNotNull(webView, playerPage, userWebView)) {
+        for (page in listOfNotNull(homeWebView, webView, playerPage, userWebView)) {
             val fills = (page === webView && bookFillsScreen) || (page === playerPage && videoFillsScreen)
             val free = if (fills) Insets.NONE else edges
             val layout = page.layoutParams as? FrameLayout.LayoutParams ?: continue
@@ -663,7 +714,6 @@ class AppActivity : ComponentActivity() {
                 }
             }
         }
-        if (isShelf(url)) showPendingShelf()
         updateBottomNav()
     }
 
@@ -693,7 +743,9 @@ class AppActivity : ComponentActivity() {
 
     /** A tab on the bottom bar was tapped. User always opens on its menu, not on a page left open. */
     private fun onTabTapped(page: AppPage) {
-        shelfPending = false // the user chose another page meanwhile
+        if (page == AppPage.HOME && !isHome(homeWebView.url)) {
+            if (bottomNav.selected == AppPage.HOME) motion.open(homeWebView, homeUrl, forward = false) else homeWebView.loadUrl(homeUrl)
+        }
         userRequest++
         if (page == AppPage.USER && !isUserList(userWebView?.url ?: userListUrl)) backToUserList()
         if (page == AppPage.USER && userWebView == null) {
@@ -727,6 +779,7 @@ class AppActivity : ComponentActivity() {
     private var userRequest = 0
 
     private fun pageView(page: AppPage): View = when (page) {
+        AppPage.HOME -> homeWebView
         AppPage.PLAYER -> playerPage
         AppPage.READER -> webView
         AppPage.USER -> userView()
@@ -738,6 +791,7 @@ class AppActivity : ComponentActivity() {
         if (page == current) return
         userRequest++
         if (current == AppPage.PLAYER) pauseVideo()
+        if (page == AppPage.HOME) refreshHome()
         val incoming = pageView(page)
         bottomNav.select(page)
         // The bar was just used, or the page is new: it stays until the page is scrolled.
@@ -746,7 +800,7 @@ class AppActivity : ComponentActivity() {
         incomingWeb?.evaluateJavascript("window.animeAppNav && animeAppNav.show()", null)
         val show = { incoming.visibility = View.VISIBLE }
         val settle = {
-            for (view in listOfNotNull(playerPage, webView, userWebView)) {
+            for (view in listOfNotNull(homeWebView, playerPage, webView, userWebView)) {
                 if (view !== pageView(bottomNav.selected)) view.visibility = View.INVISIBLE
             }
             // Out of sight now: put the User tab back on its menu for next time.
@@ -773,11 +827,13 @@ class AppActivity : ComponentActivity() {
     companion object {
         private const val TAG = "AnimeApp"
         const val EXTRA_URL = "dev.animeapp.URL"
+        private const val STATE_PAGE = "page"
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+        outState.putString(STATE_PAGE, bottomNav.selected.name)
     }
 
     /** Status and navigation bar icons: light on the dark theme, dark on the light theme. */
@@ -805,7 +861,7 @@ class AppActivity : ComponentActivity() {
         BottomNav.applyTheme(playerPage, palette)
         updateDial()
         val script = AppTheme.script(appTheme.resolvedName)
-        for (view in listOfNotNull(webView, playerWebView, userWebView)) {
+        for (view in listOfNotNull(homeWebView, webView, playerWebView, userWebView)) {
             view.setBackgroundColor(palette.page)
             view.evaluateJavascript(script, null)
         }
@@ -821,7 +877,7 @@ class AppActivity : ComponentActivity() {
     private fun applyLanguage() {
         bottomNav.applyLanguage(appLanguage)
         val script = AppLanguage.script(appLanguage.current)
-        for (view in listOfNotNull(webView, playerWebView, userWebView)) view.evaluateJavascript(script, null)
+        for (view in listOfNotNull(homeWebView, webView, playerWebView, userWebView)) view.evaluateJavascript(script, null)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -837,6 +893,11 @@ class AppActivity : ComponentActivity() {
         playerWebView.evaluateJavascript("window.animeAppPause && animeAppPause()", null)
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshHome()
+    }
+
     /** The app is no longer on screen: the video must not go on unseen. */
     override fun onStop() {
         pauseVideo()
@@ -848,6 +909,7 @@ class AppActivity : ComponentActivity() {
     override fun onDestroy() {
         pendingAnkiPermission?.complete(false)
         ankiExecutor.shutdown()
+        homeWebView.destroy()
         webView.destroy()
         playerWebView.destroy()
         userWebView?.destroy()

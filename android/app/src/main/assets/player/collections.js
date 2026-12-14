@@ -711,3 +711,25 @@ export function seriesFacts(series) {
     .filter(Boolean)
     .join(' · ');
 }
+
+export const isFinished = (entry) => Boolean(entry.duration && entry.position > entry.duration - 10);
+export const isStarted = (entry) => entry.position >= 5 && !isFinished(entry);
+
+/** Episodes in their order; file names by name ("2" before "10"). */
+export function inOrder(entries) {
+  const numberOf = (entry) => (entry.names === 'file' || entry.view?.plain ? 0 : entry.view?.episode ?? entry.episode ?? 1e9);
+  // File names: subfolder by subfolder, as in the folder itself.
+  const folderOf = (entry) => (entry.names === 'file' ? entry.work?.sub || '' : '');
+  const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+  return [...entries].sort((a, b) => numberOf(a) - numberOf(b) || byName(folderOf(a), folderOf(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** What to watch now: the one stopped halfway, else the one after the last finished, else the first. */
+export function nextEpisode(ordered) {
+  const newest = (list) => [...list].sort((a, b) => b.watchedAt - a.watchedAt)[0];
+  const started = newest(ordered.filter(isStarted));
+  const finished = newest(ordered.filter(isFinished));
+  if (started && (!finished || started.watchedAt > finished.watchedAt)) return started;
+  const after = finished ? ordered.slice(ordered.indexOf(finished) + 1).find((entry) => !isFinished(entry)) : null;
+  return after || started || ordered.find((entry) => !isFinished(entry)) || ordered[0];
+}

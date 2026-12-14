@@ -27,10 +27,10 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** The app's main pages, in the order they sit on the bottom bar. */
-enum class AppPage { PLAYER, READER, USER }
+enum class AppPage { HOME, PLAYER, READER, USER }
 
 /**
- * The floating bar at the bottom of the main screen: Player, Reader and User (all settings).
+ * The floating bar at the bottom of the main screen: Home, Player, Reader and User (all settings).
  * A rounded pill with a highlight behind the current tab; tap a tab, or slide a finger along
  * the bar and the highlight follows it (the page switches when the finger lifts).
  * It floats over the pages: it goes while the user scrolls down, watches or reads a book.
@@ -48,7 +48,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         addView(pill, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58), Gravity.CENTER_HORIZONTAL))
     }
 
-    var selected = AppPage.READER
+    var selected = AppPage.HOME
         private set
 
     private var idleColor = Color.rgb(148, 163, 184)
@@ -71,6 +71,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
 
     /** The tabs' names, in the app's language. */
     fun applyLanguage(language: AppLanguage) {
+        pill.setLabel(AppPage.HOME, language.pick("Beranda", "Home", "ホーム"))
         pill.setLabel(AppPage.PLAYER, language.pick("Tonton", "Watch", "見る"))
         pill.setLabel(AppPage.READER, language.pick("Baca", "Read", "読む"))
         pill.setLabel(AppPage.USER, language.pick("Setelan", "Settings", "設定"))
@@ -108,13 +109,14 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
 
         private var downX = 0f
         private var dragging = false
-        private var hover = AppPage.READER
+        private var hover = AppPage.HOME
 
         init {
             orientation = HORIZONTAL
             setWillNotDraw(false)
             elevation = dp(6).toFloat()
             setPadding(dp(6), 0, dp(6), 0)
+            addItem(AppPage.HOME, R.drawable.ic_nav_home)
             addItem(AppPage.PLAYER, R.drawable.ic_nav_player)
             addItem(AppPage.READER, R.drawable.ic_nav_reader)
             addItem(AppPage.USER, R.drawable.ic_nav_settings)
@@ -149,10 +151,10 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
             stretch = 1f
         }
 
-        private val itemWidth get() = (width - paddingLeft - paddingRight) / 3f
+        private val itemWidth get() = (width - paddingLeft - paddingRight) / AppPage.entries.size.toFloat()
         private fun centerOf(page: AppPage) = paddingLeft + itemWidth * (page.ordinal + 0.5f)
         private fun pageAt(x: Float): AppPage {
-            val index = ((x - paddingLeft) / itemWidth).toInt().coerceIn(0, 2)
+            val index = ((x - paddingLeft) / itemWidth).toInt().coerceIn(0, AppPage.entries.lastIndex)
             return AppPage.entries[index]
         }
 
@@ -234,7 +236,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
                         animator?.cancel()
                     }
                     if (dragging) {
-                        center = event.x.coerceIn(centerOf(AppPage.PLAYER), centerOf(AppPage.USER))
+                        center = event.x.coerceIn(centerOf(AppPage.entries.first()), centerOf(AppPage.entries.last()))
                         stretch = 1f
                         val page = pageAt(event.x)
                         if (page != hover) {
