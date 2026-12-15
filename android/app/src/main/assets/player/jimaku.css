@@ -1,0 +1,33 @@
+/* Subtitles from jimaku.cc (jimaku.js): the sheet in the Player, and the settings page. */
+
+.jimaku-link { display: inline-block; padding: 10px 4px; color: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- The sheet ---- */
+.jimaku-sheet { height: min(680px, 88%); display: flex; flex-direction: column; overflow: hidden; color: var(--gray-100); }
+.jimaku-sheet .sheet-header,
+.jimaku-sheet form { flex: none; }
+.jimaku-sheet .magnet-form { margin-bottom: 10px; }
+.jimaku-sheet .magnet-hint { margin: 8px 0; line-height: 20px; }
+.jimaku-sheet .series-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.jimaku-entry { flex: none; padding: 2px 0 8px; }
+.jimaku-entry-name { font-size: 16px; line-height: 22px; font-weight: 700; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.jimaku-chips { display: flex; gap: 8px; margin-top: 10px; }
+.jimaku-chips:empty { display: none; }
+.jimaku-chips button { min-height: 40px; padding: 0 16px; border-radius: 20px; background: color-mix(in srgb, currentColor 10%, transparent); color: var(--gray-100); font-size: 14px; font-weight: 600; }
+.jimaku-chips button[aria-pressed='true'] { background: var(--accent-fill); color: var(--accent-ink); }
+.jimaku-result { min-height: 56px; padding: 10px 8px; }
+.jimaku-result > div { min-width: 0; }
+.jimaku-result .series-result-name { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
+.jimaku-result:disabled { opacity: 0.5; }
+.no-subtitles-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+/* ---- The settings page ---- */
+.jimaku-key-row { display: flex; gap: 8px; }
+.jimaku-key-row input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--glass); color: var(--gray-100); font: inherit; font-size: 16px; }
+.jimaku-key-row input:focus { outline: 0; border-color: var(--accent); }
+.jimaku-button { height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--glass); color: var(--gray-100); font: inherit; font-size: 15px; font-weight: 600; }
+.jimaku-button.primary { background: var(--accent-fill); color: var(--accent-ink); }
+.jimaku-button:disabled { opacity: 0.5; }
+.jimaku-saved { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 8px 8px 8px 16px; border: 1px solid var(--glass-border); border-radius: 16px; background: var(--glass); font-size: 16px; font-weight: 500; }
+.jimaku-saved[hidden] { display: none; }
+.jimaku-settings .note { margin-top: 12px; }

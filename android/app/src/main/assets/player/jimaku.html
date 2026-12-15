@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Subtitle Jimaku</title>
+    <link rel="stylesheet" href="user.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="jimaku.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <script type="module" src="user.js"></script>
+  </head>
+  <body>
+    <!-- Opened from the User tab: the user's own key for jimaku.cc (jimaku.js). -->
+    <main class="user">
+      <header class="page-head">
+        <a class="back" href="user.html" aria-label="Kembali"></a>
+        <h1>Subtitle Jimaku</h1>
+      </header>
+      <section class="jimaku-settings">
+        <div id="jimaku-saved" class="jimaku-saved" hidden>
+          <span>API key tersimpan</span>
+          <button type="button" id="jimaku-remove" class="jimaku-button">Hapus</button>
+        </div>
+        <form id="jimaku-key-form" hidden>
+          <div class="jimaku-key-row">
+            <input type="password" placeholder="API key Jimaku" aria-label="API key Jimaku" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+            <button type="submit" class="jimaku-button primary">Simpan</button>
+          </div>
+          <p class="note jimaku-key-status" role="status" hidden></p>
+        </form>
+        <p class="note">Dengan API key, subtitle Jepang bisa dicari langsung saat menonton: tekan tombol melayang, lalu Cari di Jimaku.</p>
+        <p class="note">Key-nya gratis. Masuk ke jimaku.cc, buka halaman akun, lalu buat API key. Key hanya disimpan di HP ini dan hanya dikirim ke jimaku.cc.</p>
+        <a class="jimaku-link" href="https://jimaku.cc/account">Buka jimaku.cc</a>
+      </section>
+    </main>
+  </body>
+</html>

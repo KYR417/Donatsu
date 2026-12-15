@@ -1,7 +1,8 @@
-// The User tab (user.html), its pages (look.html, language.html, anime-info.html) and the About
-// page (about.html).
+// The User tab (user.html), its pages (look.html, language.html, anime-info.html, jimaku.html)
+// and the About page (about.html).
 import { USER_ICONS } from './user-icons.js';
 import { stepSlider } from './steps.js';
+import { hasJimaku, hasKey, removeKey, setupKeyForm } from './jimaku.js';
 
 // ttsu's local address; its settings pages open inside the User tab.
 const TTSU_ORIGIN = 'https://appassets.androidplatform.net';
@@ -40,6 +41,7 @@ if (searchInput) {
     ['Statistik', 'Membaca', `${TTSU_ORIGIN}/statistics`],
     ...['Catat statistik'].map(ttsu('Statistics', 'Atur statistik')),
     ['Info anime', 'Menonton', 'anime-info.html'],
+    ['API key Jimaku', 'Subtitle Jimaku', 'jimaku.html'],
     ...inDictionary.map(ttsu('Dictionary', 'Kamus')),
     ['Kartu Anki', 'Kamus & Anki', `${TTSU_ORIGIN}/settings?tab=Dictionary&section=anki`],
     ...['Ekspor cadangan', 'Impor cadangan'].map(ttsu('Data', 'Cadangan')),
@@ -187,6 +189,21 @@ if (animeInfoSection) {
       show();
     });
   }
+  show();
+}
+
+// The API key for Jimaku's subtitles (jimaku.js): enter it, or delete the saved one.
+const jimakuForm = document.getElementById('jimaku-key-form');
+if (jimakuForm && hasJimaku()) {
+  const show = () => {
+    document.getElementById('jimaku-saved').hidden = !hasKey();
+    jimakuForm.hidden = hasKey();
+  };
+  setupKeyForm(jimakuForm, show);
+  document.getElementById('jimaku-remove').addEventListener('click', () => {
+    removeKey();
+    show();
+  });
   show();
 }
 

@@ -191,6 +191,10 @@ Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `
   dan diketuk untuk loncat ke baris itu. Tab "Atur": geser waktu subtitle, kecepatan, dan tampilan subtitle (ukuran huruf
   14–60 px dengan penggeser atau A−/A+, latar Gelap / Tipis / Tanpa latar; tanpa latar tulisan
   diberi garis tepi hitam supaya tetap terbaca). Pengaturan disimpan.
+- **Subtitle dari Jimaku** (tombol melayang → "Cari di Jimaku", `jimaku.js` dan `JimakuBridge.kt`): judul dicari lewat nomor
+  AniList atau nama file, lalu daftar file untuk episodenya; ketuk satu untuk mengunduh dan memakainya. Perlu API key
+  gratis dari jimaku.cc (Setelan → Subtitle Jimaku). Key disimpan di sisi Android, tidak bisa dibaca halaman, tidak ikut
+  cadangan Android, dan hanya dikirim ke jimaku.cc. File arsip (zip, 7z) belum didukung.
 - **Sinkron otomatis** (tombol "Sinkron" di samping kotak cari, atau tab Atur), seperti Entei:
   - *Subtitle video*: cocokkan dengan subtitle bawaan di dalam file MKV (bahasa apa saja, lagu
     pembuka/penutup diabaikan). Paling tepat; bisa menggeser bagian episode yang berbeda

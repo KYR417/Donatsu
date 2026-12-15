@@ -231,6 +231,7 @@ class AppActivity : ComponentActivity() {
         }
         // Online: play from a magnet link while it downloads (see TorrentStreamer).
         playerWebView.addJavascriptInterface(torrents, TorrentStreamer.JS_NAME)
+        playerWebView.addJavascriptInterface(jimakuFor(playerWebView), JimakuBridge.JS_NAME)
         playerPage = BottomNav.playerPage(this, playerWebView)
             .apply { visibility = View.GONE }
 
@@ -518,6 +519,10 @@ class AppActivity : ComponentActivity() {
         ) { handled -> if (handled != "true") otherwise() }
     }
 
+    /** Subtitles from Jimaku: the Player searches them, the settings hold the key. */
+    private fun jimakuFor(view: WebView) =
+        JimakuBridge(applicationContext) { script -> runOnUiThread { view.evaluateJavascript(script, null) } }
+
     // ---- The Home tab (home.html, HomeBridge) ----
 
     private val homeUrl get() = "${playerServer.origin}/home.html"
@@ -757,6 +762,7 @@ class AppActivity : ComponentActivity() {
             userWebView = it
             // Backups and statistics are exported from the settings too.
             it.addJavascriptInterface(DownloadBridge(applicationContext, appLanguage), DownloadBridge.JS_NAME)
+            it.addJavascriptInterface(jimakuFor(it), JimakuBridge.JS_NAME)
             fitPages()
             it.loadUrl(userListUrl)
         }

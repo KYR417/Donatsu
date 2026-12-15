@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="steps.css" />
     <link rel="stylesheet" href="collections.css" />
     <link rel="stylesheet" href="import.css" />
+    <link rel="stylesheet" href="jimaku.css" />
     <link rel="stylesheet" href="motion.css" />
     <link rel="stylesheet" href="speed-dial.css" />
     <script src="shadow-roots.js"></script>
@@ -171,11 +172,14 @@
           <ol id="lines" class="lines"></ol>
           <div id="no-subtitles" class="empty" hidden>
             <p>Belum ada subtitle.</p>
-            <label class="button">
-              <span data-icon="folderOpen"></span>
-              <span>Pilih subtitle</span>
-              <input id="subtitle-input-2" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
-            </label>
+            <div class="no-subtitles-actions">
+              <button type="button" id="jimaku-open" class="button primary" hidden><span data-icon="magnifyingGlass"></span><span>Cari di Jimaku</span></button>
+              <label class="button">
+                <span data-icon="folderOpen"></span>
+                <span>Pilih subtitle</span>
+                <input id="subtitle-input-2" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" hidden />
+              </label>
+            </div>
           </div>
           <div id="search-bar" class="panel-foot" hidden>
             <div class="search">
@@ -240,6 +244,37 @@
           </div>
         </div>
       </aside>
+    </div>
+
+    <!-- Subtitles from jimaku.cc: the key first, then the title, then its files (jimaku.js). -->
+    <div id="jimaku-backdrop" class="sheet-backdrop scan-disable" hidden>
+      <div class="sheet series-sheet jimaku-sheet" role="dialog" aria-labelledby="jimaku-title">
+        <div class="sheet-header">
+          <h2 id="jimaku-title">Subtitle dari Jimaku</h2>
+          <button type="button" id="jimaku-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
+        </div>
+        <form id="jimaku-key" hidden>
+          <p class="magnet-hint">Masukkan API key Jimaku sekali saja. Key-nya gratis: masuk ke jimaku.cc, buka halaman akun, lalu buat API key.</p>
+          <div class="magnet-form">
+            <input type="password" placeholder="API key Jimaku" aria-label="API key Jimaku" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+            <button class="button primary" type="submit">Simpan</button>
+          </div>
+          <p class="magnet-hint jimaku-key-status" role="status" hidden></p>
+          <a class="jimaku-link" href="https://jimaku.cc/account">Buka jimaku.cc</a>
+        </form>
+        <form id="jimaku-form" hidden>
+          <div class="magnet-form">
+            <input id="jimaku-input" type="search" placeholder="Judul anime…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+            <button class="button primary" type="submit">Cari</button>
+          </div>
+        </form>
+        <div id="jimaku-entry" class="jimaku-entry" hidden>
+          <div id="jimaku-entry-name" class="jimaku-entry-name" translate="no"></div>
+          <div id="jimaku-chips" class="jimaku-chips"></div>
+        </div>
+        <p id="jimaku-status" class="magnet-hint" role="status" hidden></p>
+        <ul id="jimaku-results" class="series-results"></ul>
+      </div>
     </div>
 
     <!-- Card-making sheet (mining): preview of the picture, sentence and audio, then where to save.

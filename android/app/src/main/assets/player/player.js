@@ -52,6 +52,7 @@ import {
   recordStretch,
 } from './mining.js';
 import { stepSlider } from './steps.js';
+import { downloadFile, filesOf, hasJimaku, hasKey, removeKey, searchById, searchByTitle, setupKeyForm } from './jimaku.js';
 import {
   addVideos,
   canPickFolder,
@@ -2476,6 +2477,216 @@ function closeMagnet() {
 }
 $('#magnet-close').addEventListener('click', closeMagnet);
 
+// ---------------------------------------------------------------------------
+// Subtitles from Jimaku (jimaku.js): the open video's anime, then the files for its episode
+// ---------------------------------------------------------------------------
+
+/** What the sheet shows. `run` grows with each question, so a late answer is dropped. */
+const jimaku = { run: 0, episodes: [], entries: [], entry: null, video: null };
+
+const jimakuName = (entry) => entry.japanese_name || entry.name;
+
+function jimakuStatus(text) {
+  $('#jimaku-status').textContent = text;
+  $('#jimaku-status').hidden = !text;
+}
+
+async function openJimaku() {
+  video.pause();
+  $('#jimaku-backdrop').hidden = false;
+  const needsKey = !hasKey();
+  $('#jimaku-key').hidden = !needsKey;
+  $('#jimaku-form').hidden = needsKey;
+  if (needsKey) {
+    startJimaku('');
+    return;
+  }
+  // The same video again: the sheet is still as it was left.
+  if (jimaku.video === state.videoUrl && $('#jimaku-results').childElementCount) return;
+  jimaku.video = state.videoUrl;
+  const run = startJimaku('Mencari…');
+  const parsed = parseVideoName(state.videoFile?.name || state.videoName);
+  $('#jimaku-input').value = parsed.search;
+  jimaku.episodes = parsed.episode === null ? [] : [parsed.episode];
+  // Grouped anew: a video that was just picked is not in state.groupOf yet.
+  const { collections } = await groupHistory(await listHistory()).catch(() => ({ collections: [] }));
+  if (run !== jimaku.run) return;
+  for (const part of collections.flatMap((group) => group.parts)) {
+    const entry = part.entries.find((e) => e.id === state.historyId);
+    if (!entry || !part.series || part.series.local) continue;
+    $('#jimaku-input').value = part.series.title.romaji || seriesTitle(part.series);
+    // Its number within the season first; some files keep counting through the seasons.
+    const numbers = [entry.view?.episode, entry.episode].filter((n) => n !== null && n !== undefined);
+    jimaku.episodes = part.series.format === 'MOVIE' ? [] : [...new Set(numbers)];
+    void searchJimaku(part.series.id);
+    return;
+  }
+  void searchJimaku();
+}
+
+function closeJimaku() {
+  document.activeElement?.blur();
+  $('#jimaku-backdrop').hidden = true;
+}
+
+/** Back: from the files to the titles found, else close. */
+function backInJimaku() {
+  if (jimaku.entry && jimaku.entries.length > 1) showJimakuEntries();
+  else closeJimaku();
+}
+
+/** Empties the sheet for a new question. */
+function startJimaku(text) {
+  jimaku.run++;
+  jimaku.entry = null;
+  $('#jimaku-entry').hidden = true;
+  $('#jimaku-results').replaceChildren();
+  jimakuStatus(text);
+  return jimaku.run;
+}
+
+function failJimaku(error) {
+  if (error.status === 401) {
+    // The saved key no longer works: ask for a new one.
+    removeKey();
+    jimaku.video = null;
+    void openJimaku();
+  }
+  jimakuStatus(error.status === undefined ? 'Jimaku sedang bermasalah. Coba lagi nanti.' : error.message);
+}
+
+/** By AniList number when the anime is known, else (or when Jimaku lacks that number) by title. */
+async function searchJimaku(anilistId = null) {
+  const query = $('#jimaku-input').value.trim();
+  if (!query && !anilistId) return;
+  const run = startJimaku('Mencari…');
+  try {
+    let entries = anilistId ? await searchById(anilistId) : [];
+    if (!entries.length && query && run === jimaku.run) entries = await searchByTitle(query);
+    if (run !== jimaku.run) return;
+    jimaku.entries = entries;
+    if (entries.length === 1) void showJimakuFiles(entries[0], jimaku.episodes);
+    else showJimakuEntries();
+  } catch (error) {
+    if (run === jimaku.run) failJimaku(error);
+  }
+}
+
+function jimakuRow(title, detail, onPick) {
+  const li = document.createElement('li');
+  const pick = document.createElement('button');
+  pick.type = 'button';
+  pick.className = 'series-result jimaku-result';
+  const text = document.createElement('div');
+  const name = document.createElement('div');
+  name.className = 'series-result-name';
+  name.translate = false;
+  name.textContent = title;
+  text.append(name);
+  if (detail) {
+    const line = document.createElement('div');
+    line.className = 'series-result-detail';
+    line.translate = false;
+    line.textContent = detail;
+    text.append(line);
+  }
+  pick.append(text);
+  pick.addEventListener('click', () => onPick(pick));
+  li.append(pick);
+  return li;
+}
+
+function showJimakuEntries() {
+  startJimaku(jimaku.entries.length ? '' : 'Tidak ditemukan. Coba judul lain (romaji atau Jepang).');
+  $('#jimaku-results').replaceChildren(...jimaku.entries.slice(0, 50).map((entry) => {
+    const title = jimakuName(entry);
+    const detail = entry.name === title ? entry.english_name : entry.name;
+    return jimakuRow(title, detail, () => void showJimakuFiles(entry, jimaku.episodes));
+  }));
+}
+
+/** The files of a title, for the first of `episodes` it has any for; none of them: all files. */
+async function showJimakuFiles(entry, episodes) {
+  const run = startJimaku('Mencari…');
+  jimaku.entry = entry;
+  $('#jimaku-entry').hidden = false;
+  $('#jimaku-entry-name').textContent = jimakuName(entry);
+  $('#jimaku-chips').replaceChildren();
+  try {
+    let found = null;
+    let shown = null;
+    for (const episode of episodes) {
+      found = await filesOf(entry.id, episode);
+      if (run !== jimaku.run) return;
+      if (found.files.length) {
+        shown = episode;
+        break;
+      }
+    }
+    if (shown === null) found = await filesOf(entry.id);
+    if (run !== jimaku.run) return;
+
+    if (jimaku.episodes.length) {
+      const chip = (label, on, pick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.setAttribute('aria-pressed', String(on));
+        button.addEventListener('click', () => on || void showJimakuFiles(entry, pick));
+        return button;
+      };
+      $('#jimaku-chips').replaceChildren(
+        chip(`Episode ${shown ?? jimaku.episodes[0]}`, shown !== null, jimaku.episodes),
+        chip('Semua file', shown === null, []),
+      );
+    }
+    let note = '';
+    if (!found.files.length) note = found.others ? 'Di sini hanya ada file arsip (zip, 7z), yang belum bisa dibuka langsung.' : 'Belum ada subtitle untuk judul ini.';
+    else if (episodes.length && shown === null) note = `Tidak ada file khusus episode ${episodes[0]}. Ini semua filenya.`;
+    else if (found.others) note = `${found.others} file arsip (zip, 7z) tidak ditampilkan.`;
+    jimakuStatus(note);
+    $('#jimaku-results').replaceChildren(...found.files.map((file) => {
+      const detail = `${file.name.split('.').pop().toUpperCase()} · ${Math.max(1, Math.round(file.size / 1024))} KB`;
+      return jimakuRow(file.name, detail, (row) => void useJimakuFile(file, row));
+    }));
+  } catch (error) {
+    if (run === jimaku.run) failJimaku(error);
+  }
+}
+
+async function useJimakuFile(file, row) {
+  const { run } = jimaku;
+  const forVideo = state.videoUrl;
+  const before = $('#jimaku-status').textContent;
+  row.disabled = true;
+  jimakuStatus('Mengunduh subtitle…');
+  try {
+    const subtitle = await downloadFile(file);
+    if (run === jimaku.run) jimakuStatus(before);
+    // Closed, or another video opened meanwhile: not wanted any more.
+    if (run !== jimaku.run || forVideo !== state.videoUrl || $('#jimaku-backdrop').hidden) return;
+    closeJimaku();
+    await loadSubtitles(subtitle);
+  } catch (error) {
+    if (run === jimaku.run) failJimaku(error);
+  } finally {
+    row.disabled = false;
+  }
+}
+
+$('#jimaku-open').hidden = !hasJimaku();
+$('#jimaku-open').addEventListener('click', () => void openJimaku());
+$('#jimaku-close').addEventListener('click', closeJimaku);
+$('#jimaku-backdrop').addEventListener('click', (event) => {
+  if (event.target === event.currentTarget) closeJimaku();
+});
+$('#jimaku-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('#jimaku-input').blur();
+  void searchJimaku();
+});
+setupKeyForm($('#jimaku-key'), () => void openJimaku());
+
 // The phone's Back button (AppActivity.askPage): close what is open, else leave the video for
 // the list. On the bare list it stays unhandled and the app goes to the book shelf.
 window.addEventListener('animeapp-back', (event) => {
@@ -2483,6 +2694,7 @@ window.addEventListener('animeapp-back', (event) => {
   else if (importOpen()) $('#import-cancel').hidden || $('#import-cancel').click();
   else if (!sheet.hidden) closeSheet();
   else if (!$('#magnet-backdrop').hidden) closeMagnet();
+  else if (!$('#jimaku-backdrop').hidden) backInJimaku();
   else if (!$('#series-backdrop').hidden) closeSeriesSearch();
   else if ($('#history-menu')) closeHistoryMenu();
   else if ($('#player').hidden && state.seriesOpen !== null) closeSeries();
@@ -2524,8 +2736,9 @@ window.animeAppDial = {
       ];
     }
     return [
+      ...(hasJimaku() ? [{ label: 'Cari di Jimaku', icon: ICONS.magnifyingGlass, run: () => void openJimaku() }] : []),
       { label: 'Ganti subtitle', icon: ICONS.folderOpen, tap: true, run: () => $('#subtitle-input').click() },
-      ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.magnifyingGlass, run: () => void openSearch() }] : []),
+      ...(state.cues.length ? [{ label: 'Cari subtitle', icon: ICONS.textT, run: () => void openSearch() }] : []),
       {
         label: panelOpen() ? 'Tutup daftar' : 'Buka daftar',
         icon: ICONS.closedCaptioning,
