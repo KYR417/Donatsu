@@ -196,12 +196,15 @@ Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `
   gratis dari jimaku.cc (Setelan → Subtitle Jimaku). Key disimpan di sisi Android, tidak bisa dibaca halaman, tidak ikut
   cadangan Android, dan hanya dikirim ke jimaku.cc. File arsip (zip, 7z) belum didukung.
 - **Sinkron otomatis** (tombol "Sinkron" di samping kotak cari, atau tab Atur), seperti Entei:
-  - *Subtitle video*: cocokkan dengan subtitle bawaan di dalam file MKV (bahasa apa saja, lagu
-    pembuka/penutup diabaikan). Paling tepat; bisa menggeser bagian episode yang berbeda
-    dengan jumlah berbeda (mis. bagian pembuka saja).
-  - *Suara*: cocokkan dengan suara di video (dibaca di HP dengan WebCodecs). Bagus untuk
-    selisih yang sama di seluruh episode; kurang tepat kalau orang bicara di atas lagu.
-  - *Otomatis*: subtitle video kalau ada, kalau tidak suara. "Kembalikan waktu asli" membatalkan.
+  - *Otomatis*: awal tiap baris dicocokkan dengan saat orang mulai bicara di video (suara dibaca
+    di HP dengan WebCodecs). Bagian episode yang berbeda boleh digeser dengan jumlah berbeda,
+    misalnya kalau lagu pembuka dipotong. Kalau suaranya tidak terbaca atau kurang jelas, dipakai
+    subtitle bawaan video.
+  - *Subtitle video*: cocokkan dengan subtitle bawaan di file MKV (bahasa apa saja). Cepat, tetapi
+    subtitle buatan fans sering muncul terlalu cepat, dan hasilnya ikut terlalu cepat.
+  - *Suara*: hanya suara.
+  - Selisih sampai 0,15 detik dianggap sudah pas. Kalau tidak ada yang cocok dengan jelas
+    (misalnya subtitle episode lain), tidak ada yang diubah. "Kembalikan waktu asli" membatalkan.
 - Ketuk video sekali untuk memunculkan atau menyembunyikan tombol. Ketuk dua kali di sisi kanan
   atau kiri untuk maju atau mundur 10 detik; tiap ketukan berikutnya menambah 10 detik lagi.
 - Ketuk kata di subtitle (juga saat video berjalan di layar penuh): video berhenti dan popup kamus

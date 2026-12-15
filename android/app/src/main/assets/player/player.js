@@ -2,7 +2,7 @@
 // injects yomitan-shim.js into this page), and Anki cards with the scene's picture and audio.
 import { ICONS, icon } from './icons.js';
 import { cuesAt, formatTime, lastCueStartingBefore, parseSubtitles, readSubtitleText } from './subtitles.js';
-import { alignCues, referenceActivity, videoHasSubtitleTrack } from './sync.js';
+import { syncCues, videoHasSubtitleTrack } from './sync.js';
 import {
   getEntry,
   hasLibrary,
@@ -1882,14 +1882,14 @@ for (const b of document.querySelectorAll('[data-offset]')) {
 $('#offset-reset').addEventListener('click', () => applyOffset(0));
 
 // ---------------------------------------------------------------------------
-// Automatic sync (sync.js): align the lines to the video's own subtitle track or its audio
+// Automatic sync (sync.js): move the lines to the speech in the video, or to its own subtitle track
 // ---------------------------------------------------------------------------
 
 let syncAbort = null;
 const SYNC_HINTS = {
-  auto: 'Pakai subtitle bawaan video kalau ada, kalau tidak pakai suara.',
-  subtitle: 'Cocokkan dengan subtitle bawaan video (bahasa apa saja). Paling tepat.',
-  audio: 'Cocokkan dengan suara orang bicara di video. Lebih lama, kurang tepat saat ada lagu.',
+  auto: 'Cocokkan dengan suara video. Kalau suaranya kurang jelas, pakai subtitle bawaan video.',
+  subtitle: 'Cocokkan dengan subtitle bawaan video (bahasa apa saja). Cepat, tapi hasilnya ikut meleset kalau subtitle itu meleset.',
+  audio: 'Cocokkan hanya dengan suara orang bicara di video.',
 };
 
 const SYNC_MODES = ['auto', 'subtitle', 'audio'];
@@ -1943,21 +1943,19 @@ async function runSync() {
   setSyncStatus('Menyiapkan…');
   toast('Menyinkronkan subtitle…');
   try {
-    const reference = await referenceActivity(state.videoFile, settings.syncMode, {
+    const result = await syncCues(state.videoFile, original, settings.syncMode, {
+      durationMs: (video.duration || 0) * 1000,
       signal: controller.signal,
       onProgress: (fraction, label) => setSyncStatus(`${label}… ${Math.round(fraction * 100)}%`),
     });
     if (controller.signal.aborted) return;
-    setSyncStatus('Mencocokkan baris…');
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    const result = alignCues(original, reference.activity);
     const changed = result.blocks.some((b) => b.shiftMs !== 0);
     state.originalCues = original;
     applyOffset(0);
     setCues(result.cues);
     if (state.historyId) void updateEntry(state.historyId, { syncedCues: changed ? result.cues : null });
     $('#sync-undo').hidden = !changed;
-    const source = reference.source === 'subtitle' ? 'subtitle bawaan video' : 'suara video';
+    const source = result.source === 'subtitle' ? 'subtitle bawaan video' : 'suara video';
     setSyncStatus(changed
       ? `Patokan: ${source}. ${describeBlocks(result.blocks, original)}`
       : `Patokan: ${source}. Subtitle sudah pas, tidak ada yang digeser.`);
