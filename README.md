@@ -223,17 +223,19 @@ Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `
 
 ### Online: magnet link (pilihan)
 
-Di layar awal Player, bagian **Online**: tempel magnet link lalu "Putar". Aplikasi mengambil
-daftar file torrent, memilih file video terbesar, dan langsung memutarnya sambil mengunduh
-(`TorrentStreamer.kt`, pustaka libtorrent4j). Loncat ke bagian yang belum terunduh juga bisa:
-bagian itu diunduh lebih dulu (di emulator ±10 detik). Subtitle dipilih lewat ikon folder.
+Di tab Tonton, tombol + lalu magnet link: tempel link lalu "Lanjut". Aplikasi mengambil daftar
+file dulu. Kalau isinya satu video, video itu langsung diputar sambil diunduh dari awal. Kalau
+isinya banyak (batch), muncul daftar "Pilih episode"; hanya yang dicentang yang diunduh, dan
+halaman animenya terbuka. Episode lain bisa ditambah nanti lewat ⋮ → "Pilih episode lain".
 
 - Tanpa magnet link, aplikasi tetap offline: mesin torrent baru menyala saat dipakai.
 - File disimpan di penyimpanan internal aplikasi (`files/torrents/`). Tombol × menghapus
   torrent beserta filenya. Daftar torrent tetap ada setelah aplikasi ditutup; unduhan lanjut
   saat Player dibuka lagi.
 - Setelah selesai diunduh, aplikasi berhenti berbagi (torrent dijeda).
-- Torrent yang diputar belum masuk Riwayat tontonan.
+- Video dari magnet link masuk Riwayat dan koleksi animenya seperti video dari HP, dengan posisi
+  tonton dan subtitle yang tersimpan. "Hapus video" juga menghapus filenya.
+- Video yang sudah selesai diputar langsung dari file: tanpa mesin torrent dan tanpa internet.
 - Hanya untuk konten yang memang boleh kamu unduh. Diuji dengan film terbuka *Sintel*
   (Blender Foundation, CC BY).
 

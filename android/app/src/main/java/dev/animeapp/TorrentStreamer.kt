@@ -8,6 +8,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import org.json.JSONArray
 import org.json.JSONObject
+import org.libtorrent4j.AnnounceEntry
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
@@ -16,6 +17,8 @@ import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
@@ -26,12 +29,15 @@ import java.util.concurrent.Executors
  * via libtorrent4j). Nothing here runs until the first magnet link is added, so the app stays
  * fully offline otherwise.
  *
- * - [add] fetches the torrent's file list, then downloads only its largest video file, in order
- *   from the start (so playback can begin early). Files go to the app's internal storage.
- * - The video is played from https://player.appassets.androidplatform.net/torrent?id=<id>:
+ * - [add] fetches the torrent's file list. A torrent with one video starts downloading it; of one
+ *   with several (a whole season) only the videos asked for with [want] are downloaded. Files are
+ *   fetched in order from the start (so playback can begin early), into the app's internal storage.
+ * - A video is played from https://player.appassets.androidplatform.net/torrent?id=<id>&f=<index>:
  *   [handle] answers byte ranges and waits for the needed pieces, asking for them first
  *   (piece deadlines), so seeking jumps the download to that spot.
- * - When the download is complete it stops sharing (the torrent is paused).
+ * - When everything asked for is there it stops sharing (the torrent is paused). A complete video
+ *   is a plain file: it plays without the torrent engine and without internet.
+ * - The file list is kept, so nothing has to ask the network for it again.
  *
  * JavaScript name: AnimeAppTorrent (only in the Player's WebView).
  */
@@ -47,13 +53,22 @@ class TorrentStreamer(context: Context) {
         private val VIDEO = Regex("""\.(mp4|m4v|mkv|webm|mov|avi|ts)$""", RegexOption.IGNORE_CASE)
     }
 
+    private class Video(val index: Int, val name: String, val path: String, val size: Long)
+
     private class Item(val id: String, val magnet: String) {
+        @Volatile var name: String? = null
+        @Volatile var videos: List<Video> = emptyList()
         @Volatile var info: TorrentInfo? = null
         @Volatile var handle: TorrentHandle? = null
-        @Volatile var fileIndex = -1
-        @Volatile var file: File? = null
         @Volatile var error: String? = null
-        @Volatile var paused = false
+        /** The video being watched goes before the others. */
+        @Volatile var first = -1
+        var running = false
+        // By index within the torrent. A video is in one of them, or in none (not asked for).
+        val wanted: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+        val done: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+        fun video(index: Int) = videos.firstOrNull { it.index == index }
     }
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -63,7 +78,7 @@ class TorrentStreamer(context: Context) {
     private val items = ConcurrentHashMap<String, Item>()
     private val worker = Executors.newCachedThreadPool()
     @Volatile private var session: SessionManager? = null
-    @Volatile private var restored = false
+    private var restored = false
 
     private fun session(): SessionManager = synchronized(this) {
         session ?: SessionManager(false).also {
@@ -100,13 +115,53 @@ class TorrentStreamer(context: Context) {
 
     /** JSON status of one torrent, or "null". */
     @JavascriptInterface
-    fun status(id: String): String = items[id]?.let { describe(it).toString() } ?: "null"
+    fun status(id: String): String {
+        restore()
+        return items[id]?.let { describe(it).toString() } ?: "null"
+    }
+
+    /** Downloads these videos too (JSON list of their indexes); with one, it goes before the others. */
+    @JavascriptInterface
+    fun want(id: String, indexes: String) {
+        restore()
+        val item = items[id] ?: return
+        val asked = JSONArray(indexes).let { list -> (0 until list.length()).map { list.getInt(it) } }
+            .filter { item.video(it) != null }
+        synchronized(item) {
+            item.wanted += asked.filter { it !in item.done }
+            if (asked.size == 1) item.first = asked[0]
+            item.error = null
+            save(item)
+            if (item.running) prioritize(item)
+        }
+        run(item)
+    }
+
+    /** Deletes one video, also half downloaded; with the last one chosen the torrent goes too. */
+    @JavascriptInterface
+    fun removeVideo(id: String, index: Int) {
+        restore()
+        val item = items[id] ?: return
+        val video = item.video(index) ?: return
+        val empty = synchronized(item) {
+            item.wanted -= index
+            item.done -= index
+            save(item)
+            // The engine would go on believing it has this file: it starts anew for the others.
+            item.handle?.takeIf { it.isValid }?.let { session().remove(it) }
+            item.handle = null
+            delete(video)
+            item.wanted.isEmpty() && item.done.isEmpty()
+        }
+        if (empty) remove(id)
+    }
 
     /** Stops a torrent and deletes its downloaded files. */
     @JavascriptInterface
     fun remove(id: String) {
         val item = items.remove(id) ?: return
         saveList()
+        prefs.edit().remove(filesKey(id)).apply()
         worker.execute {
             item.handle?.let { handle ->
                 try {
@@ -115,6 +170,19 @@ class TorrentStreamer(context: Context) {
                     Log.w(TAG, "Remove failed: ${e.message}")
                 }
             }
+            item.videos.forEach(::delete)
+            infoFile(id).delete()
+            File(saveDir, ".$id.parts").delete() // pieces shared with files that were not asked for
+        }
+    }
+
+    /** Deletes a video's file, and its folders when nothing else is in them. */
+    private fun delete(video: Video) {
+        var file = File(saveDir, video.path)
+        file.delete()
+        while (true) {
+            file = file.parentFile ?: return
+            if (file == saveDir || !file.delete()) return
         }
     }
 
@@ -123,79 +191,156 @@ class TorrentStreamer(context: Context) {
     // -----------------------------------------------------------------------------------------
 
     private fun start(item: Item) {
+        load(item)
         items[item.id] = item
+        // Nothing left to download: no need for the torrent engine.
+        if (item.videos.isEmpty() || item.wanted.isNotEmpty()) run(item)
+    }
+
+    /** Works on [item] until everything asked for is there. */
+    private fun run(item: Item) {
+        synchronized(item) {
+            if (item.running) return
+            item.running = true
+        }
         worker.execute {
             try {
-                saveDir.mkdirs()
-                val data = session().fetchMagnet(item.magnet, METADATA_TIMEOUT_S, saveDir)
-                    ?: throw IllegalStateException("Tidak ada yang membagikan torrent ini (waktu habis).")
-                val info = TorrentInfo.bdecode(data)
-                val files = info.files()
-                val index = (0 until files.numFiles())
-                    .filter { !files.padFileAt(it) }
-                    .sortedWith(compareByDescending<Int> { VIDEO.containsMatchIn(files.fileName(it)) }
-                        .thenByDescending { files.fileSize(it) })
-                    .firstOrNull() ?: throw IllegalStateException("Torrent ini kosong.")
-                if (!VIDEO.containsMatchIn(files.fileName(index))) {
-                    throw IllegalStateException("Tidak ada file video di torrent ini.")
-                }
-                val priorities = Array(files.numFiles()) { if (it == index) Priority.DEFAULT else Priority.IGNORE }
+                val info = item.info ?: fetchInfo(item)
+                if (items[item.id] !== item) return@execute // removed meanwhile
                 item.info = info
-                item.fileIndex = index
-                item.file = File(saveDir, files.filePath(index))
-                if (!items.containsKey(item.id)) return@execute // removed meanwhile
-                session().download(info, saveDir, null, priorities, null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
-                item.handle = session().find(info.infoHash())
-                    ?: throw IllegalStateException("Torrent tidak bisa dimulai.")
+                if (item.videos.isEmpty()) listVideos(item, info)
+                while (items[item.id] === item) {
+                    synchronized(item) {
+                        noteFinished(item)
+                        if (item.wanted.isEmpty()) {
+                            item.handle?.takeIf { it.isValid }?.pause()
+                            item.running = false
+                            return@execute
+                        }
+                        if (item.handle?.isValid != true) open(item, info)
+                    }
+                    Thread.sleep(1000)
+                }
+            } catch (_: InterruptedException) {
+                // The app closes.
             } catch (e: Exception) {
                 Log.w(TAG, "Torrent ${item.id} failed: ${e.message}")
                 item.error = e.message ?: "Gagal memulai torrent."
+                synchronized(item) { item.running = false }
             }
         }
     }
 
-    private fun describe(item: Item): JSONObject {
-        val json = JSONObject().put("id", item.id)
-        val info = item.info
-        val handle = item.handle
-        json.put("name", info?.name() ?: displayName(item.magnet))
-        if (item.error != null) return json.put("state", "error").put("error", item.error)
-        if (info == null || handle == null || !handle.isValid) return json.put("state", "metadata")
+    private fun fetchInfo(item: Item): TorrentInfo {
+        saveDir.mkdirs()
+        val kept = infoFile(item.id)
+        if (kept.exists()) return TorrentInfo.bdecode(kept.readBytes())
+        val data = session().fetchMagnet(item.magnet, METADATA_TIMEOUT_S, saveDir)
+            ?: throw IllegalStateException("Tidak ada yang membagikan torrent ini (waktu habis).")
+        val info = TorrentInfo.bdecode(data)
+        if (items[item.id] === item) kept.writeBytes(data)
+        return info
+    }
 
+    private fun listVideos(item: Item, info: TorrentInfo) {
         val files = info.files()
-        val size = files.fileSize(item.fileIndex)
-        val done = handle.fileProgress(TorrentHandle.PIECE_GRANULARITY).getOrNull(item.fileIndex) ?: 0L
-        val status = handle.status()
-        val finished = done >= size || status.isFinished
-        // Done: stop sharing (the file stays and plays from disk).
-        if (finished && !item.paused) {
-            handle.pause()
-            item.paused = true
+        val all = (0 until files.numFiles()).filter { !files.padFileAt(it) }
+        if (all.isEmpty()) throw IllegalStateException("Torrent ini kosong.")
+        val videos = all.filter { VIDEO.containsMatchIn(files.fileName(it)) }
+            .map { Video(it, files.fileName(it), files.filePath(it), files.fileSize(it)) }
+        if (videos.isEmpty()) throw IllegalStateException("Tidak ada file video di torrent ini.")
+        synchronized(item) {
+            if (videos.size == 1) item.wanted += videos[0].index
+            // Begun by an earlier version of the app, which kept no list.
+            else item.wanted += videos.filter { File(saveDir, it.path).length() > 0 }.map { it.index }
+            item.name = info.name()
+            item.videos = videos
+            save(item)
         }
-        return json
-            .put("state", if (finished) "finished" else "downloading")
-            .put("fileName", files.fileName(item.fileIndex))
-            .put("size", size)
-            .put("done", done)
-            .put("progress", if (size > 0) done.toDouble() / size else 0.0)
-            .put("downloadRate", if (finished) 0 else status.downloadPayloadRate())
-            .put("peers", if (finished) 0 else status.numPeers())
-            .put("url", "/torrent?id=${Uri.encode(item.id)}")
+    }
+
+    private fun open(item: Item, info: TorrentInfo) {
+        session().download(info, saveDir, null, priorities(item, info), null, TorrentFlags.SEQUENTIAL_DOWNLOAD)
+        val handle = session().find(info.infoHash()) ?: throw IllegalStateException("Torrent tidak bisa dimulai.")
+        handle.unsetFlags(TorrentFlags.AUTO_MANAGED) // or the engine starts a paused one again
+        // The file list does not say where to find the others: that is in the magnet link.
+        for (tracker in magnetValues(item.magnet, "tr")) handle.addTracker(AnnounceEntry(tracker))
+        for (seed in magnetValues(item.magnet, "ws")) handle.addUrlSeed(seed)
+        handle.resume()
+        item.handle = handle
+    }
+
+    private fun priorities(item: Item, info: TorrentInfo) = Array(info.files().numFiles()) {
+        when (it) {
+            !in item.wanted -> if (it in item.done) Priority.DEFAULT else Priority.IGNORE
+            item.first -> Priority.TOP_PRIORITY
+            else -> Priority.DEFAULT
+        }
+    }
+
+    /** After a change in what is asked for. */
+    private fun prioritize(item: Item) {
+        val handle = item.handle?.takeIf { it.isValid } ?: return
+        val info = item.info ?: return
+        handle.prioritizeFiles(priorities(item, info))
+        if (item.wanted.isEmpty()) handle.pause() else handle.resume()
+    }
+
+    private fun noteFinished(item: Item) {
+        val handle = item.handle?.takeIf { it.isValid } ?: return
+        val progress = handle.fileProgress(TorrentHandle.PIECE_GRANULARITY)
+        val ready = item.videos.filter {
+            it.index in item.wanted && (progress.getOrNull(it.index) ?: 0L) >= it.size &&
+                File(saveDir, it.path).length() >= it.size
+        }.map { it.index }
+        if (ready.isEmpty()) return
+        item.done += ready
+        item.wanted -= ready.toSet()
+        save(item)
+    }
+
+    private fun describe(item: Item): JSONObject {
+        val json = JSONObject().put("id", item.id).put("name", item.name ?: displayName(item.magnet))
+        if (item.error != null) json.put("state", "error").put("error", item.error)
+        else json.put("state", if (item.videos.isEmpty()) "metadata" else "ready")
+        val handle = item.handle?.takeIf { it.isValid && item.wanted.isNotEmpty() }
+        val progress = handle?.fileProgress(TorrentHandle.PIECE_GRANULARITY)
+        if (handle != null) {
+            val status = handle.status()
+            json.put("downloadRate", status.downloadPayloadRate()).put("peers", status.numPeers())
+        }
+        val videos = JSONArray()
+        for (video in item.videos) {
+            val finished = video.index in item.done
+            val wanted = video.index in item.wanted
+            val one = JSONObject()
+                .put("index", video.index)
+                .put("name", video.name)
+                .put("folder", video.path.substringBeforeLast('/', "").substringAfter('/', ""))
+                .put("size", video.size)
+                .put("done", if (finished) video.size else progress?.getOrNull(video.index) ?: 0L)
+                .put("state", if (finished) "finished" else if (wanted) "downloading" else "idle")
+            if (finished || (wanted && handle != null)) one.put("url", "/torrent?id=${Uri.encode(item.id)}&f=${video.index}")
+            videos.put(one)
+        }
+        return json.put("videos", videos)
     }
 
     // -----------------------------------------------------------------------------------------
-    // Playing: https://<player host>/torrent?id=<id>
+    // Playing: https://<player host>/torrent?id=<id>&f=<index>
     // -----------------------------------------------------------------------------------------
 
     fun handle(url: Uri, request: WebResourceRequest): WebResourceResponse? {
         if (url.scheme != "https" || url.host != LocalAssetServer.PLAYER_HOST || url.path != "/torrent") return null
         val item = url.getQueryParameter("id")?.let { items[it] } ?: return status(404, "Not Found")
+        val video = url.getQueryParameter("f")?.toIntOrNull()?.let(item::video) ?: return status(404, "Not Found")
+        val complete = video.index in item.done
         val info = item.info
         val handle = item.handle
-        val file = item.file
-        if (info == null || handle == null || file == null) return status(503, "Service Unavailable")
+        if (!complete && (info == null || handle == null)) return status(503, "Service Unavailable")
 
-        val size = info.files().fileSize(item.fileIndex)
+        val file = File(saveDir, video.path)
+        val size = video.size
         val range = request.requestHeaders.entries
             .firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
             ?.let { Regex("""bytes=(\d*)-(\d*)""").find(it) }
@@ -216,10 +361,19 @@ class TorrentStreamer(context: Context) {
                 )
             }
         }
-        // Ask for the requested spot first (a seek), before WebView starts reading.
-        PieceStream(item, handle, info, file, end).prioritize(start)
+        // As in MediaLibrary: the stream starts at byte 0 and WebView skips to `start` itself.
+        val stream = if (complete) {
+            try {
+                MediaLibrary.Limited(FileInputStream(file), end + 1)
+            } catch (_: IOException) {
+                return status(404, "Not Found")
+            }
+        } else {
+            // Ask for the requested spot first (a seek), before WebView starts reading.
+            PieceStream(item, video.index, handle!!, info!!, file, end).also { it.prioritize(start) }
+        }
 
-        val name = info.files().fileName(item.fileIndex).lowercase()
+        val name = video.name.lowercase()
         val mime = when {
             name.endsWith(".mkv") -> "video/x-matroska"
             name.endsWith(".webm") -> "video/webm"
@@ -230,8 +384,6 @@ class TorrentStreamer(context: Context) {
             "Content-Length" to (end - start + 1).toString(),
             "Cache-Control" to "no-store",
         )
-        // As in MediaLibrary: the stream starts at byte 0 and WebView skips to `start` itself.
-        val stream = PieceStream(item, handle, info, file, end)
         return if (range != null) {
             headers["Content-Range"] = "bytes $start-$end/$size"
             WebResourceResponse(mime, null, 206, "Partial Content", headers, stream)
@@ -246,14 +398,15 @@ class TorrentStreamer(context: Context) {
      */
     private inner class PieceStream(
         private val item: Item,
+        private val index: Int,
         private val handle: TorrentHandle,
         info: TorrentInfo,
         private val file: File,
         private val last: Long,
     ) : InputStream() {
         private val pieceLength = info.pieceLength().toLong()
-        private val fileOffset = info.files().fileOffset(item.fileIndex)
-        private val lastPiece = info.files().lastPieceIndexAtFile(item.fileIndex)
+        private val fileOffset = info.files().fileOffset(index)
+        private val lastPiece = info.files().lastPieceIndexAtFile(index)
         private val readAhead = maxOf(4, (READ_AHEAD_BYTES / pieceLength).toInt())
         private var lastPrioritized = -1
         private val msPerPiece = (pieceLength * 1000 / (300 * 1024)).toInt().coerceAtLeast(50)
@@ -279,7 +432,7 @@ class TorrentStreamer(context: Context) {
             if (handle.havePiece(piece)) return true
             prioritize(position)
             val until = System.currentTimeMillis() + PIECE_WAIT_MS
-            while (!closed && items.containsKey(item.id) && System.currentTimeMillis() < until) {
+            while (!closed && items[item.id] === item && (index in item.wanted || index in item.done) && System.currentTimeMillis() < until) {
                 if (handle.havePiece(piece)) return true
                 Thread.sleep(100)
             }
@@ -325,6 +478,7 @@ class TorrentStreamer(context: Context) {
     // Saved list (magnet links survive closing the app; the files stay in the app's storage)
     // -----------------------------------------------------------------------------------------
 
+    @Synchronized
     private fun restore() {
         if (restored) return
         restored = true
@@ -354,6 +508,45 @@ class TorrentStreamer(context: Context) {
         for (id in order) items[id]?.let { array.put(it.magnet) }
         prefs.edit().putString("list", array.toString()).apply()
     }
+
+    private fun filesKey(id: String) = "files $id"
+    private fun infoFile(id: String) = File(saveDir, "${id.filter(Char::isLetterOrDigit)}.torrent")
+
+    /** What [item] holds, and which of it is asked for, complete or deleted. */
+    private fun save(item: Item) {
+        val videos = JSONArray()
+        for (v in item.videos) {
+            videos.put(JSONObject().put("index", v.index).put("name", v.name).put("path", v.path).put("size", v.size))
+        }
+        val json = JSONObject().put("name", item.name).put("videos", videos)
+            .put("wanted", JSONArray(item.wanted)).put("done", JSONArray(item.done))
+        if (items[item.id] === item) prefs.edit().putString(filesKey(item.id), json.toString()).apply()
+    }
+
+    private fun load(item: Item) {
+        try {
+            val json = JSONObject(prefs.getString(filesKey(item.id), null) ?: return)
+            fun numbers(key: String) = json.getJSONArray(key).let { list -> (0 until list.length()).map { list.getInt(it) } }
+            val list = json.getJSONArray("videos")
+            item.name = json.optString("name").ifEmpty { null }
+            item.videos = (0 until list.length()).map { list.getJSONObject(it) }
+                .map { Video(it.getInt("index"), it.getString("name"), it.getString("path"), it.getLong("size")) }
+            item.wanted += numbers("wanted")
+            item.done += numbers("done")
+            // A file that is gone or cut short is fetched again when asked for.
+            item.done.removeAll { index -> item.video(index).let { it == null || File(saveDir, it.path).length() < it.size } }
+        } catch (e: Exception) {
+            Log.w(TAG, "Unreadable list of ${item.id}: ${e.message}")
+            item.videos = emptyList()
+        }
+    }
+
+    /** Every value of one parameter of a magnet link ("tr": trackers, "ws": web addresses). */
+    private fun magnetValues(magnet: String, key: String): List<String> =
+        magnet.substringAfter('?').split('&')
+            .filter { it.substringBefore('=').substringBefore('.') == key }
+            .mapNotNull { Uri.decode(it.substringAfter('=', "")).ifEmpty { null } }
+            .distinct()
 
     private fun idOf(magnet: String): String? {
         if (!magnet.startsWith("magnet:?", ignoreCase = true)) return null

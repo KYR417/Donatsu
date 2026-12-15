@@ -2,7 +2,7 @@
 // The app (MediaLibrary.kt) scans folders and zips and unpacks compressed videos; here the
 // videos go into the watch history, each with its subtitle when one is found beside it.
 
-import { getEntry, isAvailable, listHistory, mediaUrl, saveEntry, thumbnail, trimHistory, updateEntry } from './library.js';
+import { getEntry, isAvailable, isComplete, listHistory, mediaUrl, saveEntry, thumbnail, trimHistory, updateEntry } from './library.js';
 import { parseVideoName } from './collections.js';
 import { readSubtitleText } from './subtitles.js';
 
@@ -237,7 +237,8 @@ let working = false;
  * of it), one after the other. `busy()`: wait (a video is playing). `changed(entry)`: redraw.
  */
 export function describeLater(entries, { busy, changed }) {
-  for (const entry of entries) if (!entry.thumbnail || !entry.duration) queue.add(entry.id);
+  // A download is looked at when it is complete: jumping around in it would disturb it.
+  for (const entry of entries) if ((!entry.thumbnail || !entry.duration) && isComplete(entry.uri)) queue.add(entry.id);
   if (!working && queue.size) void work(busy, changed);
 }
 

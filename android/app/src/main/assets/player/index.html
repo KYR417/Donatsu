@@ -48,17 +48,28 @@
 
     </main>
 
-    <!-- Magnet link (from the speed dial). -->
+    <!-- Magnet link (from the speed dial), then the episodes in it (torrent.js). -->
     <div id="magnet-backdrop" class="sheet-backdrop scan-disable" hidden>
       <form id="magnet-form" class="sheet magnet-sheet">
         <div class="sheet-header">
-          <h2>Putar dari magnet link</h2>
+          <h2 id="magnet-title">Putar dari magnet link</h2>
           <button type="button" id="magnet-close" class="icon-button dark" title="Tutup" data-icon="xmark"></button>
         </div>
-        <p class="magnet-hint">Video mulai diputar sambil diunduh.</p>
-        <div class="magnet-form">
-          <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
-          <button class="button primary" type="submit">Putar</button>
+        <div id="magnet-link">
+          <p class="magnet-hint">Satu video langsung diputar. Kalau isinya banyak, kamu bisa memilih episodenya.</p>
+          <div class="magnet-form">
+            <input id="magnet-input" type="text" placeholder="Tempel magnet link…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+            <button class="button primary" type="submit">Lanjut</button>
+          </div>
+        </div>
+        <div id="torrent-picker" class="torrent-picker" hidden>
+          <label class="torrent-file torrent-all"><input id="torrent-all" type="checkbox" /><span>Semua video</span></label>
+          <ul id="torrent-files"></ul>
+        </div>
+        <p id="magnet-status" class="magnet-hint" role="status" hidden></p>
+        <div class="torrent-foot">
+          <p class="magnet-hint">Pelacak dan pengguna torrent lain bisa melihat alamat IP-mu saat mengunduh.</p>
+          <button type="button" id="torrent-go" class="button primary">Unduh</button>
         </div>
       </form>
     </div>

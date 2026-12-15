@@ -1,6 +1,7 @@
 // Watch history: what was watched, where you stopped, and its subtitle, kept in IndexedDB.
 // The video itself stays where it is on the phone: the app (MediaLibrary.kt) keeps a lasting
 // permission to read it, and plays it from /media?u=<uri>.
+// A video from a magnet link (torrent.js) is an entry like any other; its uri is "torrent:<id>/<index>".
 
 const bridge = () => window.AnimeAppMedia;
 const DB_NAME = 'animeapp-player';
@@ -9,6 +10,33 @@ const MAX_ENTRIES = 500;
 const REMOVED_LOG = 'animeapp.player.removed';
 
 export const hasLibrary = () => Boolean(bridge());
+
+// "torrent:<id>/<index of the file in it>"
+const TORRENT = /^torrent:(.+)\/(\d+)$/;
+export const torrentUri = (id, index) => `torrent:${id}/${index}`;
+export const isTorrent = (uri) => TORRENT.test(uri || '');
+const torrents = () => window.AnimeAppTorrent;
+
+/** A video from a magnet link: { name, size, done, state: 'idle' | 'downloading' | 'finished', url? }. */
+export function torrentVideo(uri) {
+  const [, id, index] = TORRENT.exec(uri) || [];
+  try {
+    const { videos } = JSON.parse(torrents()?.status(id) || 'null') || {};
+    return videos?.find((v) => v.index === Number(index)) || null;
+  } catch (_) {
+    return null;
+  }
+}
+export function wantTorrentVideos(uris) {
+  const byId = new Map();
+  for (const uri of uris) {
+    const [, id, index] = TORRENT.exec(uri) || [];
+    if (id) byId.set(id, [...(byId.get(id) || []), Number(index)]);
+  }
+  for (const [id, indexes] of byId) torrents()?.want(id, JSON.stringify(indexes));
+}
+/** All of the video is on the phone (one from a magnet link may still be on its way). */
+export const isComplete = (uri) => !isTorrent(uri) || torrentVideo(uri)?.state === 'finished';
 
 let dbPromise = null;
 function db() {
@@ -67,7 +95,8 @@ export async function updateEntry(id, changes) {
 }
 
 /**
- * Deletes an entry. `reason` ('menu', 'group', 'not-a-video', 'trim') goes into a short log
+ * Deletes an entry; a video from a magnet link also leaves the phone, since only this app has
+ * it. `reason` ('menu', 'group', 'not-a-video', 'trim') goes into a short log
  * (localStorage animeapp.player.removed, last 30), so a video that left the list can be explained.
  */
 export async function removeEntry(id, reason = '') {
@@ -80,12 +109,14 @@ export async function removeEntry(id, reason = '') {
     // The log is only a help; deleting goes on without it.
   }
   await run('readwrite', (store) => store.delete(id));
-  if (entry?.uri) bridge()?.forget(entry.uri);
+  const [, torrent, index] = TORRENT.exec(entry?.uri || '') || [];
+  if (torrent) torrents()?.removeVideo(torrent, Number(index));
+  else if (entry?.uri) bridge()?.forget(entry.uri);
 }
 
-/** Drops the oldest entries beyond MAX_ENTRIES. */
+/** Drops the oldest entries beyond MAX_ENTRIES (never a download: that would delete the video). */
 export async function trimHistory() {
-  const all = await listHistory();
+  const all = (await listHistory()).filter((entry) => !isTorrent(entry.uri));
   for (const old of all.slice(MAX_ENTRIES)) await removeEntry(old.id, 'trim');
 }
 
@@ -102,6 +133,7 @@ export function pickedUri(file) {
 }
 
 export const isAvailable = (uri) => {
+  if (isTorrent(uri)) return Boolean(torrentVideo(uri));
   try {
     return Boolean(bridge()?.isAvailable(uri));
   } catch (_) {
@@ -109,7 +141,10 @@ export const isAvailable = (uri) => {
   }
 };
 
-export const mediaUrl = (uri) => `/media?u=${encodeURIComponent(uri)}`;
+export function mediaUrl(uri) {
+  const [, id, index] = TORRENT.exec(uri) || [];
+  return id ? `/torrent?id=${encodeURIComponent(id)}&f=${index}` : `/media?u=${encodeURIComponent(uri)}`;
+}
 
 /**
  * A stand-in for File for a video in the history: name, size, slice() and arrayBuffer()

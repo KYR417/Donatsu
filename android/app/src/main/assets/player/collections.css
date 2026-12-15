@@ -325,5 +325,5 @@ html[data-animeapp-theme='light'] .series-names .title-logo { filter: drop-shado
 .collection-title.with-logo { display: block; overflow: visible; }
 .hero-title .title-logo { max-width: min(70%, 320px); max-height: 84px; }
 .collection-title .title-logo { max-height: 72px; max-width: min(100%, 240px); }
-.collection-title.with-logo { margin-right: 28px; }
+.collection-info .collection-title { margin-right: 28px; }
 .series-names .title-logo { max-height: 104px; max-width: min(100%, 320px); margin-bottom: 6px; }

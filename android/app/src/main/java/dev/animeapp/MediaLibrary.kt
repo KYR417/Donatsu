@@ -547,7 +547,7 @@ class MediaLibrary(private val context: Context) {
         WebResourceResponse("text/plain", "utf-8", code, reason, emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
     /** Reads at most [remaining] bytes of [input]. */
-    private class Limited(input: InputStream, private var remaining: Long) : FilterInputStream(input) {
+    internal class Limited(input: InputStream, private var remaining: Long) : FilterInputStream(input) {
         override fun read(): Int {
             if (remaining <= 0) return -1
             val value = super.read()

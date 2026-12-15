@@ -7,6 +7,8 @@ import {
   getEntry,
   hasLibrary,
   isAvailable,
+  isTorrent,
+  isComplete,
   listHistory,
   mediaUrl,
   pickedUri,
@@ -14,11 +16,13 @@ import {
   saveEntry,
   StoredFile,
   thumbnail,
+  torrentVideo,
   trimHistory,
   updateEntry,
+  wantTorrentVideos,
 } from './library.js';
 import { addWatched } from './days.js';
-import { hasTorrents, renderOnline, setupOnline } from './torrent.js';
+import { episodePicker, hasTorrents, megabytes, rememberTorrents, renderOnline, resetSheet, setupOnline } from './torrent.js';
 import {
   chooseLogo,
   chooseSeries,
@@ -498,6 +502,30 @@ function redrawEntry(entry) {
   }
 }
 
+/** A video from a magnet link that is not complete: asks for it, and waits until it can be played. */
+let opening = null;
+async function startDownload(entry) {
+  opening = entry.id;
+  wantTorrentVideos([entry.uri]);
+  const until = Date.now() + 60_000;
+  for (let first = true; !torrentVideo(entry.uri)?.url; first = false) {
+    if (first) {
+      toast('Menyiapkan unduhan…');
+      renderOnline();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Another video opened meanwhile, or deleted.
+    if (opening !== entry.id || !isAvailable(entry.uri)) return false;
+    if (Date.now() > until) {
+      toast('Unduhan belum bisa dimulai. Periksa internet.', true);
+      return false;
+    }
+  }
+  if (opening !== entry.id) return false;
+  toast('Diputar sambil diunduh.');
+  return true;
+}
+
 async function openFromHistory(id) {
   const entry = await getEntry(id);
   if (!entry) return;
@@ -505,6 +533,7 @@ async function openFromHistory(id) {
     toast('Video ini tidak ditemukan lagi (dipindah atau dihapus). Pilih ulang filenya.', true);
     return;
   }
+  if (!isComplete(entry.uri) && !(await startDownload(entry))) return;
   loadVideo(new StoredFile(entry), mediaUrl(entry.uri));
   state.historyId = entry.id;
   entry.watchedAt = Date.now();
@@ -593,6 +622,7 @@ const videoTitle = (entry) => entry.name.replace(/\.[^.]+$/, '');
 async function renderHistory() {
   const section = $('#history');
   if (!hasLibrary()) return;
+  await rememberTorrents().catch(() => {});
   const entries = await listHistory().catch(() => []);
   section.hidden = entries.length === 0;
   const online = renderOnline();
@@ -733,7 +763,7 @@ function collectionCard(group) {
   more.append(icon('ellipsisVertical'));
   more.addEventListener('click', (event) => {
     event.stopPropagation();
-    openMenu(more, [['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)]]);
+    openMenu(more, [...moreEpisodes(group), ['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)]]);
   });
   li.append(card, more);
   return li;
@@ -755,11 +785,14 @@ function closeSeries() {
   $('#start').scrollTop = scrollBeforeSeries;
 }
 
-/** Removes a whole collection from the history, after asking. The video files stay. */
+/** Removes a whole collection from the history, after asking. Only downloads leave the phone. */
 async function removeGroup(group) {
+  const downloads = group.entries.filter((entry) => isTorrent(entry.uri)).length;
   const yes = await confirmSheet(
     'Hapus semua dari riwayat?',
-    `${group.entries.length} video di grup ini dihapus dari riwayat, termasuk posisi tontonnya. File videonya di HP tetap ada.`,
+    downloads
+      ? `${group.entries.length} video di grup ini dihapus dari riwayat, termasuk posisi tontonnya. ${downloads} video dari magnet link ikut terhapus dari HP.`
+      : `${group.entries.length} video di grup ini dihapus dari riwayat, termasuk posisi tontonnya. File videonya di HP tetap ada.`,
     'Hapus',
   );
   if (!yes) return;
@@ -863,6 +896,10 @@ function pill(iconName, text, className, action) {
 }
 
 /** The "⋮" menu of a collection's page. */
+const moreEpisodes = (group) => {
+  const pick = episodePicker(group.entries.map((entry) => entry.uri));
+  return pick ? [['magnet', 'Pilih episode lain', pick]] : [];
+};
 function seriesMenu(group, { series, entries }) {
   const keys = [...new Set(entries.map((entry) => entry.seriesKey))];
   const byFile = entries.every((entry) => entry.names === 'file');
@@ -872,6 +909,7 @@ function seriesMenu(group, { series, entries }) {
       ? ['film', 'Pakai info anime', () => setNames(group.entries, undefined)]
       : ['film', 'Pakai nama file', () => setNames(group.entries, 'file')],
     ...logoMenu(group),
+    ...moreEpisodes(group),
     ['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)],
   ];
 }
@@ -1310,6 +1348,13 @@ function historyItem(entry, asEpisode = false) {
   } else {
     info.append(...parts, where, sub);
   }
+  const download = isTorrent(entry.uri) ? torrentVideo(entry.uri) : null;
+  if (download && download.state !== 'finished') {
+    const line = document.createElement('div');
+    line.className = 'history-detail';
+    line.textContent = download.state === 'idle' ? `Belum diunduh · ${megabytes(download.size)}` : 'Sedang diunduh';
+    name.after(line);
+  }
   open.append(picture, info);
   open.addEventListener('click', () => {
     state.openedPicture = picture;
@@ -1325,7 +1370,13 @@ function historyItem(entry, asEpisode = false) {
     const inCollection = state.groupOf?.has(entry.id);
     openMenu(more, [
       ...(inCollection ? [] : [['magnifyingGlass', 'Cari info anime', () => openSeriesSearch([entry.seriesKey || parseVideoName(entry.name).key], entry)]]),
-      ['xmark', 'Hapus dari riwayat', async () => {
+      isTorrent(entry.uri) ? ['xmark', 'Hapus video', async () => {
+        const yes = await confirmSheet('Hapus video ini?', 'Video dari magnet link hanya tersimpan di aplikasi ini, jadi filenya ikut terhapus.', 'Hapus');
+        if (!yes) return;
+        await removeEntry(entry.id, 'menu');
+        toast('Video dihapus.');
+        void renderHistory();
+      }] : ['xmark', 'Hapus dari riwayat', async () => {
         await removeEntry(entry.id, 'menu');
         toast('Dihapus dari riwayat. File videonya tetap ada.');
         void renderHistory();
@@ -1423,7 +1474,7 @@ video.addEventListener('error', () => {
   if (!id) return;
   void getEntry(id).then((entry) => {
     const fresh = entry && entry.addedAt && Date.now() - entry.addedAt < 2 * 60 * 1000;
-    if (fresh && !entry.duration && !entry.position && !entry.subtitle && !entry.work) void removeEntry(id, 'not-a-video');
+    if (fresh && !entry.duration && !entry.position && !entry.subtitle && !entry.work && !isTorrent(id)) void removeEntry(id, 'not-a-video');
   });
 });
 
@@ -2454,11 +2505,17 @@ applyPanel(settings.panel);
 applySize(settings.size);
 applySubtitleBackground(settings.subtitleBg);
 applyOffset(0);
-// Online (magnet link): plays while downloading; not added to the watch history.
-setupOnline((file, url) => {
-  loadVideo(file, url);
-  setCues([]);
-  toast('Diputar sambil diunduh. Pilih subtitle lewat ikon folder di atas.');
+// Online (magnet link): plays while downloading.
+setupOnline({
+  play: (id) => window.animeAppPlay(id),
+  change: () => void renderHistory(),
+  chosen: async (id) => {
+    closeMagnet();
+    await renderHistory();
+    const group = state.groupOf.get(id)?.group;
+    if (group) openSeries(group.id);
+    toast('Mulai mengunduh. Episode bisa langsung diputar.');
+  },
 });
 void renderHistory();
 
@@ -2466,10 +2523,12 @@ void renderHistory();
 // Speed dial (start screen): the + button opens the ways to add a video.
 // ---------------------------------------------------------------------------
 function openMagnet() {
+  resetSheet();
   $('#magnet-backdrop').hidden = false;
   setTimeout(() => $('#magnet-input').focus(), 60);
 }
 function closeMagnet() {
+  resetSheet();
   $('#magnet-input').blur();
   $('#magnet-backdrop').hidden = true;
 }
