@@ -55,6 +55,8 @@ class AppActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var pages: FrameLayout
     private lateinit var playerPage: View
+    /** The colours on the bars now: those of the tab on screen. */
+    private var shownPalette: AppTheme.Palette? = null
     private lateinit var playerWebView: WebView
     /** The Home tab; a looked-up word opens the dictionary's search page in it. */
     private lateinit var homeWebView: WebView
@@ -639,9 +641,14 @@ class AppActivity : ComponentActivity() {
         fillScreen(reading || (view === playerWebView && videoFillsScreen))
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
-        // Around a video the dark theme is darker, like the subtitle list (--panel in theme.css).
-        val watching = state.small && appTheme.isDark
-        pages.setBackgroundColor(if (watching) Color.rgb(30, 31, 34) else appTheme.palette.page)
+        val palette = if (view === playerWebView) appTheme.watchPalette else appTheme.palette
+        if (palette != shownPalette) {
+            shownPalette = palette
+            container.setBackgroundColor(palette.page)
+            pages.setBackgroundColor(palette.page)
+            bottomNav.applyTheme(palette)
+            dial.applyTheme(palette)
+        }
         motion.setBarVisible(bottomNav.view, nav)
         dial.show(state, topLeft = reading, raised = if (nav) bottomNav.view.height else 0)
     }
@@ -894,14 +901,11 @@ class AppActivity : ComponentActivity() {
     private fun applyTheme() {
         val palette = appTheme.palette
         if (fullscreenView == null) applySystemBars()
-        container.setBackgroundColor(palette.page)
-        bottomNav.applyTheme(palette)
-        dial.applyTheme(palette)
-        BottomNav.applyTheme(playerPage, palette)
+        BottomNav.applyTheme(playerPage, appTheme.watchPalette)
         updateDial()
         val script = AppTheme.script(appTheme.resolvedName)
         for (view in listOfNotNull(homeWebView, webView, playerWebView, userWebView)) {
-            view.setBackgroundColor(palette.page)
+            view.setBackgroundColor(if (view === playerWebView) appTheme.watchPalette.page else palette.page)
             view.evaluateJavascript(script, null)
         }
     }

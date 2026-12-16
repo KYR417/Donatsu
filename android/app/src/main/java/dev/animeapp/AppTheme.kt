@@ -103,6 +103,23 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
             )
         }
 
+    /** The same around the Watch tab, which follows DESIGN.md already (watch.css). */
+    val watchPalette: Palette
+        get() = if (isDark) {
+            palette.copy(
+                page = Color.rgb(18, 18, 18),
+                bar = Color.rgb(28, 28, 28),
+                idle = Color.rgb(179, 179, 179),
+                text = Color.rgb(245, 245, 245),
+            )
+        } else {
+            palette.copy(
+                bar = Color.rgb(243, 243, 243),
+                idle = Color.rgb(92, 92, 92),
+                text = Color.rgb(26, 26, 26),
+            )
+        }
+
     // ---- JavaScript bridge (all our WebViews) ----
 
     @JavascriptInterface
