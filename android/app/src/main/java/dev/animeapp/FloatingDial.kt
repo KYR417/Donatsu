@@ -298,9 +298,9 @@ class FloatingDial(
     }
 
     private fun row(item: Item, index: Int): View {
-        val surface = if (dark) Color.rgb(43, 45, 49) else Color.WHITE
+        val surface = if (dark) Color.rgb(42, 42, 42) else Color.WHITE
         val border = if (dark) Color.argb(22, 255, 255, 255) else Color.argb(26, 6, 6, 7)
-        val accent = if (dark) Color.rgb(219, 222, 225) else Color.rgb(78, 80, 88)
+        val accent = if (dark) Color.rgb(222, 222, 222) else Color.rgb(92, 92, 92)
         fun pill(radius: Int) = GradientDrawable().apply {
             cornerRadius = dp(radius).toFloat()
             setColor(surface)
@@ -311,7 +311,7 @@ class FloatingDial(
             text = item.label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(if (dark) Color.rgb(242, 243, 245) else Color.rgb(30, 31, 34))
+            setTextColor(if (dark) Color.rgb(245, 245, 245) else Color.rgb(26, 26, 26))
             setPadding(dp(14), dp(8), dp(14), dp(8))
             maxLines = 1
             maxWidth = dp(260)

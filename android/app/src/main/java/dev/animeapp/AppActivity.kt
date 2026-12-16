@@ -641,7 +641,7 @@ class AppActivity : ComponentActivity() {
         fillScreen(reading || (view === playerWebView && videoFillsScreen))
         val state = dialStates[view] ?: FloatingDial.State()
         val nav = state.nav && !reading
-        val palette = if (view === playerWebView) appTheme.watchPalette else appTheme.palette
+        val palette = appTheme.palette
         if (palette != shownPalette) {
             shownPalette = palette
             container.setBackgroundColor(palette.page)
@@ -901,11 +901,11 @@ class AppActivity : ComponentActivity() {
     private fun applyTheme() {
         val palette = appTheme.palette
         if (fullscreenView == null) applySystemBars()
-        BottomNav.applyTheme(playerPage, appTheme.watchPalette)
+        BottomNav.applyTheme(playerPage, palette)
         updateDial()
         val script = AppTheme.script(appTheme.resolvedName)
         for (view in listOfNotNull(homeWebView, webView, playerWebView, userWebView)) {
-            view.setBackgroundColor(if (view === playerWebView) appTheme.watchPalette.page else palette.page)
+            view.setBackgroundColor(palette.page)
             view.evaluateJavascript(script, null)
         }
     }

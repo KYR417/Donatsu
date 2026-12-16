@@ -8,12 +8,13 @@ p, dl, dd { margin: 0; }
 .home-head { margin: 0 4px 20px; }
 .home-head h1 { margin: 0; }
 .home-head p { margin-top: 2px; font-size: 14px; line-height: 20px; color: var(--gray-400); }
-.card { padding: 18px; border: 1px solid var(--glass-border); border-radius: 20px; background: var(--glass); }
+.home h2 { padding-bottom: 12px; font-size: 22px; line-height: 28px; font-weight: 700; color: var(--gray-100); }
+.card { padding: 16px; border-radius: 16px; background: var(--glass); }
 
 /* ---- Persiapan ---- */
 .section-head { display: flex; align-items: baseline; gap: 8px; }
-.section-head .count { flex: 1; font-size: 13px; line-height: 18px; color: var(--gray-400); }
-.section-head .plain { margin: -14px -4px -4px; padding: 14px 8px; font-size: 13px; line-height: 18px; color: var(--accent); }
+.section-head .count { flex: 1; font-size: 14px; line-height: 20px; color: var(--gray-400); }
+.section-head .plain { margin: -14px -4px -4px; padding: 14px 8px; font-size: 14px; line-height: 20px; color: var(--accent); }
 .home .menu a { min-height: 64px; }
 .home .menu .done { color: var(--gray-400); }
 .home .menu .done .icon { color: var(--accent); }
@@ -21,20 +22,20 @@ p, dl, dd { margin: 0; }
 
 /* ---- Lanjutkan ---- */
 .continue-list { display: grid; gap: 12px; }
-.home .hero-card { min-height: 188px; border-radius: 20px; }
+.home .hero-card { min-height: 188px; border-radius: 16px; }
 .home .hero-text { padding: 18px; }
 .home .hero-title .title-logo { max-height: 72px; }
-.book-card { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px; text-align: left; transition: transform 0.16s var(--ease-out); }
+.book-card { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px; text-align: left; transition: transform 0.16s var(--ease-out); }
 .book-card:active { transform: scale(0.985); }
-.book-cover { flex: none; display: grid; place-items: center; width: 68px; aspect-ratio: 2 / 3; border-radius: 4px 8px 8px 4px; overflow: hidden; background: var(--selected-tint); font-size: 26px; color: var(--gray-400); }
+.book-cover { flex: none; display: grid; place-items: center; width: 68px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: var(--selected-tint); font-size: 26px; color: var(--gray-400); }
 .book-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .book-info { flex: 1; min-width: 0; }
 .book-title { font-size: 16px; line-height: 22px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.book-detail { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--gray-400); }
+.book-detail { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--gray-400); }
 .book-progress { height: 4px; margin-top: 12px; border-radius: 2px; background: linear-gradient(to right, var(--accent-fill) var(--done), var(--selected-tint) 0); }
 .nothing p { margin-bottom: 14px; font-size: 15px; line-height: 22px; color: var(--gray-300); }
 .nothing div { display: flex; gap: 10px; }
-.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--button); color: var(--gray-100); font-size: 15px; font-weight: 600; transition: transform 0.16s var(--ease-out); }
+.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--button); color: var(--gray-100); font-size: 15px; font-weight: 600; transition: transform 0.16s var(--ease-out); }
 .open:active { transform: scale(0.96); }
 
 /* ---- 7 hari terakhir ---- */
@@ -60,4 +61,4 @@ p, dl, dd { margin: 0; }
 .anki-icon { font-size: 24px; color: var(--gray-300); }
 .anki-text { flex: 1 1 120px; }
 #anki-review { font-size: 16px; line-height: 22px; font-weight: 600; }
-#anki-fresh { font-size: 13px; line-height: 18px; color: var(--gray-400); }
+#anki-fresh { font-size: 14px; line-height: 20px; color: var(--gray-400); }

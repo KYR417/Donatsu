@@ -1,0 +1,808 @@
+diff --git a/apps/web/src/app.html b/apps/web/src/app.html
+index 45f57881..ec699d61 100644
+--- a/apps/web/src/app.html
++++ b/apps/web/src/app.html
+@@ -29,7 +29,7 @@
+          inline on <body>, which
+          then wins (a colour on <html> would hide it outside the text). -->
+     <style>
+-      html[data-animeapp-theme='dark'] body { background-color: #313338; }
++      html[data-animeapp-theme='dark'] body { background-color: #121212; }
+       html[data-animeapp-theme='light'] body { background-color: #ffffff; }
+     </style>
+     %sveltekit.head%
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index ad028d5e..df507bb4 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -10,27 +10,27 @@
+   scrollbar-color: #c1c1c1 #c1c1c100;
+ }
+ 
+-/* AnimeApp: book shelf, Settings and Statistics in Discord's colours (the same as
++/* AnimeApp: book shelf, Settings and Statistics in the app's colours (DESIGN.md, the same as
+    the Player, assets/player/theme.css). The app sets <html data-animeapp-theme="dark|light">;
+    dark is the default. These pages put the class animeapp-dark-ui on <body> (the name is
+    older than the light theme). ttsu's Tailwind colours are remapped; inline styles (theme
+    previews) still win. The book itself keeps the reader theme chosen in Settings. */
+ body.animeapp-dark-ui {
+-  --aa-base: #313338;
++  --aa-base: #121212;
+   /* The colour chosen in the app (AppTheme.kt puts --user-* on <html>). */
+   --aa-accent-fill: var(--user-accent, #5865f2);
+   --aa-accent-ink: var(--user-ink, #ffffff);
+   --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 60%, white);
+   --aa-on: #23a55a;
+-  --aa-text: #f2f3f5;
+-  --aa-muted: #a3a8b1;
+-  --aa-glass: #2b2d31;
+-  --aa-bar: #2b2d31;
+-  --aa-menu: #111214;
+-  --aa-border: rgba(255, 255, 255, 0.09);
+-  --aa-selected: #404249;
+-  --aa-card: #2b2d31;
+-  --aa-field: #1e1f22;
++  --aa-text: #f5f5f5;
++  --aa-muted: #b3b3b3;
++  --aa-glass: #1c1c1c;
++  --aa-bar: #1c1c1c;
++  --aa-menu: #2a2a2a;
++  --aa-border: rgba(255, 255, 255, 0.08);
++  --aa-selected: #333;
++  --aa-card: #1c1c1c;
++  --aa-field: #2a2a2a;
+   --font-color: var(--aa-text);
+   --background-color: var(--aa-base);
+   color-scheme: dark;
+@@ -39,15 +39,15 @@ body.animeapp-dark-ui {
+ html[data-animeapp-theme='light'] body.animeapp-dark-ui {
+   --aa-base: #ffffff;
+   --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 80%, black);
+-  --aa-text: #1e1f22;
+-  --aa-muted: #5c5e66;
+-  --aa-glass: #f2f3f5;
+-  --aa-bar: #f2f3f5;
++  --aa-text: #1a1a1a;
++  --aa-muted: #5c5c5c;
++  --aa-glass: #f3f3f3;
++  --aa-bar: #f3f3f3;
+   --aa-menu: #ffffff;
+-  --aa-border: rgba(6, 6, 7, 0.12);
+-  --aa-selected: #dfe1e5;
+-  --aa-card: #f2f3f5;
+-  --aa-field: #e3e5e8;
++  --aa-border: rgba(0, 0, 0, 0.1);
++  --aa-selected: #dedede;
++  --aa-card: #f3f3f3;
++  --aa-field: #e6e6e6;
+   color-scheme: light;
+   scrollbar-color: #c1c1c1 transparent;
+ }
+@@ -394,8 +394,8 @@ body.animeapp-dark-ui option { background-color: var(--aa-base); color: var(--aa
+   }
+ }
+ /* Statistics heatmap: empty days as dark cells instead of bright slate; today in the accent. */
+-body.animeapp-dark-ui .bg-slate-300 { background-color: #4e5058; }
+-body.animeapp-dark-ui .bg-slate-200 { background-color: #383a40; }
++body.animeapp-dark-ui .bg-slate-300 { background-color: #333; }
++body.animeapp-dark-ui .bg-slate-200 { background-color: #2a2a2a; }
+ body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: var(--aa-accent); }
+ 
+ 
+@@ -411,7 +411,6 @@ body.animeapp-dark-ui .aa-group {
+   padding: 16px;
+   border-radius: 16px;
+   background: var(--aa-card);
+-  border: 1px solid var(--aa-border);
+ }
+ @media (min-width: 640px) {
+   body.animeapp-dark-ui .aa-group {
+@@ -478,7 +477,7 @@ body.animeapp-dark-ui .aa-chips .aa-chip {
+   margin: 4px;
+   padding: 8px 16px;
+   line-height: 20px;
+-  border: 1px solid var(--aa-border);
++  border: 1px solid transparent;
+   border-radius: 9999px;
+   background: var(--aa-field);
+   color: var(--aa-text);
+@@ -506,9 +505,9 @@ body.animeapp-dark-ui .aa-group select,
+ body.animeapp-dark-ui .aa-group input[type='number'],
+ body.animeapp-dark-ui .aa-group input[type='text'] {
+   margin-top: 0;
+-  padding: 10px 40px 10px 14px;
++  padding: 10px 40px 10px 18px;
+   border: 1px solid transparent;
+-  border-radius: 14px;
++  border-radius: 9999px;
+   background-color: var(--aa-field);
+   color: var(--aa-text);
+   font-size: 16px;
+@@ -516,7 +515,7 @@ body.animeapp-dark-ui .aa-group input[type='text'] {
+ }
+ body.animeapp-dark-ui .aa-group input[type='number'],
+ body.animeapp-dark-ui .aa-group input[type='text'] {
+-  padding-right: 14px;
++  padding-right: 18px;
+ }
+ body.animeapp-dark-ui .aa-group select:focus,
+ body.animeapp-dark-ui .aa-group input:focus {
+@@ -537,8 +536,8 @@ body.animeapp-dark-ui .aa-tab {
+   align-items: center;
+   justify-content: center;
+   gap: 8px;
+-  height: 40px;
+-  border-radius: 12px;
++  height: 44px;
++  border-radius: 9999px;
+   font-size: 14px;
+   color: var(--aa-muted);
+   font-weight: 500;
+@@ -581,8 +580,8 @@ body.animeapp-dark-ui .aa-page-title {
+   color: var(--aa-text);
+ }
+ body.animeapp-dark-ui .aa-caption {
+-  font-size: 13px;
+-  line-height: 18px;
++  font-size: 14px;
++  line-height: 20px;
+   color: var(--aa-muted);
+ }
+ body.animeapp-dark-ui [role='banner'] > .mdc-elevation--z4 { box-shadow: none; }
+@@ -612,9 +611,9 @@ body.animeapp-dark-ui .aa-icon-button {
+   flex: none;
+   align-items: center;
+   justify-content: center;
+-  width: 40px;
+-  height: 40px;
+-  border-radius: 12px;
++  width: 44px;
++  height: 44px;
++  border-radius: 50%;
+   font-size: 18px;
+   color: var(--aa-text);
+ }
+@@ -722,8 +721,8 @@ body.animeapp-dark-ui .aa-heat [role='cell']:not(.border-red-500):not(.border-am
+   border-color: transparent;
+   background-clip: padding-box;
+ }
+-html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-300 { background-color: #c4c9ce; }
+-html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-200 { background-color: #e3e5e8; }
++html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-300 { background-color: #cfcfcf; }
++html[data-animeapp-theme='light'] body.animeapp-dark-ui .bg-slate-200 { background-color: #e6e6e6; }
+ html[data-animeapp-theme='light'] body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: var(--aa-accent); }
+ body.animeapp-dark-ui .aa-heat-stats {
+   display: grid;
+@@ -775,7 +774,7 @@ body.animeapp-dark-ui .aa-tabs::before {
+   position: absolute;
+   inset: 0 auto 0 0;
+   width: calc((100% - 2px * (var(--n) - 1)) / var(--n));
+-  border-radius: 12px;
++  border-radius: 9999px;
+   background: var(--aa-selected);
+   transform: translateX(calc(var(--i) * (100% + 2px)));
+   transition: transform 0.36s cubic-bezier(0.2, 0, 0, 1);
+@@ -808,36 +807,36 @@ body.animeapp-dark-ui [role='banner']:active { transform: scale(0.97); }
+   body.animeapp-dark-ui .aa-empty,
+   body.animeapp-dark-ui [data-popover] > div { animation: none; }
+ }
+-
+-/* The book fills the whole screen (the app hides the status bar). Its text keeps clear of the
+-   camera, what stands in the corners also of the screen's round corners. The app sets
+-   --animeapp-cutout-*. */
+-div.animeapp-page {
+-  padding: max(2rem, calc(var(--animeapp-cutout-top, 0px) + 0.5rem))
+-    max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem))
+-    max(2rem, calc(var(--animeapp-cutout-bottom, 0px) + 0.5rem))
+-    max(1rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
+-}
+-@media (min-width: 768px) {
+-  div.animeapp-page {
+-    padding-left: max(2rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
+-    padding-right: max(2rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
+-  }
+-}
+-#ttu-page-footer { padding-left: max(0.75rem, var(--animeapp-cutout-left, 0px)); }
+-#ttu-page-footer > .fixed {
+-  bottom: 0.75rem;
+-  right: max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
+-}
+-/* Contents, reading tracker, pictures: panels over the book. */
+-.writing-horizontal-tb.fixed.top-0.left-0.h-full {
+-  padding-top: var(--animeapp-cutout-top, 0px);
+-  padding-left: var(--animeapp-cutout-left, 0px);
+-}
+-
+-/* The setting found with the search in the User tab: lit up for a moment. */
+-body.animeapp-dark-ui .aa-found { animation: aa-found 1.8s ease-out; }
+-@keyframes aa-found {
+-  0%, 55% { box-shadow: 0 0 0 2px var(--user-accent, #5865f2); }
+-  100% { box-shadow: 0 0 0 2px transparent; }
+-}
++
++/* The book fills the whole screen (the app hides the status bar). Its text keeps clear of the
++   camera, what stands in the corners also of the screen's round corners. The app sets
++   --animeapp-cutout-*. */
++div.animeapp-page {
++  padding: max(2rem, calc(var(--animeapp-cutout-top, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem))
++    max(2rem, calc(var(--animeapp-cutout-bottom, 0px) + 0.5rem))
++    max(1rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++}
++@media (min-width: 768px) {
++  div.animeapp-page {
++    padding-left: max(2rem, calc(var(--animeapp-cutout-left, 0px) + 0.5rem));
++    padding-right: max(2rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++  }
++}
++#ttu-page-footer { padding-left: max(0.75rem, var(--animeapp-cutout-left, 0px)); }
++#ttu-page-footer > .fixed {
++  bottom: 0.75rem;
++  right: max(1rem, calc(var(--animeapp-cutout-right, 0px) + 0.5rem));
++}
++/* Contents, reading tracker, pictures: panels over the book. */
++.writing-horizontal-tb.fixed.top-0.left-0.h-full {
++  padding-top: var(--animeapp-cutout-top, 0px);
++  padding-left: var(--animeapp-cutout-left, 0px);
++}
++
++/* The setting found with the search in the User tab: lit up for a moment. */
++body.animeapp-dark-ui .aa-found { animation: aa-found 1.8s ease-out; }
++@keyframes aa-found {
++  0%, 55% { box-shadow: 0 0 0 2px var(--user-accent, #5865f2); }
++  100% { box-shadow: 0 0 0 2px transparent; }
++}
+diff --git a/apps/web/src/lib/components/animeapp-progress-card.svelte b/apps/web/src/lib/components/animeapp-progress-card.svelte
+index c7b0efad..83dd8f2b 100644
+--- a/apps/web/src/lib/components/animeapp-progress-card.svelte
++++ b/apps/web/src/lib/components/animeapp-progress-card.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+   // AnimeApp: what the shelf is busy with (adding books, backups, deleting…). A card above the
+-  // bottom bar with a little book whose pages turn; replaces ttsu's progress bar at the top.
+-  import { faCheck, faXmark } from '@fortawesome/free-solid-svg-icons';
++  // bottom bar; replaces ttsu's progress bar at the top.
++  import { faBookOpen, faCheck, faXmark } from '@fortawesome/free-solid-svg-icons';
+   import { createEventDispatcher } from 'svelte';
+   import Fa from 'svelte-fa';
+   import { cubicOut } from 'svelte/easing';
+@@ -26,14 +26,7 @@
+     in:fly={{ y: 96, duration: 420, easing: cubicOut }}
+     out:fly={{ y: 96, duration: 240 }}
+   >
+-    <div class="book" aria-hidden="true">
+-      <div class="paper left" />
+-      <div class="paper right" />
+-      <div class="paper turning" />
+-      <div class="paper turning second" />
+-      <div class="paper turning third" />
+-      <div class="check"><Fa icon={faCheck} /></div>
+-    </div>
++    <div class="sign" aria-hidden="true"><Fa icon={done ? faCheck : faBookOpen} /></div>
+ 
+     <div class="text">
+       <div class="first-line">
+@@ -86,98 +79,24 @@
+     max-width: 440px;
+     padding: 14px 8px 14px 16px;
+     border-radius: 20px;
+-    background: var(--aa-card);
+-    border: 1px solid var(--aa-border);
+-    box-shadow:
+-      0 2px 6px rgba(0, 0, 0, 0.2),
+-      0 14px 32px rgba(0, 0, 0, 0.34);
++    background: var(--aa-menu);
++    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+     color: var(--aa-text);
+   }
+   .card.done {
+     padding-right: 20px;
+   }
+ 
+-  /* An open book. Only transform and opacity move: it keeps turning while a file is being read. */
+-  .book {
+-    position: relative;
++  .sign {
+     flex: none;
+-    width: 52px;
+-    height: 38px;
+-    border-radius: 5px;
+-    background: var(--aa-accent-fill);
+-    perspective: 260px;
+-  }
+-  .paper {
+-    position: absolute;
+-    top: 3px;
+-    bottom: 3px;
+-    width: 23px;
+-    background: #f6f0e4;
+-    transition: opacity 0.2s;
+-  }
+-  .left,
+-  .turning {
+-    left: 3px;
+-    border-radius: 3px 0 0 3px;
+-    background: linear-gradient(to left, #d8ccb6, #f6f0e4 35%);
+-  }
+-  .right {
+-    right: 3px;
+-    border-radius: 0 3px 3px 0;
+-    background: linear-gradient(to right, #d8ccb6, #f6f0e4 35%);
+-  }
+-  /* Japanese books open the other way: pages turn from left to right. */
+-  .turning {
+-    transform-origin: 100% 50%;
+-    animation: turn 1.8s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+-    opacity: 0;
+-  }
+-  .second {
+-    animation-delay: 0.35s;
+-  }
+-  .third {
+-    animation-delay: 0.7s;
+-  }
+-  @keyframes turn {
+-    0% {
+-      opacity: 0;
+-      transform: rotateY(0);
+-    }
+-    8% {
+-      opacity: 1;
+-    }
+-    55% {
+-      opacity: 1;
+-      transform: rotateY(180deg);
+-    }
+-    70%,
+-    100% {
+-      opacity: 0;
+-      transform: rotateY(180deg);
+-    }
+-  }
+-  .check {
+-    position: absolute;
+-    inset: 0;
+     display: grid;
+     place-items: center;
++    width: 44px;
++    height: 44px;
++    border-radius: 50%;
+     font-size: 18px;
++    background: var(--aa-accent-fill);
+     color: var(--aa-accent-ink);
+-    opacity: 0;
+-    transform: scale(0.4);
+-  }
+-  .done .turning {
+-    animation: none;
+-  }
+-  .done .paper {
+-    opacity: 0;
+-  }
+-  .done .check {
+-    opacity: 1;
+-    transform: none;
+-    transition:
+-      opacity 0.2s,
+-      transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+   }
+ 
+   .text {
+@@ -198,8 +117,8 @@
+   }
+   .count,
+   .detail {
+-    font-size: 13px;
+-    line-height: 18px;
++    font-size: 14px;
++    line-height: 20px;
+     color: var(--aa-muted);
+   }
+   .detail {
+@@ -244,9 +163,6 @@
+   }
+ 
+   @media (prefers-reduced-motion: reduce) {
+-    .turning {
+-      animation: none;
+-    }
+     .bar {
+       transition: none;
+     }
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index 6d1d64b2..0fbfb803 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -23,9 +23,6 @@
+     bookClick: {
+       id: number;
+     };
+-    removeBookClick: {
+-      id: number;
+-    };
+     bookLongPress: {
+       id: number;
+     };
+@@ -59,7 +56,7 @@
+     event.preventDefault();
+   }
+ 
+-  // A new book drops onto the shelf, and the shelf scrolls to it.
++  // A new book drops into the list, and the page scrolls to it.
+   const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   function showNewBook(event: Event) {
+     (event.currentTarget as HTMLElement).scrollIntoView({
+@@ -68,13 +65,10 @@
+     });
+   }
+ 
+-  let hoveringBookId: number | undefined;
+-
+   let coverId = openedBookId;
+ 
+   async function onBookCardClick(id: number) {
+     if (!selectedBookIds.size) {
+-      hoveringBookId = undefined; // a tap also counts as hovering: no X in the animation
+       openedBookId = id;
+       coverId = id;
+       await tick();
+@@ -87,7 +81,7 @@
+   }
+ </script>
+ 
+-<div class="grid grid-cols-3 justify-between gap-x-4 gap-y-6 pb-4 md:grid-cols-4 lg:grid-cols-5">
++<div class="grid gap-3 pb-4 md:grid-cols-2 lg:grid-cols-3">
+   {#each bookCards as bookCard (bookCard.id)}
+     <div
+       role="banner"
+@@ -103,13 +97,9 @@
+       on:pointercancel={endPress}
+       on:contextmenu|preventDefault
+       on:click|capture={swallowClickAfterPress}
+-      on:mouseenter={() => (hoveringBookId = bookCard.id)}
+-      on:mouseleave={() => (hoveringBookId = undefined)}
+     >
+       <div
+-        class="relative"
+-        class:rounded-tl-xl={bookCard.id === currentBookId}
+-        class:mdc-elevation--z4={selectedBookIds.has(bookCard.id) || bookCard.id === currentBookId}
++        class="relative h-full"
+       >
+         <BookCard {...bookCard} morphs={bookCard.id === coverId} on:click={() => onBookCardClick(bookCard.id)} />
+ 
+@@ -118,7 +108,7 @@
+             tabindex="0"
+             role="button"
+             title="Book selected"
+-            class="aa-chosen absolute -inset-2 rounded-xl"
++            class="aa-chosen absolute inset-0"
+             on:click={() => onBookCardClick(bookCard.id)}
+             on:keyup={dummyFn}
+           >
+@@ -127,11 +117,11 @@
+         {/if}
+       </div>
+       {#if selectedBookIds.has(bookCard.id)}
+-        <div class="absolute top-10 left-2" title="Click to open details">
++        <div class="aa-info absolute bottom-4 left-4" title="Click to open details">
+           <Popover placement="right" fallbackPlacements={['bottom']} yOffset={5}>
+             <Fa
+               slot="icon"
+-              class="mdc-elevation--z2 hover:mdc-elevation--z8 mdc-elevation-transition left-2 top-10 rounded-full bg-blue-400 text-xl text-white"
++              class="m-2 text-xl"
+               icon={faCircleInfo}
+             />
+             <div class="p-4" slot="content">
+@@ -147,22 +137,6 @@
+           </Popover>
+         </div>
+       {/if}
+-      {#if bookCard.id === hoveringBookId && !selectedBookIds.size}
+-        <div
+-          tabindex="0"
+-          role="button"
+-          class="mdc-elevation--z2 hover:mdc-elevation--z8 mdc-elevation-transition absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-400"
+-          on:click={() => dispatch('removeBookClick', { id: bookCard.id })}
+-          on:keyup={dummyFn}
+-        >
+-          <svg role="img" class="w-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 504 504">
+-            <path
+-              class="fill-current text-white"
+-              d="M369.6 313.1c4.7 4.7 4.7 12.3 0 17L330 369.6c-4.7 4.7-12.3 4.7-17 0L248 304l-65.1 65.6c-4.7 4.7-12.3 4.7-17 0L126.4 330c-4.7-4.7-4.7-12.3 0-17l65.6-65-65.6-65.1c-4.7-4.7-4.7-12.3 0-17l39.6-39.6c4.7-4.7 12.3-4.7 17 0l65 65.7 65.1-65.6c4.7-4.7 12.3-4.7 17 0l39.6 39.6c4.7 4.7 4.7 12.3 0 17L304 248l65.6 65.1z"
+-            />
+-          </svg>
+-        </div>
+-      {/if}
+     </div>
+   {/each}
+ </div>
+@@ -171,9 +145,15 @@
+   /* A chosen book: a frame in the app's colour, and a tick on its corner. */
+   .aa-chosen {
+     outline: none;
++    border-radius: 16px;
+     background: color-mix(in srgb, var(--aa-accent-fill) 14%, transparent);
+     box-shadow: inset 0 0 0 2px var(--aa-accent-fill);
+   }
++  .aa-info {
++    border-radius: 50%;
++    background: rgba(0, 0, 0, 0.7);
++    color: #fff;
++  }
+   .aa-chosen-check {
+     position: absolute;
+     top: -6px;
+diff --git a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+index 267a806a..8b103197 100644
+--- a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+@@ -1,5 +1,5 @@
+ <!-- AnimeApp: the shelf while it loads. -->
+-<div class="grid grid-cols-3 gap-x-4 gap-y-6 md:grid-cols-4 lg:grid-cols-5" aria-hidden="true">
++<div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+   {#each [0, 1, 2] as i (i)}
+     <div class="skeleton" style:animation-delay="{i * 0.12}s" />
+   {/each}
+@@ -7,8 +7,8 @@
+ 
+ <style>
+   .skeleton {
+-    aspect-ratio: 2 / 3;
+-    border-radius: 4px;
++    height: 144px;
++    border-radius: 16px;
+     background: var(--aa-card);
+     /* Appears only when loading takes a moment. */
+     animation: pulse 1.2s ease-in-out infinite alternate backwards;
+diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
+index 8be0faf6..cf3fd023 100644
+--- a/apps/web/src/lib/components/book-card/book-card.svelte
++++ b/apps/web/src/lib/components/book-card/book-card.svelte
+@@ -6,7 +6,6 @@
+   export let imagePath: string | Blob;
+   export let title: string;
+   export let progress: number;
+-  export let characters = 0;
+ 
+   let objectUrl = '';
+ 
+@@ -59,8 +58,7 @@
+ 
+   const mapImagePath = mapImagePathFactory();
+ 
+-  // AnimeApp: a longer book is a thicker one (3 to 8 px of paper).
+-  $: thickness = Math.round(3 + Math.min((characters || 0) / 40000, 5));
++  $: percent = Math.round((progress || 0) * 100);
+ 
+   // AnimeApp: this cover takes part in the shelf <-> book animation.
+   export let morphs = false;
+@@ -72,149 +70,88 @@
+   $: alt = `${title}_cover`;
+ </script>
+ 
+-<!-- AnimeApp: the cover is a real book lying on the shelf: paper at the left and bottom, the
+-     spine at the right (Japanese books open from the left). Holding a finger on it lifts the
+-     cover. The title sits under it; the progress line runs along the bottom edge. -->
+-<div tabindex="0" role="button" class="card block" on:click on:keyup>
+-  <div class="book" style:--t="{thickness}px">
+-  <div class="paper" />
+-  <div class="cover aspect-w-2 aspect-h-3 relative overflow-hidden bg-gray-800" style:view-transition-name={morphs ? 'aa-cover' : null}>
+-    <div class="inline">
+-      <div class="h-full w-full text-5xl text-gray-600 sm:text-7xl">
+-        {#if !imagePath}
+-          <div class="plain"><span class="line-clamp-5">{title}</span></div>
+-        {:else if !imageLoadComplete}
+-          <Fa class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" icon={faImage} />
+-        {/if}
+-
+-        {#if imagePath}
+-          <img
+-            decoding="async"
+-            loading="lazy"
+-            referrerpolicy="no-referrer"
+-            class="book-cover relative h-full w-full object-cover transition delay-150 duration-700 ease-out"
+-            class:blur={!imageLoadComplete}
+-            src={mapImagePath(imagePath)}
+-            {alt}
+-            bind:this={imgEl}
+-            on:load={() => (imageLoading = false)}
+-          />
+-        {/if}
+-      </div>
+-
+-      <div class="light" />
+-
+-      {#if progress > 0}
+-        <div class="absolute inset-x-0 bottom-0 h-1 bg-black bg-opacity-50">
+-          <div class="read h-full" style:width="{progress * 100}%" />
+-        </div>
+-      {/if}
+-    </div>
++<!-- AnimeApp: a card like the ones on Home: the cover, the title, and how far it is read. -->
++<div tabindex="0" role="button" class="card" on:click on:keyup>
++  <div class="cover" style:view-transition-name={morphs ? 'aa-cover' : null}>
++    {#if !imagePath || !imageLoadComplete}
++      <Fa class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" icon={faImage} />
++    {/if}
++    {#if imagePath}
++      <img
++        decoding="async"
++        loading="lazy"
++        referrerpolicy="no-referrer"
++        class="relative h-full w-full object-cover"
++        class:loading={!imageLoadComplete}
++        src={mapImagePath(imagePath)}
++        {alt}
++        bind:this={imgEl}
++        on:load={() => (imageLoading = false)}
++      />
++    {/if}
+   </div>
+-  </div>
+-  <div class="px-0.5 pt-3 text-left text-sm leading-5 text-gray-100 sm:text-base" {title}>
+-    <span class="line-clamp-2">{title}</span>
++  <div class="info">
++    <div class="title line-clamp-3" lang="ja" {title}>{title}</div>
++    <div class="detail">{percent ? `${percent}% dibaca` : 'Belum dibaca'}</div>
++    <div class="track"><div class="read" style:width="{percent}%" /></div>
+   </div>
+ </div>
+ 
+ <style>
+-  .book {
+-    position: relative;
+-    padding: 0 0 var(--t) var(--t);
+-    border-radius: 4px;
+-    box-shadow:
+-      0 1px 2px rgba(0, 0, 0, 0.35),
+-      0 6px 10px -3px rgba(0, 0, 0, 0.4),
+-      -4px 14px 22px -8px rgba(0, 0, 0, 0.5);
+-  }
+-  :global(html[data-animeapp-theme='light']) .book {
+-    box-shadow:
+-      0 1px 2px rgba(0, 0, 0, 0.18),
+-      0 6px 10px -3px rgba(0, 0, 0, 0.22),
+-      -4px 14px 22px -8px rgba(0, 0, 0, 0.3);
+-  }
+-  /* The edges of the pages; the dark line around them is the back cover. */
+-  .book::before,
+-  .book::after {
+-    content: '';
+-    position: absolute;
+-    left: 0;
+-    bottom: 0;
+-  }
+-  .book::before {
+-    top: 0;
+-    width: var(--t);
+-    clip-path: polygon(0 var(--t), 100% 0, 100% calc(100% - var(--t)), 0 100%);
+-    background:
+-      linear-gradient(to right, #4a4339 1px, transparent 1px),
+-      repeating-linear-gradient(to right, #f3ecdd 0 1px, #cdc2ab 1px 2px);
+-  }
+-  .book::after {
+-    right: 0;
+-    height: var(--t);
+-    clip-path: polygon(0 100%, var(--t) 0, 100% 0, calc(100% - var(--t)) 100%);
+-    background:
+-      linear-gradient(to top, #3a342c 1px, transparent 1px),
+-      repeating-linear-gradient(to bottom, #d9cfba 0 1px, #b0a58e 1px 2px);
+-  }
+-  /* The first page, seen when the cover lifts. */
+-  .paper {
+-    position: absolute;
+-    inset: 0 0 var(--t) var(--t);
+-    border-radius: 3px 2px 2px 3px;
+-    background: linear-gradient(to left, #b9ae98, #f3ecdd 22%);
++  .card {
++    display: flex;
++    align-items: center;
++    gap: 16px;
++    height: 100%;
++    padding: 12px;
++    border-radius: 16px;
++    background: var(--aa-card);
++    color: var(--aa-text);
++    text-align: left;
+   }
+   .cover {
+-    border-radius: 4px 2px 2px 4px;
+-    transform-origin: 100% 50%;
+-    transition: transform 0.32s cubic-bezier(0.23, 1, 0.32, 1);
++    position: relative;
++    flex: none;
++    width: 80px;
++    aspect-ratio: 2 / 3;
++    border-radius: 8px;
++    overflow: hidden;
++    background: var(--aa-selected);
++    font-size: 26px;
++    color: var(--aa-muted);
+   }
+-  .card:active .cover {
+-    transform: perspective(700px) rotateY(16deg);
++  img {
++    transition: opacity 0.3s ease-out;
+   }
+-  /* The groove at the spine, and light falling on the cover. */
+-  .light {
+-    position: absolute;
+-    inset: 0;
+-    border-radius: inherit;
+-    pointer-events: none;
+-    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+-    background:
+-      linear-gradient(
+-        to left,
+-        rgba(0, 0, 0, 0.3) 0,
+-        rgba(255, 255, 255, 0.2) 1.5%,
+-        rgba(255, 255, 255, 0.04) 4%,
+-        rgba(0, 0, 0, 0.32) 5.5%,
+-        rgba(255, 255, 255, 0.16) 7%,
+-        transparent 13%
+-      ),
+-      linear-gradient(115deg, rgba(255, 255, 255, 0.12), transparent 38%);
++  img.loading {
++    opacity: 0;
+   }
+-  /* No cover picture: a cloth cover with the title on it. */
+-  .plain {
+-    display: flex;
+-    justify-content: center;
+-    width: 100%;
+-    height: 100%;
+-    padding: 22% 16% 0 10%;
+-    font-size: 15px;
+-    line-height: 1.45;
++  .info {
++    flex: 1;
++    min-width: 0;
++  }
++  .title {
++    font-size: 16px;
++    line-height: 22px;
+     font-weight: 600;
+-    text-align: center;
+     overflow-wrap: anywhere;
+-    color: #efe6d2;
+-    background: #35506b;
++  }
++  .detail {
++    margin-top: 4px;
++    font-size: 14px;
++    line-height: 20px;
++    color: var(--aa-muted);
++  }
++  .track {
++    height: 4px;
++    margin-top: 12px;
++    border-radius: 2px;
++    overflow: hidden;
++    background: var(--aa-selected);
+   }
+   .read {
++    height: 100%;
++    border-radius: 2px;
+     background: var(--aa-accent-fill);
+   }
+-  @media (prefers-reduced-motion: reduce) {
+-    .cover {
+-      transition: none;
+-    }
+-    .card:active .cover {
+-      transform: none;
+-    }
+-  }
+ </style>
+diff --git a/apps/web/src/routes/manage/+page.svelte b/apps/web/src/routes/manage/+page.svelte
+index 166dd852..cb811cec 100644
+--- a/apps/web/src/routes/manage/+page.svelte
++++ b/apps/web/src/routes/manage/+page.svelte
+@@ -827,7 +827,6 @@
+       bookCards={$bookCards$}
+       on:bookClick={(ev) => onBookClick(ev.detail.id)}
+       on:bookLongPress={(ev) => onBookLongPress(ev.detail.id)}
+-      on:removeBookClick={(ev) => removeBooks([ev.detail.id])}
+     />
+   {:else}
+     <div class="flex justify-center pt-44 text-gray-400 text-opacity-40">

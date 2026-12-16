@@ -9,7 +9,7 @@ import android.webkit.JavascriptInterface
  * The app's look: dark, light, or following the phone ("system"). Saved in SharedPreferences.
  *
  * Web pages (Player, User tab, ttsu) read the resolved theme at document start and get
- * `<html data-animeapp-theme="dark|light">`; their CSS (Discord's colours) does the rest.
+ * `<html data-animeapp-theme="dark|light">`; their CSS (see DESIGN.md) does the rest.
  * Native parts (bottom bar, Player top bar, system bars) take their colours from [Palette].
  */
 class AppTheme(private val context: Context, private val onChange: () -> Unit) {
@@ -84,38 +84,21 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
         get() = if (isDark) {
             Palette(
                 dark = true,
-                page = Color.rgb(49, 51, 56),
-                bar = Color.rgb(30, 31, 34),
-                idle = Color.rgb(163, 168, 177),
+                page = Color.rgb(18, 18, 18),
+                bar = Color.rgb(28, 28, 28),
+                idle = Color.rgb(179, 179, 179),
                 active = ink,
                 accent = Color.parseColor(accent),
-                text = Color.rgb(242, 243, 245),
+                text = Color.rgb(245, 245, 245),
             )
         } else {
             Palette(
                 dark = false,
                 page = Color.rgb(255, 255, 255),
-                bar = Color.rgb(242, 243, 245),
-                idle = Color.rgb(92, 94, 102),
-                active = ink,
-                accent = Color.parseColor(accent),
-                text = Color.rgb(30, 31, 34),
-            )
-        }
-
-    /** The same around the Watch tab, which follows DESIGN.md already (watch.css). */
-    val watchPalette: Palette
-        get() = if (isDark) {
-            palette.copy(
-                page = Color.rgb(18, 18, 18),
-                bar = Color.rgb(28, 28, 28),
-                idle = Color.rgb(179, 179, 179),
-                text = Color.rgb(245, 245, 245),
-            )
-        } else {
-            palette.copy(
                 bar = Color.rgb(243, 243, 243),
                 idle = Color.rgb(92, 92, 92),
+                active = ink,
+                accent = Color.parseColor(accent),
                 text = Color.rgb(26, 26, 26),
             )
         }

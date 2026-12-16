@@ -78,6 +78,7 @@ window.AnimeAppJapanese = [
   ["Pilih buku", "本を選ぶ"],
   ["Video dan buku yang sudah dibuka muncul di sini.", "開いた動画と本がここに表示されます。"],
   ["{d}% dibaca", "{d}%読了"],
+  ["Belum dibaca", "未読"],
   ["Baru dibuka", "開いたばかり"],
   ["7 hari terakhir", "過去7日間"],
   ["Kemarin", "昨日"],

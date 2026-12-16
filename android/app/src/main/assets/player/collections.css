@@ -28,7 +28,7 @@
   overflow: hidden;
   text-align: left;
   color: #fff;
-  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #111214);
+  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #121212);
 }
 .hero-card:active { transform: scale(0.985); }
 .hero-backdrop { position: absolute; inset: 0; }
@@ -101,7 +101,7 @@
   overflow: hidden;
   text-align: left;
   color: #fff;
-  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #111214);
+  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #121212);
 }
 .collection-card:active { transform: scale(0.985); }
 .collection-backdrop { position: absolute; inset: 0; }
@@ -149,7 +149,7 @@ body.series-open #online { display: none; }
 @keyframes series-in {
   from { opacity: 0; }
 }
-.series-banner { position: relative; height: 230px; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #111214); }
+.series-banner { position: relative; height: 230px; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #121212); }
 .series-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .series-banner::after {
   content: '';

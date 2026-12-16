@@ -45,6 +45,7 @@ git apply ..\patches\ttsu-real-books.patch  # buku timbul di rak, kartu kemajuan
 git apply ..\patches\ttsu-full-page.patch  # halaman buku mengisi seluruh layar
 git apply ..\patches\ttsu-find-setting.patch  # pencarian di Setelan langsung menuju pengaturannya
 git apply ..\patches\ttsu-fewer-settings.patch  # pengaturan baca digabung dan dikurangi, halaman Cadangan
+git apply ..\patches\ttsu-cards.patch  # warna DESIGN.md, buku di rak berupa kartu
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -77,7 +78,7 @@ supaya APK tidak membengkak.
 
 ## Tampilan: gelap / terang / ikut HP
 
-Warna ala Discord; warna aksen dan bar waktu video bisa dipilih di Setelan → Tampilan. Temanya juga di
+Arah tampilannya ada di `DESIGN.md`; warna aksen dan bar waktu video bisa dipilih di Setelan → Tampilan. Temanya juga di
 sana: **Gelap**, **Terang**, atau **Ikut HP** (bawaan; berganti sendiri saat HP pindah
 mode gelap/terang).
 
@@ -85,7 +86,7 @@ mode gelap/terang).
   `<html data-animeapp-theme="dark|light">`; bar bawah, bar atas Player, dan ikon status bar
   ikut berganti.
 - Player, User, Tentang: `assets/player/theme.css`. Rak buku, Settings, Statistics ttsu:
-  `ttsu-discord-theme.patch` (app.scss).
+  `ttsu-cards.patch` (app.scss). Popup dan pencarian kamus: `animeapp.css` di patch Yomitan.
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 

@@ -4,9 +4,8 @@ Arah tampilan untuk semua halaman Donatsu: Beranda, Tonton, Baca, Setelan, Playe
 Gayanya mengambil ide dari Spotify (latar hampir hitam, tombol bulat, gambar yang menonjol), lalu
 disesuaikan untuk menonton anime dan membaca teks Jepang.
 
-Status: tab Tonton dan Player sudah mengikuti file ini (`watch.css` dan `AppTheme.watchPalette`).
-Beranda, Baca, Setelan, dan popup kamus belum; warna lamanya ada di `theme.css`, `app.scss`
-(ttsu), CSS Yomitan, dan `AppTheme.palette`. Halaman diubah satu per satu saat diminta.
+Status: semua halaman sudah mengikuti file ini. Warnanya ada di empat tempat yang harus selalu sama:
+`assets/player/theme.css`, `app.scss` (ttsu), `animeapp.css` (Yomitan), dan `AppTheme.palette`.
 
 Dial: ENERGY 2 / RHYTHM 2 / MOTION 2
 
@@ -106,6 +105,8 @@ Dial: ENERGY 2 / RHYTHM 2 / MOTION 2
 - **Tombol kedua:** isi `--button`, bentuk sama, tanpa garis tepi.
 - **Kartu anime:** gambar mengisi latar, lapisan gelap di bawah teks, judul atau logo anime, lalu
   satu baris keterangan.
+- **Kartu buku:** sampul di kiri, judul, persen yang sudah dibaca, dan garis kemajuan. Sama di
+  Beranda dan tab Baca. Buku tidak digambar sebagai benda tiga dimensi.
 - **Baris episode:** gambar 16:9 di kiri, judul, satu baris keterangan. Kemajuan berupa garis tipis
   di bawah gambar.
 - **Lembar:** muncul dari bawah, judul di kiri, tombol tutup di kanan.

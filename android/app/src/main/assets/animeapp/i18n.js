@@ -89,6 +89,7 @@
     ["Pilih buku", "Pick a book"],
     ["Video dan buku yang sudah dibuka muncul di sini.", "Videos and books you have opened show up here."],
     ["{d}% dibaca", "{d}% read"],
+    ["Belum dibaca", "Not read yet"],
     ["Baru dibuka", "Just opened"],
     ["7 hari terakhir", "Last 7 days"],
     ["Kemarin", "Yesterday"],
