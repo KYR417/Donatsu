@@ -34,9 +34,6 @@
     ["Berhenti di {x}", "Stopped at {x}"],
     ["Belum ditonton", "Not watched yet"],
     ["sudah disinkron", "synced"],
-    ["Subtitle: {x} · sudah disinkron", "Subtitles: {x} · synced"],
-    ["Subtitle: {x}", "Subtitles: {x}"],
-    ["Tanpa subtitle", "No subtitles"],
     // ---- Player: adding many videos (folder, zip) ----
     ["Buka folder", "Open folder"],
     ["Membuka zip…", "Opening zip…"],
@@ -55,7 +52,6 @@
     ["Ruang HP penuh. Sebagian video tidak tersalin.", "The phone is full. Some videos were not copied."],
     ["Video di zip tidak bisa disalin.", "The videos in the zip could not be copied."],
     // ---- Player: collections (AniList) ----
-    ["Lanjutkan menonton", "Continue watching"],
     ["Episode {d} · {d} menit tersisa", "Episode {d} · {d} min left"],
     ["{d} menit tersisa", "{d} min left"],
     ["Lanjutkan", "Continue"],
@@ -185,7 +181,7 @@
     ["Jimaku sedang bermasalah. Coba lagi nanti.", "Jimaku is having trouble. Try again later."],
     ["Info anime", "Anime info"],
     ["Ambil dari internet", "Get from the internet"],
-    ["Judul dari nama file dicari di AniList (poster dan info seri) dan Kitsu (judul dan gambar episode). Logo judul dari TheTVDB dan Metahub. Yang sudah tersimpan tetap tampil saat offline.", "Titles from file names are looked up on AniList (posters and series info) and Kitsu (episode titles and pictures). Title logos come from TheTVDB and Metahub. What was saved still shows offline."],
+    ["Judul dari nama file dicari di AniList (poster dan info seri) dan Kitsu dan TheTVDB (judul dan gambar episode). Logo judul dari TheTVDB dan Metahub. Yang sudah tersimpan tetap tampil saat offline.", "Titles from file names are looked up on AniList (posters and series info) and Kitsu and TheTVDB (episode titles and pictures). Title logos come from TheTVDB and Metahub. What was saved still shows offline."],
     ["baru saja", "just now"],
     ["kemarin", "yesterday"],
     ["{d} menit lalu", "{d} min ago"],

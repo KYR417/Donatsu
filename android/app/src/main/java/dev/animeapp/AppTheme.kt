@@ -49,6 +49,9 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
         val idle: Int,
         val active: Int,
         val accent: Int,
+        /** The main button and what is on it. */
+        val primary: Int,
+        val primaryInk: Int,
         val text: Int,
     )
 
@@ -58,7 +61,7 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
     var mode: String = prefs.getString("theme", "system").takeIf { it in MODES } ?: "system"
         private set
 
-    /** The app's colour, "#rrggbb": what is chosen, the floating button. */
+    /** The app's colour, "#rrggbb": what is chosen, and progress. */
     @Volatile
     private var accent: String = prefs.getString("accent", null)?.takeIf(HEX::matches) ?: ACCENT
 
@@ -66,9 +69,9 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
     @Volatile
     private var seek: String = prefs.getString("seek", null)?.takeIf(HEX::matches) ?: ""
 
-    /** Text and icons on the app's colour: white, or dark on a light colour. */
+    /** Text and icons on the app's colour: white or black, whichever is easier to read (at least 4.5 : 1). */
     private val ink: Int
-        get() = if (Color.luminance(Color.parseColor(accent)) > 0.42f) Color.rgb(30, 31, 34) else Color.WHITE
+        get() = if (Color.luminance(Color.parseColor(accent)) > 0.18f) Color.rgb(10, 10, 10) else Color.WHITE
 
     val isDark: Boolean
         get() = when (mode) {
@@ -84,22 +87,26 @@ class AppTheme(private val context: Context, private val onChange: () -> Unit) {
         get() = if (isDark) {
             Palette(
                 dark = true,
-                page = Color.rgb(18, 18, 18),
-                bar = Color.rgb(28, 28, 28),
-                idle = Color.rgb(179, 179, 179),
+                page = Color.rgb(10, 10, 10),
+                bar = Color.rgb(23, 23, 23),
+                idle = Color.rgb(161, 161, 161),
                 active = ink,
                 accent = Color.parseColor(accent),
-                text = Color.rgb(245, 245, 245),
+                primary = Color.rgb(250, 250, 250),
+                primaryInk = Color.rgb(23, 23, 23),
+                text = Color.rgb(250, 250, 250),
             )
         } else {
             Palette(
                 dark = false,
                 page = Color.rgb(255, 255, 255),
-                bar = Color.rgb(243, 243, 243),
-                idle = Color.rgb(92, 92, 92),
+                bar = Color.rgb(255, 255, 255),
+                idle = Color.rgb(99, 99, 99),
                 active = ink,
                 accent = Color.parseColor(accent),
-                text = Color.rgb(26, 26, 26),
+                primary = Color.rgb(23, 23, 23),
+                primaryInk = Color.rgb(250, 250, 250),
+                text = Color.rgb(10, 10, 10),
             )
         }
 

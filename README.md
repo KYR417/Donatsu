@@ -46,6 +46,7 @@ git apply ..\patches\ttsu-full-page.patch  # halaman buku mengisi seluruh layar
 git apply ..\patches\ttsu-find-setting.patch  # pencarian di Setelan langsung menuju pengaturannya
 git apply ..\patches\ttsu-fewer-settings.patch  # pengaturan baca digabung dan dikurangi, halaman Cadangan
 git apply ..\patches\ttsu-cards.patch  # warna DESIGN.md, buku di rak berupa kartu
+git apply ..\patches\ttsu-shadcn.patch  # bentuk dan warna ala shadcn/ui
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..
@@ -85,8 +86,8 @@ mode gelap/terang).
 - `AppTheme.kt` menyimpan pilihan dan memberi tahu semua halaman lewat
   `<html data-animeapp-theme="dark|light">`; bar bawah, bar atas Player, dan ikon status bar
   ikut berganti.
-- Player, User, Tentang: `assets/player/theme.css`. Rak buku, Settings, Statistics ttsu:
-  `ttsu-cards.patch` (app.scss). Popup dan pencarian kamus: `animeapp.css` di patch Yomitan.
+- Player, User, Tentang: `assets/player/theme.css` (warna) dan `ui.css` (bentuk tombol, kolom, kartu). Rak buku, Settings, Statistics ttsu:
+  `ttsu-cards.patch` dan `ttsu-shadcn.patch` (app.scss). Popup dan pencarian kamus: `animeapp.css` di patch Yomitan.
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
@@ -143,7 +144,7 @@ Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `
   memilih file ulang, juga setelah aplikasi ditutup. Lanjut dari posisi terakhir, subtitle,
   hasil sinkron, dan geseran waktu ikut tersimpan. Videonya tidak disalin: aplikasi menyimpan
   izin baca dari Android (`MediaLibrary.kt`) dan memutarnya dari `/media?u=…` (bisa loncat ke
-  mana saja). Tampilannya seperti daftar video YouTube (gambar, durasi, garis biru muda
+  mana saja). Tampilannya seperti daftar video YouTube (gambar, durasi, garis berwarna aksen
   seberapa jauh ditonton); tombol Kembali di HP atau "Local media" kembali ke daftar ini.
   Menu ⋮ → "Hapus dari riwayat" hanya menghapus dari daftar, bukan file-nya.
   Subtitle dua bahasa (mis. `….ja-en.ass`) otomatis hanya menampilkan baris Jepang.
@@ -186,6 +187,7 @@ Kembali di layar penuh menutup popup atau pengaturan dulu (`fullscreenBack` di `
   dengan data seri. Nomor yang melewati jumlah episode satu season pindah ke sekuelnya di AniList
   ("Bakemonogatari - 16" → Nisemonogatari episode 1). Judul (Jepang), tanggal tayang, sinopsis, dan
   gambar tiap episode diambil dari Kitsu (`kitsu.io`, gratis, tanpa akun) memakai nomor AniList,
+  dan dari ani.zip (data TheTVDB) untuk anime yang daftar episodenya kosong di Kitsu, misalnya 86,
   lalu disimpan di IndexedDB (`episodes`). Server gambar Kitsu tidak memberi izin CORS, jadi
   gambarnya diambil lewat Android (`/picture?u=`, hanya dari media.kitsu.app, maks. 4 MB).
 - Daftar baris subtitle di samping video (HP miring) atau di bawahnya (HP tegak); bisa dicari,

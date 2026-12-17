@@ -195,7 +195,7 @@ html[data-morph='close']::view-transition-old(root) { animation: sink-out 0.24s 
   bottom: 4px;
   left: 4px;
   width: calc((100% - 8px - 4px * (var(--n) - 1)) / var(--n));
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--accent-fill);
   transform: translateX(calc(var(--i) * (100% + 4px)));
   transition: transform 0.36s var(--ease-move);

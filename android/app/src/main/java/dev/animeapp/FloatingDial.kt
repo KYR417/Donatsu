@@ -298,9 +298,9 @@ class FloatingDial(
     }
 
     private fun row(item: Item, index: Int): View {
-        val surface = if (dark) Color.rgb(42, 42, 42) else Color.WHITE
-        val border = if (dark) Color.argb(22, 255, 255, 255) else Color.argb(26, 6, 6, 7)
-        val accent = if (dark) Color.rgb(222, 222, 222) else Color.rgb(92, 92, 92)
+        val surface = if (dark) Color.rgb(23, 23, 23) else Color.WHITE
+        val border = if (dark) Color.argb(38, 255, 255, 255) else Color.rgb(229, 229, 229)
+        val accent = if (dark) Color.rgb(250, 250, 250) else Color.rgb(23, 23, 23)
         fun pill(radius: Int) = GradientDrawable().apply {
             cornerRadius = dp(radius).toFloat()
             setColor(surface)
@@ -311,16 +311,16 @@ class FloatingDial(
             text = item.label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(if (dark) Color.rgb(245, 245, 245) else Color.rgb(26, 26, 26))
+            setTextColor(if (dark) Color.rgb(250, 250, 250) else Color.rgb(10, 10, 10))
             setPadding(dp(14), dp(8), dp(14), dp(8))
             maxLines = 1
             maxWidth = dp(260)
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-            background = pill(24)
+            background = pill(8)
             elevation = dp(4).toFloat()
         }
         val mini = IconView(item.icon, accent).apply {
-            background = pill(22)
+            background = pill(10)
             elevation = dp(4).toFloat()
         }
         val miniSize = LinearLayout.LayoutParams(dp(44), dp(44))
@@ -390,11 +390,11 @@ class FloatingDial(
             }
         }
 
-        private fun radius() = dp(16) + (width / 2f - dp(16)) * opened
+        private fun radius() = dp(14).toFloat()
 
         fun applyTheme(palette: AppTheme.Palette) {
-            ink.color = palette.active // what is on the app's colour
-            fill.color = palette.accent
+            ink.color = palette.primaryInk
+            fill.color = palette.primary
             if (android.os.Build.VERSION.SDK_INT >= 28) {
                 outlineSpotShadowColor = Color.BLACK
                 outlineAmbientShadowColor = Color.BLACK

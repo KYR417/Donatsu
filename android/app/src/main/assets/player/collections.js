@@ -8,7 +8,8 @@
 // Matching to the details: an episode number past the end of a season ("Shingeki no Kyojin -
 // 30" when season 1 has 25) moves on to the sequel AniList names (season 2, episode 5). Each
 // episode on the phone gets its title, airing date and picture from Kitsu (kitsu.io, free, no
-// account), found through the AniList number.
+// account), found through the AniList number. Kitsu has some anime with empty episodes (86): what
+// is missing there comes from ani.zip.
 //
 // The title logo comes from TheTVDB, found through ani.zip (free, no account, only the AniList
 // number is sent), or for films from metahub.space. Seasons with a title of their own share one
@@ -449,7 +450,8 @@ const PAGE = 20;
 
 /**
  * Gets title, airing date and picture of the episodes on the phone that are not known yet
- * (Kitsu pages of 20, only those that hold one of them). Resolves to true when something new came.
+ * (Kitsu pages of 20, only those that hold one of them; then ani.zip for those still without a
+ * title). Resolves to true when something new came.
  */
 async function describeEpisodes(parts) {
   let found = false;
@@ -461,9 +463,11 @@ async function describeEpisodes(parts) {
     const stale = Date.now() - record.checkedAt > RETRY_UNKNOWN_MS;
     const asked = new Set(stale ? [] : record.asked);
     const missing = wanted.filter((n) => !record.list[n] && !asked.has(n));
-    if (!missing.length) continue;
-    if (record.kitsuId === undefined || (record.kitsuId === null && stale)) record.kitsuId = await kitsuId(series.id);
-    if (record.kitsuId) {
+    const untitled = () => wanted.filter((n) => !record.list[n]?.title);
+    const zipAsked = new Set(stale ? [] : record.zipAsked || []);
+    if (!missing.length && untitled().every((n) => zipAsked.has(n))) continue;
+    if (missing.length && (record.kitsuId === undefined || (record.kitsuId === null && stale))) record.kitsuId = await kitsuId(series.id);
+    if (missing.length && record.kitsuId) {
       for (const offset of new Set(missing.map((n) => Math.floor((n - 1) / PAGE) * PAGE))) {
         const json = await kitsu(
           `/anime/${record.kitsuId}/episodes?page[limit]=${PAGE}&page[offset]=${offset}&sort=number` +
@@ -486,11 +490,77 @@ async function describeEpisodes(parts) {
         }
       }
     }
+    const fill = untitled().filter((n) => !zipAsked.has(n));
+    if (fill.length && (await fillFromAnizip(series.id, record.list, fill))) found = true;
+    record.zipAsked = [...zipAsked, ...fill];
     record.asked = [...asked, ...missing];
     if (stale) record.checkedAt = Date.now();
     await storePut('episodes', record);
   }
   return found;
+}
+
+/** Puts what ani.zip knows of the episodes `numbers` into `list`; what is there already stays. */
+async function fillFromAnizip(seriesId, list, numbers) {
+  const { episodes = {} } = (await anizip(`anilist_id=${seriesId}`)) || {};
+  let found = false;
+  for (const number of numbers) {
+    const info = episodes[number];
+    if (!info) continue;
+    const text = (value) => String(value || '').replace(/`/g, '’').trim(); // "I`m with You"
+    const titles = info.title || {};
+    const title = text(titles.ja || titles['x-jat'] || titles.en);
+    if (!title) continue;
+    const known = list[number] || {};
+    list[number] = {
+      title,
+      romaji: known.romaji || text(titles['x-jat']),
+      english: known.english || text(titles.en),
+      synopsis: known.synopsis || text(info.overview),
+      airdate: known.airdate || info.airdate || info.airDate || null,
+      picture: known.picture || (info.image ? await download(`/picture?u=${encodeURIComponent(info.image)}`) : null),
+    };
+    found = true;
+  }
+  return found;
+}
+
+/**
+ * Episode titles for file names that are not in the history yet (the episodes in a magnet link):
+ * Map name -> "1 · アンダーテイカー". A name whose anime or title is not known is left out.
+ */
+export async function episodeTitles(names) {
+  const titles = new Map();
+  if (!onlineInfoEnabled() || names.length > 60) return titles;
+  const byKey = new Map();
+  for (const name of names) {
+    const { key, search, episode, bare } = parseVideoName(name);
+    if (bare || episode === null) continue;
+    if (!byKey.has(key)) byKey.set(key, { search, videos: [] });
+    byKey.get(key).videos.push({ name, episode });
+  }
+  for (const [key, { search, videos }] of byKey) {
+    let lookup = await storeGet('lookups', key);
+    if (!lookup) {
+      await chooseSeries(key, bestMatch(await searchAnime(search), search), false);
+      lookup = await storeGet('lookups', key);
+    }
+    const seriesById = new Map((await storeAll('series')).map((series) => [series.id, series]));
+    const first = seriesById.get(lookup.seriesId);
+    if (!first) continue;
+    const parts = new Map();
+    for (const video of videos) {
+      const { series, number } = placeEpisode(first, video.episode, seriesById);
+      if (!parts.has(series.id)) parts.set(series.id, { series, entries: [] });
+      parts.get(series.id).entries.push({ name: video.name, episode: video.episode, view: { episode: number } });
+    }
+    await describeEpisodes([...parts.values()]);
+    for (const { series, entries } of parts.values()) {
+      const list = (await storeGet('episodes', series.id))?.list || {};
+      for (const { name, episode, view } of entries) if (list[view.episode]?.title) titles.set(name, `${episode} · ${list[view.episode].title}`);
+    }
+  }
+  return titles;
 }
 
 /** Gets studio, source and dates of the anime on the phone that don't have them yet. */

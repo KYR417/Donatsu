@@ -526,6 +526,20 @@ async function startDownload(entry) {
   return true;
 }
 
+/** "86 · アンダーテイカー" for a video whose anime is known, else ''. */
+function namedVideo(id) {
+  const part = state.groupOf?.get(id);
+  const entry = part?.entries.find((one) => one.id === id);
+  if (!entry || part.series.local || entry.names === 'file' || entry.view?.plain) return '';
+  return [...new Set([seriesTitle(part.series), entryTitle(entry)])].join(' · ');
+}
+/** The same for several: the name of their anime. */
+function namedVideos(uris) {
+  if (uris.length === 1) return namedVideo(uris[0]);
+  const series = uris.map((uri) => state.groupOf?.get(uri)?.series).find((one) => one && !one.local);
+  return series ? seriesTitle(series) : '';
+}
+
 async function openFromHistory(id) {
   const entry = await getEntry(id);
   if (!entry) return;
@@ -536,6 +550,7 @@ async function openFromHistory(id) {
   if (!isComplete(entry.uri) && !(await startDownload(entry))) return;
   loadVideo(new StoredFile(entry), mediaUrl(entry.uri));
   state.historyId = entry.id;
+  $('#media-name').textContent = namedVideo(entry.id) || state.videoName;
   entry.watchedAt = Date.now();
   await saveEntry(entry);
   if (entry.subtitle) applySavedSubtitle(entry);
@@ -632,6 +647,7 @@ async function renderHistory() {
   state.groupOf = new Map(
     collections.flatMap((group) => group.parts.flatMap((part) => part.entries.map((entry) => [entry.id, { ...part, group }]))),
   );
+  if (online) renderOnline(); // again, now that the names are known
   renderHero(entries);
   $('#collections').hidden = collections.length === 0;
   $('#collection-list').replaceChildren(...collections.map(collectionCard));
@@ -676,9 +692,6 @@ function renderHero(entries) {
     backdrop.append(img);
   }
 
-  const chip = document.createElement('span');
-  chip.className = 'chip hero-chip';
-  chip.textContent = 'Lanjutkan menonton';
   const title = document.createElement('div');
   title.className = 'hero-title';
   drawTitle(title, series ? seriesTitle(series) : videoTitle(entry), series && state.groupOf.get(entry.id).logo);
@@ -701,7 +714,7 @@ function renderHero(entries) {
 
   const text = document.createElement('div');
   text.className = 'hero-text';
-  text.append(chip, title, detail, row);
+  text.append(title, detail, row);
   card.append(backdrop, text);
   card.addEventListener('click', () => void openFromHistory(entry.id));
   hero.replaceChildren(card);
@@ -877,7 +890,6 @@ const episodeFacts = (entry) =>
   factLine('history-detail', [
     entry.view?.airdate,
     entry.duration ? `${Math.max(1, Math.round(entry.duration / 60))} menit` : '',
-    entry.subtitle ? 'Subtitle' : '',
   ]);
 
 const SOURCES = {
@@ -1329,11 +1341,7 @@ function historyItem(entry, asEpisode = false) {
   const position = finished ? 'Selesai ditonton' : entry.position >= 5 ? `Berhenti di ${formatTime(entry.position)}` : 'Belum ditonton';
   // Not started yet (e.g. added with a whole folder): when it was added says little.
   where.textContent = entry.position >= 5 || finished ? `${position} · ${timeAgo(entry.watchedAt)}` : position;
-  const sub = document.createElement('div');
-  sub.className = 'history-detail';
   const folder = byFile ? (entry.work?.sub || '').split('/').filter(Boolean).pop() : '';
-  if (folder && !entry.subtitle) sub.translate = false;
-  sub.textContent = folder && !entry.subtitle ? folder : entry.subtitle ? `Subtitle: ${entry.subtitle.name}${entry.syncedCues ? ' · sudah disinkron' : ''}` : 'Tanpa subtitle';
   if (named && (entry.view.airdate || entry.view.synopsis)) {
     // Like a streaming app: when it aired, what it is about; where you stopped only once started.
     const facts = episodeFacts(entry);
@@ -1346,7 +1354,14 @@ function historyItem(entry, asEpisode = false) {
     where.hidden = !finished && entry.position < 5;
     info.append(...parts, facts, where, synopsis);
   } else {
-    info.append(...parts, where, sub);
+    info.append(...parts, where);
+    if (folder) {
+      const from = document.createElement('div');
+      from.className = 'history-detail';
+      from.translate = false;
+      from.textContent = folder;
+      info.append(from);
+    }
   }
   const download = isTorrent(entry.uri) ? torrentVideo(entry.uri) : null;
   if (download && download.state !== 'finished') {
@@ -2509,6 +2524,7 @@ applyOffset(0);
 setupOnline({
   play: (id) => window.animeAppPlay(id),
   change: () => void renderHistory(),
+  named: namedVideos,
   chosen: async (id) => {
     closeMagnet();
     await renderHistory();

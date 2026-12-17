@@ -1,0 +1,192 @@
+/*
+ * The shapes of the controls, after shadcn/ui (MIT, https://github.com/shadcn-ui/ui), for every
+ * page here. Loaded last. The colours and --radius-* are in theme.css; see DESIGN.md.
+ * Controls are 44px high for fingers, where shadcn has 36px for a mouse.
+ */
+
+/* ---- Buttons ---- */
+.button,
+.open,
+.series-play,
+.series-jump,
+.jimaku-button,
+.color-same {
+  min-height: 44px;
+  height: auto;
+  padding: 0 18px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--input-fill);
+  color: var(--gray-100);
+  font-size: 15px;
+  font-weight: 500;
+}
+.button:active,
+.open:active,
+.series-jump:active,
+.jimaku-button:active { background: var(--selected-tint); }
+.button.primary,
+.series-play,
+.jimaku-button.primary,
+.choice.recommended,
+.clip-play {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.button.primary:active,
+.series-play:active,
+.jimaku-button.primary:active { background: color-mix(in srgb, var(--primary) 88%, transparent); filter: none; }
+.button:disabled,
+.jimaku-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.choice { border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--input-fill); }
+.clip-play { border-radius: var(--radius-md); }
+.step-button,
+.panel .icon-button,
+.sheet .icon-button,
+.line .icon-button,
+.history-more,
+.page-head .back { border-radius: var(--radius-md); }
+/* On a picture: the same in both themes, the picture is dark in both. */
+.hero-play { height: 44px; padding: 0 18px; border-radius: var(--radius-md); background: #fafafa; color: #171717; font-size: 15px; font-weight: 500; }
+.series-back,
+.series-more,
+.collection-more { border-radius: var(--radius-md); }
+.series-float { height: 48px; padding: 0 16px; border-radius: var(--radius-md); background: var(--primary); color: var(--primary-ink); font-weight: 500; box-shadow: var(--shadow-low); }
+
+/* ---- Fields ---- */
+.magnet-form input,
+.jimaku-key-row input,
+.mine-fields textarea,
+.search {
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--input-fill);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.magnet-form input,
+.jimaku-key-row input { height: 44px; padding: 0 14px; font-size: 16px; }
+.magnet-form .button,
+.jimaku-button { height: 44px; }
+.user .search { height: 48px; padding: 0 14px; }
+.magnet-form input:focus,
+.jimaku-key-row input:focus,
+.mine-fields textarea:focus,
+.search:focus-within {
+  outline: 0;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+
+/* Reached with a keyboard or a remote. */
+:where(a, button, summary, label, [role='button']):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* ---- Cards: one thin line, no shadow ---- */
+.card,
+.user .menu,
+.about .menu,
+.color-card,
+.series-next,
+.series-details,
+.names-choice,
+.jimaku-saved {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--glass);
+}
+.hero-card,
+.home .hero-card,
+.collection-card { border-radius: var(--radius-xl); background: color-mix(in srgb, var(--tint, var(--glass)) 30%, #0a0a0a); }
+/* The line lies over the picture, which fills the card. */
+.hero-card::after,
+.collection-card::after { content: ''; position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: inherit; pointer-events: none; }
+#names-info { box-shadow: none; border-color: var(--ring); }
+
+/* ---- Choices: the chosen one in the app's colour ---- */
+.theme-choice { padding: 4px; border-radius: var(--radius-lg); background: var(--muted); }
+.theme-choice button,
+.theme-choice::before { border-radius: var(--radius-sm); }
+.theme-choice button { font-weight: 500; }
+.series-parts button,
+.jimaku-chips button { height: 44px; padding: 0 14px; border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--input-fill); font-weight: 500; }
+.series-parts button[aria-selected='true'],
+.jimaku-chips button[aria-pressed='true'],
+.color-same[aria-pressed='true'] { border-color: transparent; background: var(--accent-fill); color: var(--accent-ink); }
+
+/* ---- Badges ---- */
+.chip { height: 24px; padding: 0 10px; border: 1px solid transparent; font-size: 12px; font-weight: 500; background: rgba(23, 23, 23, 0.8); color: #fafafa; }
+.series-facts .chip,
+.series-facts .chip + .chip { border-color: var(--glass-border); background: transparent; color: var(--gray-200); }
+.series-count { border-radius: var(--radius-sm); background: var(--muted); font-weight: 500; }
+
+/* ---- What floats: a line and a shadow ---- */
+.history-menu { min-width: 208px; padding: 4px; border: 1px solid var(--glass-border); border-radius: var(--radius-md); background: var(--glass-strong); box-shadow: var(--shadow-high); }
+.history-menu button { min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm); }
+.history-menu button:active { background: var(--selected-tint); }
+.toast { border: 1px solid var(--glass-border); border-radius: var(--radius-md); box-shadow: var(--shadow-high); font-size: 14px; }
+.toast.error { border-color: transparent; }
+.sheet { border: 1px solid var(--glass-border); border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+.magnet-sheet { background: var(--sheet); backdrop-filter: none; }
+#magnet-backdrop .magnet-sheet { border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-high); }
+
+/* ---- Type: less heavy ---- */
+.user h1,
+.about h1,
+body.has-history .history h2 { font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; }
+.list-title,
+.home h2 { font-size: 18px; line-height: 26px; font-weight: 600; }
+.hero-title,
+.series-names h2 { font-size: 22px; line-height: 29px; font-weight: 600; }
+.collection-title { font-size: 18px; line-height: 24px; font-weight: 600; }
+.collection-sub,
+.history-detail { font-size: 14px; line-height: 20px; }
+.history-name,
+.episode-name,
+.series-result-name,
+.names-name { font-weight: 500; }
+.series-description { font-size: 15px; line-height: 24px; }
+.series-next-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--gray-400); }
+/* Links in the text colour, underlined: the app's colour stays for progress and choices. */
+.section-head .plain,
+.statistics-off,
+.clip-more,
+.link-button { color: var(--gray-100); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- Pictures ---- */
+.collection-cover { border-radius: var(--radius-sm); transform: none; box-shadow: none; }
+.series-cover { border: 1px solid var(--glass-border); border-radius: var(--radius-md); box-shadow: none; }
+.series-banner { background: color-mix(in srgb, var(--tint) 45%, #0a0a0a); }
+.history-picture { border-radius: var(--radius-md); }
+.history-more { width: 44px; height: 44px; }
+.series-page .history-item { border-radius: var(--radius-lg); }
+.book-cover,
+.series-result img,
+.names-covers img,
+.names-blank { border-radius: var(--radius-sm); box-shadow: none; }
+
+/* ---- The sheets' lists ---- */
+.import-detail.warn { color: var(--error-text); }
+.torrent-picker { border: 1px solid var(--glass-border); border-radius: var(--radius-md); background: none; }
+.torrent-file-size,
+.torrent-foot .magnet-hint { font-size: 14px; line-height: 20px; }
+.clip { border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--input-fill); }
+.line { border-radius: var(--radius-md); }
+
+@media (hover: hover) {
+  .button:hover,
+  .open:hover,
+  .series-jump:hover,
+  .history-menu button:hover { background: var(--selected-tint); }
+  .button.primary:hover,
+  .series-play:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); }
+}
+
+/* ---- Small things, with room for a finger ---- */
+.swatch { width: 44px; height: 44px; }
+.statistics-off { min-height: 44px; }
+.jimaku-link { display: inline-flex; align-items: center; min-height: 44px; }
+/* Subtitle rows stay compact: the buttons reach past what is drawn. */
+.line-avatar,
+.line .icon-button { position: relative; }
+.line-avatar::after { content: ''; position: absolute; inset: -5px; }
+.line .icon-button::after { content: ''; position: absolute; inset: -4px -2px; }

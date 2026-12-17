@@ -23,9 +23,6 @@ window.AnimeAppJapanese = [
   ["Berhenti di {x}", "視聴位置 {x}"],
   ["Belum ditonton", "未視聴"],
   ["sudah disinkron", "同期済み"],
-  ["Subtitle: {x} · sudah disinkron", "字幕: {x} · 同期済み"],
-  ["Subtitle: {x}", "字幕: {x}"],
-  ["Tanpa subtitle", "字幕なし"],
   // ---- Player: adding many videos (folder, zip) ----
   ["Buka folder", "フォルダを開く"],
   ["Membuka zip…", "zipを開いています…"],
@@ -44,7 +41,6 @@ window.AnimeAppJapanese = [
   ["Ruang HP penuh. Sebagian video tidak tersalin.", "空き容量が足りません。一部の動画はコピーされませんでした。"],
   ["Video di zip tidak bisa disalin.", "zip内の動画をコピーできませんでした。"],
   // ---- Player: collections (AniList) ----
-  ["Lanjutkan menonton", "続きを見る"],
   ["Episode {d} · {d} menit tersisa", "第{d}話 · 残り{d}分"],
   ["{d} menit tersisa", "残り{d}分"],
   ["Lanjutkan", "続ける"],
@@ -174,7 +170,7 @@ window.AnimeAppJapanese = [
   ["Jimaku sedang bermasalah. Coba lagi nanti.", "Jimakuで問題が発生しています。後でお試しください。"],
   ["Info anime", "アニメ情報"],
   ["Ambil dari internet", "ネットから取得"],
-  ["Judul dari nama file dicari di AniList (poster dan info seri) dan Kitsu (judul dan gambar episode). Logo judul dari TheTVDB dan Metahub. Yang sudah tersimpan tetap tampil saat offline.", "ファイル名のタイトルをAniList（ポスターとシリーズ情報）とKitsu（各話のタイトルと画像）で検索します。タイトルロゴはTheTVDBとMetahubから取得します。保存済みの情報はオフラインでも表示されます。"],
+  ["Judul dari nama file dicari di AniList (poster dan info seri) dan Kitsu dan TheTVDB (judul dan gambar episode). Logo judul dari TheTVDB dan Metahub. Yang sudah tersimpan tetap tampil saat offline.", "ファイル名のタイトルをAniList（ポスターとシリーズ情報）とKitsu・TheTVDB（各話のタイトルと画像）で検索します。タイトルロゴはTheTVDBとMetahubから取得します。保存済みの情報はオフラインでも表示されます。"],
   ["baru saja", "たった今"],
   ["kemarin", "昨日"],
   ["{d} menit lalu", "{d}分前"],

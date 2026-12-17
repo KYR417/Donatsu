@@ -1,9 +1,9 @@
 diff --git a/ext/css/animeapp.css b/ext/css/animeapp.css
 new file mode 100644
-index 00000000..d40a2b16
+index 00000000..2753b73c
 --- /dev/null
 +++ b/ext/css/animeapp.css
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,189 @@
 +/*
 + * AnimeApp (Donatsu): the softer look of the dictionary popup and the search page.
 + * Loaded after Yomitan's own styles and before the user's popup CSS, which still wins.
@@ -11,11 +11,13 @@ index 00000000..d40a2b16
 + */
 +:root {
 +    --accent-color: var(--user-accent, #5865f2);
-+    --aa-tint: rgba(6, 6, 7, 0.06);
++    --aa-tint: #f0f0f0;
++    --aa-primary: #171717;
++    --aa-primary-ink: #fafafa;
 +    --aa-accent-text: color-mix(in srgb, var(--accent-color) 55%, #1a1a1a);
 +
-+    --text-color: #1a1a1a;
-+    --link-color: var(--aa-accent-text);
++    --text-color: #0a0a0a;
++    --link-color: var(--text-color);
 +    --light-border-color: rgba(6, 6, 7, 0.08);
 +    --medium-border-color: rgba(6, 6, 7, 0.14);
 +    --dark-border-color: rgba(6, 6, 7, 0.24);
@@ -30,21 +32,24 @@ index 00000000..d40a2b16
 +}
 +:root[data-theme=dark] {
 +    --accent-color: var(--user-accent, #5865f2);
-+    --background-color: #242424;
-+    --text-color: #f5f5f5;
-+    --aa-tint: rgba(255, 255, 255, 0.08);
++    --background-color: #171717;
++    --text-color: #fafafa;
++    --aa-tint: #262626;
++    --link-color: var(--text-color);
++    --aa-primary: #fafafa;
++    --aa-primary-ink: #171717;
 +    --aa-accent-text: color-mix(in srgb, var(--accent-color) 70%, #fff);
 +    --light-border-color: rgba(255, 255, 255, 0.08);
 +    --medium-border-color: rgba(255, 255, 255, 0.14);
 +    --dark-border-color: rgba(255, 255, 255, 0.24);
 +}
 +
-+/* Links: a faint line, the colour is enough. */
++/* Links: the text colour with a line under it. */
 +a,
 +a:has(rt),
 +.gloss-link {
-+    text-decoration-color: color-mix(in srgb, var(--link-color) 30%, transparent);
-+    border-bottom-color: color-mix(in srgb, var(--link-color) 30%, transparent);
++    text-decoration-color: color-mix(in srgb, var(--link-color) 45%, transparent);
++    border-bottom-color: color-mix(in srgb, var(--link-color) 45%, transparent);
 +}
 +.headword-kanji-link {
 +    text-decoration-style: dotted;
@@ -53,9 +58,9 @@ index 00000000..d40a2b16
 +    display: none;
 +}
 +
-+/* Round buttons: adding a card is the main one, in the app's colour. */
++/* Buttons: adding a card is the main one. */
 +button.action-button {
-+    border-radius: 50%;
++    border-radius: 8px;
 +}
 +:root[data-page-type] {
 +    --action-button-size-no-units: 18;
@@ -76,8 +81,8 @@ index 00000000..d40a2b16
 +    background-color: var(--aa-tint);
 +}
 +.actions button.action-button[data-action=save-note]:not(:disabled) {
-+    background-color: var(--accent-color);
-+    --text-color: var(--user-ink, #fff);
++    background-color: var(--aa-primary);
++    --text-color: var(--aa-primary-ink);
 +}
 +.actions button.action-button:active:not(:disabled) {
 +    transform: scale(0.94);
@@ -109,7 +114,7 @@ index 00000000..d40a2b16
 +
 +/* Labels: a light tint of their colour instead of a solid block. */
 +.tag-label {
-+    border-radius: 0.5em;
++    border-radius: 6px;
 +    padding-left: 0.55em;
 +    padding-right: 0.55em;
 +    background-color: color-mix(in srgb, var(--tag-color) 16%, transparent);
@@ -161,23 +166,24 @@ index 00000000..d40a2b16
 +    --button-active-background-color: var(--aa-tint);
 +    --button-hover-content-color: var(--sidebar-button-icon-color);
 +    --button-active-content-color: var(--sidebar-button-icon-color);
-+    border-radius: 999px;
++    border-radius: 8px;
 +}
 +.footer-notification {
-+    border-radius: 1em;
++    border-radius: 8px;
 +    margin: 0.5em;
 +}
 +
 +/* Search page (opened from Home). */
 +:root[data-page-type=search][data-theme=dark] {
-+    --background-color: #121212;
-+    --input-background-color: #2a2a2a;
-+    --input-background-color-dark: #2a2a2a;
++    --background-color: #0a0a0a;
++    --input-background-color: #171717;
++    --input-background-color-dark: #171717;
 +}
 +:root[data-page-type=search] .search-textbox-container {
 +    box-sizing: border-box;
 +    overflow: hidden;
-+    border-radius: 1.8em;
++    border: 1px solid var(--medium-border-color);
++    border-radius: 8px;
 +    padding: 0.35em 0.6em;
 +    background-color: var(--input-background-color);
 +}
@@ -205,7 +211,7 @@ index e379aaf5..79a7a332 100644
      display: flex;
      flex-flow: row nowrap;
 diff --git a/ext/css/popup-outer.css b/ext/css/popup-outer.css
-index edd7bcfa..c86dde91 100644
+index edd7bcfa..06455712 100644
 --- a/ext/css/popup-outer.css
 +++ b/ext/css/popup-outer.css
 @@ -20,20 +20,38 @@ iframe.yomitan-popup {
@@ -215,8 +221,8 @@ index edd7bcfa..c86dde91 100644
 -    border: 1em solid #999999;
 -    box-shadow: 0 0 10em rgba(0, 0, 0, 0.5);
 +    /* AnimeApp: a rounded card that fades in, instead of a square with a grey line. */
-+    border: 1px solid rgba(6, 6, 7, 0.08);
-+    border-radius: 20px;
++    border: 1px solid #e5e5e5;
++    border-radius: 10px;
 +    overflow: hidden;
 +    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), 0 12px 32px rgba(0, 0, 0, 0.22);
 +    opacity: 0;
@@ -243,8 +249,8 @@ index edd7bcfa..c86dde91 100644
  iframe.yomitan-popup[data-theme=dark] {
 -    background-color: #1e1e1e;
 -    border-color: #666666;
-+    background-color: #242424;
-+    border-color: rgba(255, 255, 255, 0.08);
++    background-color: #171717;
++    border-color: rgba(255, 255, 255, 0.15);
  }
  iframe.yomitan-popup[data-outer-theme=dark] {
 -    box-shadow: 0 0 10em rgba(255, 255, 255, 0.5);
@@ -329,6 +335,30 @@ index 7aa6d1c6..8eab2954 100644
          this._frame.style.setProperty('visibility', value ? 'visible' : 'hidden', 'important');
          void this._invokeSafe('displayVisibilityChanged', {value});
      }
+diff --git a/ext/js/app/theme-controller.js b/ext/js/app/theme-controller.js
+index 28eccc67..a1f96302 100644
+--- a/ext/js/app/theme-controller.js
++++ b/ext/js/app/theme-controller.js
+@@ -121,6 +121,8 @@ export class ThemeController {
+         const mediaQueryList = window.matchMedia('(prefers-color-scheme: dark)');
+         mediaQueryList.addEventListener('change', this._onPrefersColorSchemeDarkChange.bind(this));
+         this._onPrefersColorSchemeDarkChange(mediaQueryList);
++        // AnimeApp: the theme chosen in the app changed (AppTheme.kt).
++        window.addEventListener('animeapp-theme', () => this._onPrefersColorSchemeDarkChange(mediaQueryList));
+     }
+ 
+     /**
+@@ -161,7 +163,9 @@ export class ThemeController {
+      * @param {MediaQueryList|MediaQueryListEvent} detail The object containing event details.
+      */
+     _onPrefersColorSchemeDarkChange({matches}) {
+-        this._browserTheme = (matches ? 'dark' : 'light');
++        // AnimeApp: the app's own theme goes before that of the phone.
++        const appTheme = document.documentElement.dataset.animeappTheme;
++        this._browserTheme = (appTheme === 'dark' || appTheme === 'light') ? appTheme : (matches ? 'dark' : 'light');
+         this.updateTheme();
+     }
+ 
 diff --git a/ext/js/application.js b/ext/js/application.js
 index e9536fd1..c4b4086d 100644
 --- a/ext/js/application.js

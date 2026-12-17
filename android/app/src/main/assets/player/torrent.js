@@ -6,7 +6,7 @@
 // video starts playing; of one with several (a whole season) the user chooses the episodes first.
 // The list here shows what is downloading right now.
 
-import { parseVideoName } from './collections.js';
+import { episodeTitles, parseVideoName } from './collections.js';
 import { icon } from './icons.js';
 import { addVideos, folderWorks, freeSpace } from './import.js';
 import { getEntry, removeEntry, torrentUri } from './library.js';
@@ -18,6 +18,7 @@ const $ = (selector) => document.querySelector(selector);
 let onPlay = () => {};
 let onChange = () => {};
 let onChosen = () => {};
+let nameOf = () => '';
 let waiting = null; // id added just now: played (or announced) as soon as its file list is known
 let timer = 0;
 let lastStates = '';
@@ -94,7 +95,10 @@ function item(torrent) {
   info.className = 'history-info';
   const name = document.createElement('div');
   name.className = 'history-name';
-  name.textContent = (videos.length === 1 ? videos[0].name : torrent.name).replace(/\.(mkv|mp4|webm|m4v|mov|avi|ts)$/i, '');
+  // The anime's own name once it is known, else that of the file.
+  name.textContent =
+    nameOf((videos.length ? videos : torrent.videos).map((video) => torrentUri(torrent.id, video.index))) ||
+    (videos.length === 1 ? videos[0].name : torrent.name).replace(/\.(mkv|mp4|webm|m4v|mov|avi|ts)$/i, '');
   const detail = document.createElement('div');
   detail.className = 'history-detail';
   if (torrent.state === 'error') detail.classList.add('error');
@@ -187,6 +191,7 @@ function openPicker(torrent) {
     name.className = 'torrent-file-name';
     name.translate = false;
     name.textContent = video.name.replace(/\.[^.]+$/, '');
+    name.dataset.file = video.name;
     const size = document.createElement('div');
     size.className = 'torrent-file-size';
     size.textContent = video.state === 'idle' ? megabytes(video.size) : `${megabytes(video.size)} · sudah ada`;
@@ -197,6 +202,14 @@ function openPicker(torrent) {
   }));
   $('#torrent-files').scrollTop = 0;
   countChosen();
+  // The file names show at once; the episodes' own titles take their place when they are known.
+  episodeTitles(byName.map((video) => video.name)).then((titles) => {
+    if (picking !== torrent) return;
+    for (const name of document.querySelectorAll('#torrent-files .torrent-file-name')) {
+      const title = titles.get(name.dataset.file);
+      if (title) name.textContent = title;
+    }
+  }).catch(() => {}); // offline: the file names stay
 }
 
 /** For a collection: opens the picker of the torrent its videos came from, or null. */
@@ -246,12 +259,14 @@ function tick() {
 
 /**
  * `play(entryId)` opens a video in the Player; `change()` redraws all the lists;
- * `chosen(entryId)`: episodes of a torrent were chosen, this is the first.
+ * `chosen(entryId)`: episodes of a torrent were chosen, this is the first;
+ * `named(uris)`: what to call these videos, '' when their anime is not known.
  */
-export function setupOnline({ play, change, chosen }) {
+export function setupOnline({ play, change, chosen, named }) {
   onPlay = play;
   onChange = change;
   onChosen = chosen;
+  nameOf = named;
   if (!hasTorrents()) return;
   $('#magnet-form').addEventListener('submit', (event) => {
     event.preventDefault();

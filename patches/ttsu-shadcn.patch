@@ -1,0 +1,410 @@
+diff --git a/apps/web/src/app.html b/apps/web/src/app.html
+index ec699d61..493ee84f 100644
+--- a/apps/web/src/app.html
++++ b/apps/web/src/app.html
+@@ -29,7 +29,7 @@
+          inline on <body>, which
+          then wins (a colour on <html> would hide it outside the text). -->
+     <style>
+-      html[data-animeapp-theme='dark'] body { background-color: #121212; }
++      html[data-animeapp-theme='dark'] body { background-color: #0a0a0a; }
+       html[data-animeapp-theme='light'] body { background-color: #ffffff; }
+     </style>
+     %sveltekit.head%
+diff --git a/apps/web/src/app.scss b/apps/web/src/app.scss
+index df507bb4..cdc2781b 100644
+--- a/apps/web/src/app.scss
++++ b/apps/web/src/app.scss
+@@ -16,21 +16,25 @@
+    older than the light theme). ttsu's Tailwind colours are remapped; inline styles (theme
+    previews) still win. The book itself keeps the reader theme chosen in Settings. */
+ body.animeapp-dark-ui {
+-  --aa-base: #121212;
+-  /* The colour chosen in the app (AppTheme.kt puts --user-* on <html>). */
++  --aa-base: #0a0a0a;
++  /* The colour chosen in the app (AppTheme.kt puts --user-* on <html>): progress and choices. */
+   --aa-accent-fill: var(--user-accent, #5865f2);
+   --aa-accent-ink: var(--user-ink, #ffffff);
+   --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 60%, white);
+-  --aa-on: #23a55a;
+-  --aa-text: #f5f5f5;
+-  --aa-muted: #b3b3b3;
+-  --aa-glass: #1c1c1c;
+-  --aa-bar: #1c1c1c;
+-  --aa-menu: #2a2a2a;
+-  --aa-border: rgba(255, 255, 255, 0.08);
+-  --aa-selected: #333;
+-  --aa-card: #1c1c1c;
+-  --aa-field: #2a2a2a;
++  --aa-primary: #fafafa;
++  --aa-primary-ink: #171717;
++  --aa-text: #fafafa;
++  --aa-muted: #a1a1a1;
++  --aa-glass: #171717;
++  --aa-bar: #0a0a0a;
++  --aa-menu: #171717;
++  --aa-border: rgba(255, 255, 255, 0.1);
++  --aa-input: rgba(255, 255, 255, 0.15);
++  --aa-selected: #262626;
++  --aa-card: #171717;
++  --aa-field: #1e1e1e;
++  --aa-track: #4d4d4d;
++  --aa-ring: #737373;
+   --font-color: var(--aa-text);
+   --background-color: var(--aa-base);
+   color-scheme: dark;
+@@ -39,15 +43,20 @@ body.animeapp-dark-ui {
+ html[data-animeapp-theme='light'] body.animeapp-dark-ui {
+   --aa-base: #ffffff;
+   --aa-accent: color-mix(in srgb, var(--aa-accent-fill) 80%, black);
+-  --aa-text: #1a1a1a;
+-  --aa-muted: #5c5c5c;
+-  --aa-glass: #f3f3f3;
+-  --aa-bar: #f3f3f3;
++  --aa-primary: #171717;
++  --aa-primary-ink: #fafafa;
++  --aa-text: #0a0a0a;
++  --aa-muted: #636363;
++  --aa-glass: #ffffff;
++  --aa-bar: #ffffff;
+   --aa-menu: #ffffff;
+-  --aa-border: rgba(0, 0, 0, 0.1);
+-  --aa-selected: #dedede;
+-  --aa-card: #f3f3f3;
+-  --aa-field: #e6e6e6;
++  --aa-border: #e5e5e5;
++  --aa-input: #e0e0e0;
++  --aa-selected: #f0f0f0;
++  --aa-card: #ffffff;
++  --aa-field: #ffffff;
++  --aa-track: #8c8c8c;
++  --aa-ring: #8c8c8c;
+   color-scheme: light;
+   scrollbar-color: #c1c1c1 transparent;
+ }
+@@ -71,7 +80,14 @@ body.animeapp-dark-ui .border-black,
+ body.animeapp-dark-ui .focus\:border-black:focus { border-color: var(--aa-accent); }
+ body.animeapp-dark-ui .hover\:text-black:hover { color: var(--aa-text); }
+ body.animeapp-dark-ui .text-blue-700,
+-body.animeapp-dark-ui .hover\:text-blue-700:hover { color: var(--aa-accent); }
++body.animeapp-dark-ui .hover\:text-blue-700:hover { color: var(--aa-text); }
++/* Reached with a keyboard. */
++body.animeapp-dark-ui :is(a, button, [role='button']):focus-visible { outline: 2px solid var(--aa-ring); outline-offset: 2px; }
++/* Dialogs */
++body.animeapp-dark-ui section.mdc-elevation--z24.bg-white { border: 1px solid var(--aa-border); border-radius: 10px; background-color: var(--aa-card); }
++body.animeapp-dark-ui section.mdc-elevation--z24 footer { gap: 8px; }
++body.animeapp-dark-ui section.mdc-elevation--z24 footer button { min-height: 44px; border: 1px solid var(--aa-input); border-radius: 8px; color: var(--aa-text); }
++body.animeapp-dark-ui section.mdc-elevation--z24 footer button:last-child:not(:only-child) { border-color: transparent; background: var(--aa-primary); color: var(--aa-primary-ink); }
+ /* Selected option: tinted with the accent. */
+ body.animeapp-dark-ui button.border-blue-300 { border-color: var(--aa-accent); }
+ body.animeapp-dark-ui button.border-blue-300.bg-gray-700 {
+@@ -402,14 +418,15 @@ body.animeapp-dark-ui [role='cell'].border-red-500 { border-color: var(--aa-acce
+ /* ---------------------------------------------------------------------------------------
+    AnimeApp: Settings in a modern card layout (same look as the User tab menu).
+    Each setting is a card; an On/Off setting puts its switch on the right of the
+-   title; choices are round chips; selects and number fields are soft rounded fields.
++   title; choices are buttons in a row. The shapes follow shadcn/ui (see DESIGN.md).
+    --------------------------------------------------------------------------------------- */
+ /* Cards */
+ body.animeapp-dark-ui .aa-group {
+   align-self: stretch;
+   margin: 0 0 12px;
+   padding: 16px;
+-  border-radius: 16px;
++  border: 1px solid var(--aa-border);
++  border-radius: 14px;
+   background: var(--aa-card);
+ }
+ @media (min-width: 640px) {
+@@ -475,10 +492,11 @@ body.animeapp-dark-ui .aa-chips {
+ }
+ body.animeapp-dark-ui .aa-chips .aa-chip {
+   margin: 4px;
++  min-height: 44px;
+   padding: 8px 16px;
+   line-height: 20px;
+-  border: 1px solid transparent;
+-  border-radius: 9999px;
++  border: 1px solid var(--aa-input);
++  border-radius: 8px;
+   background: var(--aa-field);
+   color: var(--aa-text);
+   font-size: 14px;
+@@ -497,7 +515,7 @@ body.animeapp-dark-ui .aa-chips .aa-chip.aa-chip-on {
+ 
+ /* Theme previews and other square tiles: rounder */
+ body.animeapp-dark-ui .aa-group-body button.rounded-md:not(.aa-chip) {
+-  border-radius: 14px;
++  border-radius: 8px;
+ }
+ 
+ /* Selects and number / text fields */
+@@ -505,9 +523,9 @@ body.animeapp-dark-ui .aa-group select,
+ body.animeapp-dark-ui .aa-group input[type='number'],
+ body.animeapp-dark-ui .aa-group input[type='text'] {
+   margin-top: 0;
+-  padding: 10px 40px 10px 18px;
+-  border: 1px solid transparent;
+-  border-radius: 9999px;
++  padding: 10px 40px 10px 14px;
++  border: 1px solid var(--aa-input);
++  border-radius: 8px;
+   background-color: var(--aa-field);
+   color: var(--aa-text);
+   font-size: 16px;
+@@ -515,12 +533,12 @@ body.animeapp-dark-ui .aa-group input[type='text'] {
+ }
+ body.animeapp-dark-ui .aa-group input[type='number'],
+ body.animeapp-dark-ui .aa-group input[type='text'] {
+-  padding-right: 18px;
++  padding-right: 14px;
+ }
+ body.animeapp-dark-ui .aa-group select:focus,
+ body.animeapp-dark-ui .aa-group input:focus {
+-  border-color: var(--aa-accent);
+-  box-shadow: none;
++  border-color: var(--aa-ring);
++  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aa-ring) 50%, transparent);
+ }
+ body.animeapp-dark-ui .aa-group select + select {
+   margin-top: 10px;
+@@ -537,7 +555,7 @@ body.animeapp-dark-ui .aa-tab {
+   justify-content: center;
+   gap: 8px;
+   height: 44px;
+-  border-radius: 9999px;
++  border-radius: 8px;
+   font-size: 14px;
+   color: var(--aa-muted);
+   font-weight: 500;
+@@ -556,8 +574,8 @@ body.animeapp-dark-ui .aa-group .border-b-2 {
+ }
+ body.animeapp-dark-ui .aa-group-body button.border-2.bg-white:not(.aa-chip) {
+   border-width: 1px;
+-  border-color: var(--aa-border);
+-  border-radius: 9999px;
++  border-color: var(--aa-input);
++  border-radius: 8px;
+   padding: 8px 18px;
+   background: var(--aa-field);
+   font-size: 16px;
+@@ -573,10 +591,10 @@ body.animeapp-dark-ui {
+ 
+ body.animeapp-dark-ui .aa-page-title {
+   margin: 0 4px 20px;
+-  font-size: 28px;
+-  line-height: 36px;
+-  font-weight: 700;
+-  letter-spacing: -0.01em;
++  font-size: 26px;
++  line-height: 34px;
++  font-weight: 600;
++  letter-spacing: -0.02em;
+   color: var(--aa-text);
+ }
+ body.animeapp-dark-ui .aa-caption {
+@@ -613,7 +631,7 @@ body.animeapp-dark-ui .aa-icon-button {
+   justify-content: center;
+   width: 44px;
+   height: 44px;
+-  border-radius: 50%;
++  border-radius: 8px;
+   font-size: 18px;
+   color: var(--aa-text);
+ }
+@@ -623,7 +641,7 @@ body.animeapp-dark-ui .aa-header-icons .h-12.w-12 {
+   width: 44px;
+   height: 44px;
+   padding: 12px;
+-  border-radius: 12px;
++  border-radius: 8px;
+   font-size: 18px;
+ }
+ body.animeapp-dark-ui .aa-header-icons svg.h-12.w-12 { padding: 11px; }
+@@ -635,7 +653,7 @@ body.animeapp-dark-ui .aa-group-head > div > [role='button'] {
+   margin: 0;
+   padding: 10px;
+   font-size: 16px;
+-  color: var(--aa-accent);
++  color: var(--aa-text);
+ }
+ 
+ /* Theme previews: equal tiles. */
+@@ -646,7 +664,7 @@ body.animeapp-dark-ui .aa-group-body .aa-tiles button.rounded-md:not(.aa-chip) {
+   height: 48px;
+   padding: 0 8px;
+   border: 2px solid var(--aa-border);
+-  border-radius: 14px;
++  border-radius: 8px;
+   font-size: 16px;
+ }
+ body.animeapp-dark-ui .aa-group-body .aa-tiles button.rounded-md.border-blue-300:not(.aa-chip) {
+@@ -714,7 +732,7 @@ body.animeapp-dark-ui .aa-heat-head h2 {
+   line-height: 22px;
+   font-weight: 600;
+ }
+-body.animeapp-dark-ui .aa-heat-head .aa-icon-button { font-size: 16px; color: var(--aa-accent); }
++body.animeapp-dark-ui .aa-heat-head .aa-icon-button { font-size: 16px; color: var(--aa-text); }
+ body.animeapp-dark-ui .aa-heat-day { font-size: 11px; line-height: 15px; color: var(--aa-muted); }
+ body.animeapp-dark-ui .aa-heat [role='cell'] { border-radius: 4px; }
+ body.animeapp-dark-ui .aa-heat [role='cell']:not(.border-red-500):not(.border-amber-500) {
+@@ -774,7 +792,7 @@ body.animeapp-dark-ui .aa-tabs::before {
+   position: absolute;
+   inset: 0 auto 0 0;
+   width: calc((100% - 2px * (var(--n) - 1)) / var(--n));
+-  border-radius: 9999px;
++  border-radius: 8px;
+   background: var(--aa-selected);
+   transform: translateX(calc(var(--i) * (100% + 2px)));
+   transition: transform 0.36s cubic-bezier(0.2, 0, 0, 1);
+@@ -840,3 +858,20 @@ body.animeapp-dark-ui .aa-found { animation: aa-found 1.8s ease-out; }
+   0%, 55% { box-shadow: 0 0 0 2px var(--user-accent, #5865f2); }
+   100% { box-shadow: 0 0 0 2px transparent; }
+ }
++
++/* Sliders, checkboxes and radio buttons in the app's colour. */
++body.animeapp-dark-ui input { accent-color: var(--aa-accent-fill); }
++
++/* Dialogs: fields and the small buttons between them. */
++body.animeapp-dark-ui section.mdc-elevation--z24 .text-cyan-900 { color: var(--aa-text); }
++body.animeapp-dark-ui section.mdc-elevation--z24 :is(select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])) {
++  min-height: 44px;
++  border: 1px solid var(--aa-input);
++  border-radius: 8px;
++  background-color: var(--aa-field);
++  color: var(--aa-text);
++}
++body.animeapp-dark-ui section.mdc-elevation--z24 input[type='color'] { width: 56px; height: 44px; border-color: var(--aa-input); border-radius: 8px; }
++/* Icon buttons beside a card title: room for a finger around a small icon. */
++body.animeapp-dark-ui .aa-group-head > div [title],
++body.animeapp-dark-ui .aa-group-head > div > [role='button'] { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+diff --git a/apps/web/src/lib/components/animeapp-progress-card.svelte b/apps/web/src/lib/components/animeapp-progress-card.svelte
+index 83dd8f2b..5a495bb3 100644
+--- a/apps/web/src/lib/components/animeapp-progress-card.svelte
++++ b/apps/web/src/lib/components/animeapp-progress-card.svelte
+@@ -78,7 +78,8 @@
+     width: 100%;
+     max-width: 440px;
+     padding: 14px 8px 14px 16px;
+-    border-radius: 20px;
++    border: 1px solid var(--aa-border);
++    border-radius: 10px;
+     background: var(--aa-menu);
+     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+     color: var(--aa-text);
+@@ -93,10 +94,10 @@
+     place-items: center;
+     width: 44px;
+     height: 44px;
+-    border-radius: 50%;
++    border-radius: 8px;
+     font-size: 18px;
+-    background: var(--aa-accent-fill);
+-    color: var(--aa-accent-ink);
++    background: var(--aa-selected);
++    color: var(--aa-text);
+   }
+ 
+   .text {
+diff --git a/apps/web/src/lib/components/animeapp-switch.svelte b/apps/web/src/lib/components/animeapp-switch.svelte
+index 2d4702ea..9bd1402c 100644
+--- a/apps/web/src/lib/components/animeapp-switch.svelte
++++ b/apps/web/src/lib/components/animeapp-switch.svelte
+@@ -31,8 +31,8 @@
+ 
+ <style>
+   .aa-switch {
+-    --track-off: #80848e;
+-    --track-on: var(--aa-on, #23a55a);
++    --track-off: var(--aa-track, #4d4d4d);
++    --track-on: var(--aa-accent-fill);
+     position: relative;
+     flex: none;
+     width: 52px;
+@@ -46,11 +46,17 @@
+   .aa-switch.on {
+     background: var(--track-on);
+   }
++  /* 44px high for a finger, drawn at 30px. */
++  .aa-switch::after {
++    content: '';
++    position: absolute;
++    inset: -7px 0;
++  }
+   .aa-switch:disabled {
+     opacity: 0.4;
+   }
+   .aa-switch:focus-visible {
+-    outline: 2px solid var(--aa-accent, #3b82f6);
++    outline: 2px solid var(--aa-ring);
+     outline-offset: 2px;
+   }
+   .aa-knob {
+@@ -65,6 +71,7 @@
+     transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+   }
+   .aa-switch.on .aa-knob {
++    background: var(--aa-accent-ink);
+     transform: translateX(22px);
+   }
+   .aa-switch:active .aa-knob {
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index 0fbfb803..d42f4a2c 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -145,7 +145,7 @@
+   /* A chosen book: a frame in the app's colour, and a tick on its corner. */
+   .aa-chosen {
+     outline: none;
+-    border-radius: 16px;
++    border-radius: 14px;
+     background: color-mix(in srgb, var(--aa-accent-fill) 14%, transparent);
+     box-shadow: inset 0 0 0 2px var(--aa-accent-fill);
+   }
+diff --git a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+index 8b103197..42552b25 100644
+--- a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+@@ -7,8 +7,8 @@
+ 
+ <style>
+   .skeleton {
+-    height: 144px;
+-    border-radius: 16px;
++    height: 146px;
++    border-radius: 14px;
+     background: var(--aa-card);
+     /* Appears only when loading takes a moment. */
+     animation: pulse 1.2s ease-in-out infinite alternate backwards;
+diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
+index cf3fd023..53d687b3 100644
+--- a/apps/web/src/lib/components/book-card/book-card.svelte
++++ b/apps/web/src/lib/components/book-card/book-card.svelte
+@@ -104,7 +104,8 @@
+     gap: 16px;
+     height: 100%;
+     padding: 12px;
+-    border-radius: 16px;
++    border: 1px solid var(--aa-border);
++    border-radius: 14px;
+     background: var(--aa-card);
+     color: var(--aa-text);
+     text-align: left;
+@@ -114,7 +115,7 @@
+     flex: none;
+     width: 80px;
+     aspect-ratio: 2 / 3;
+-    border-radius: 8px;
++    border-radius: 6px;
+     overflow: hidden;
+     background: var(--aa-selected);
+     font-size: 26px;
+@@ -133,7 +134,7 @@
+   .title {
+     font-size: 16px;
+     line-height: 22px;
+-    font-weight: 600;
++    font-weight: 500;
+     overflow-wrap: anywhere;
+   }
+   .detail {

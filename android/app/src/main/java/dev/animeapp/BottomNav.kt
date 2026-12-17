@@ -82,11 +82,11 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
         idleColor = palette.idle
         activeColor = palette.active
         pill.background = GradientDrawable().apply {
-            cornerRadius = dp(32).toFloat()
+            cornerRadius = dp(14).toFloat()
             setColor(palette.bar)
             setStroke(
                 dp(1).coerceAtLeast(1),
-                if (palette.dark) Color.argb(28, 255, 255, 255) else Color.argb(20, 15, 23, 42),
+                if (palette.dark) Color.argb(28, 255, 255, 255) else Color.rgb(229, 229, 229),
             )
         }
         pill.highlight.color = palette.accent
@@ -164,7 +164,7 @@ class BottomNav(private val context: Context, private val onSelect: (AppPage) ->
             val half = (itemWidth - dp(10)) / 2f * stretch * pressed
             val vertical = dp(6) * (2f - pressed)
             rect.set(center - half, vertical, center + half, height - vertical)
-            val radius = rect.height() / 2f
+            val radius = dp(10).toFloat()
             canvas.drawRoundRect(rect, radius, radius, highlight)
         }
 

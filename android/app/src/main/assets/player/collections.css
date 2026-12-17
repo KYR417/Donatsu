@@ -28,7 +28,7 @@
   overflow: hidden;
   text-align: left;
   color: #fff;
-  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #121212);
+  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #0a0a0a);
 }
 .hero-card:active { transform: scale(0.985); }
 .hero-backdrop { position: absolute; inset: 0; }
@@ -43,7 +43,6 @@
     linear-gradient(0deg, color-mix(in srgb, var(--tint, #000) 35%, transparent), transparent 60%);
 }
 .hero-text { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 24px 22px 20px; }
-.hero-chip { align-self: flex-start; margin-bottom: 8px; }
 .hero-title {
   font-size: 26px;
   line-height: 32px;
@@ -101,7 +100,7 @@
   overflow: hidden;
   text-align: left;
   color: #fff;
-  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #121212);
+  background: color-mix(in srgb, var(--tint, var(--accent-fill)) 30%, #0a0a0a);
 }
 .collection-card:active { transform: scale(0.985); }
 .collection-backdrop { position: absolute; inset: 0; }
@@ -149,7 +148,7 @@ body.series-open #online { display: none; }
 @keyframes series-in {
   from { opacity: 0; }
 }
-.series-banner { position: relative; height: 230px; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #121212); }
+.series-banner { position: relative; height: 230px; overflow: hidden; background: color-mix(in srgb, var(--tint) 45%, #0a0a0a); }
 .series-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .series-banner::after {
   content: '';
