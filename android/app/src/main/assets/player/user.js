@@ -34,6 +34,7 @@ if (searchInput) {
     ['Tema', 'Tampilan', 'look.html'],
     ['Warna aplikasi', 'Tampilan', 'look.html'],
     ['Bar waktu video', 'Tampilan', 'look.html'],
+    ['Ikon aplikasi', 'Tampilan', 'look.html'],
     ['Bahasa', 'Bahasa dan nama', 'language.html'],
     ['Nama aplikasi', 'Bahasa dan nama', 'language.html'],
     ...inReader.map(ttsu('Reader', 'Tampilan baca')),
@@ -172,6 +173,54 @@ if (nameBridge && nameSection) {
     });
   }
   show();
+}
+
+// The app's icon (look.html): one of the app's own, or an extra one with the user's picture.
+const iconSection = document.getElementById('icon-section');
+if (nameBridge?.iconPicture && iconSection) {
+  iconSection.hidden = false;
+  const buttons = iconSection.querySelectorAll('button[data-app-icon]');
+  const show = () => {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.appIcon === nameBridge.icon()));
+  };
+  for (const button of buttons) {
+    button.querySelector('img').src = nameBridge.iconPicture(button.dataset.appIcon);
+    button.addEventListener('click', () => {
+      nameBridge.setIcon(button.dataset.appIcon);
+      show();
+      document.getElementById('icon-note').hidden = false;
+    });
+  }
+  show();
+
+  document.getElementById('icon-own').hidden = !nameBridge.canPin();
+  const file = document.getElementById('icon-file');
+  file.addEventListener('change', async () => {
+    const picture = file.files[0];
+    file.value = '';
+    if (!picture) return;
+    try {
+      if (!nameBridge.pin(await iconFrom(picture))) throw new Error('The home screen refused');
+    } catch {
+      document.getElementById('icon-own-note').textContent = 'Gambar ini tidak bisa dipakai. Coba gambar lain.';
+    }
+  });
+}
+
+/** The middle of a picture as an icon of 432px. Phones show only its inner 288px and cut that to their shape. */
+async function iconFrom(file) {
+  const image = await createImageBitmap(file);
+  const side = Math.min(image.width, image.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 432;
+  const draw = canvas.getContext('2d');
+  draw.fillStyle = '#fff';
+  draw.fillRect(0, 0, 432, 432);
+  for (const [at, size] of [[0, 432], [72, 288]]) {
+    draw.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, at, at, size, size);
+  }
+  image.close();
+  return canvas.toDataURL('image/png');
 }
 
 // Anime info from AniList for the Watch tab's collections (collections.js reads the same key).

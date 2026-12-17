@@ -75,7 +75,7 @@
 .search:focus-within {
   outline: 0;
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+  box-shadow: none;
 }
 
 /* Reached with a keyboard or a remote. */
@@ -190,3 +190,15 @@ body.has-history .history h2 { font-size: 26px; line-height: 34px; font-weight: 
 .line .icon-button { position: relative; }
 .line-avatar::after { content: ''; position: absolute; inset: -5px; }
 .line .icon-button::after { content: ''; position: absolute; inset: -4px -2px; }
+
+/* ---- The app's icon (look.html) ---- */
+.icon-card { padding: 16px; }
+.icon-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.icon-choice button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px; border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--gray-400); font: inherit; font-size: 14px; cursor: pointer; }
+.icon-choice img { width: 64px; height: 64px; }
+.icon-choice button[aria-pressed='true'] { border-color: var(--accent); background: var(--muted); color: var(--gray-100); font-weight: 500; }
+#icon-own { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--glass-border); }
+#icon-own .button { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.icon-card .note { margin: 12px 0 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#icon-own:has(input:focus-visible) .button { outline: 2px solid var(--ring); outline-offset: 2px; }

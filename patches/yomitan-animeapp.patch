@@ -1,9 +1,9 @@
 diff --git a/ext/css/animeapp.css b/ext/css/animeapp.css
 new file mode 100644
-index 00000000..2753b73c
+index 00000000..1f2838f9
 --- /dev/null
 +++ b/ext/css/animeapp.css
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,202 @@
 +/*
 + * AnimeApp (Donatsu): the softer look of the dictionary popup and the search page.
 + * Loaded after Yomitan's own styles and before the user's popup CSS, which still wins.
@@ -193,6 +193,19 @@ index 00000000..2753b73c
 +:root[data-theme=dark] [data-sc-class=hinkaku] {
 +    background-color: rgba(255, 130, 130, 0.14) !important;
 +}
++
++/* The search field shows it is being typed in with its own border, not with a box inside it. */
++:root[data-page-type=search] .search-textbox-container { transition: border-color 0.15s; }
++:root[data-page-type=search] .search-textbox-container:focus-within { border-color: #8c8c8c; }
++:root[data-page-type=search] #search-textbox,
++:root[data-page-type=search] #search-textbox:focus,
++:root[data-page-type=search] #search-textbox:focus-visible {
++    outline: none !important;
++    border: 0;
++    box-shadow: none !important;
++    caret-color: var(--text-color);
++}
++:root[data-page-type=search] :is(.search-button, .clear-button) { border-radius: 6px; }
 diff --git a/ext/css/display.css b/ext/css/display.css
 index e379aaf5..79a7a332 100644
 --- a/ext/css/display.css

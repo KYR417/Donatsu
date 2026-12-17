@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The face as a line drawing. Chosen in the app, see AppName.kt. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_light"/>
+    <foreground>
+        <bitmap android:src="@drawable/ic_launcher_lines" android:tint="#171717"/>
+    </foreground>
+    <monochrome android:drawable="@drawable/ic_launcher_lines"/>
+</adaptive-icon>

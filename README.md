@@ -91,6 +91,10 @@ mode gelap/terang).
 - Video, subtitle di atas video, dan lembar kartu Anki tetap memakai warnanya sendiri.
   Halaman buku tetap memakai tema baca yang dipilih di Tampilan baca.
 
+**Ikon aplikasi:** Setelan → Tampilan → Ikon aplikasi. Tiga pilihan bawaan (pasangan nama dan ikon = satu
+`<activity-alias>`, lihat `AppName.kt`), berganti setelah keluar dari aplikasi. Gambar sendiri menjadi ikon
+tambahan (pintasan), karena Android tidak mengizinkan ikon utama diganti dengan gambar bebas.
+
 **Bahasa:** pilih **Indonesia**, **English**, atau **日本語** di Setelan → Bahasa dan nama; semua halaman langsung
 berganti. `AppLanguage.kt` menyimpan pilihan, `assets/animeapp/i18n.js` berisi daftar terjemahan.
 Teks baru cukup ditambahkan ke daftar `PAIRS` di file itu, dan

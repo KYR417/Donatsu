@@ -266,7 +266,8 @@ class AppActivity : ComponentActivity() {
             playerPage.setPadding(0, 0, 0, (keyboard - if (videoFillsScreen) 0 else bars.bottom).coerceAtLeast(0))
             if (::dial.isInitialized) {
                 dial.setEdges(bars)
-                dial.setKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
+                // With a real keyboard only a small bubble of the phone's keyboard shows: the button can stay.
+                dial.setKeyboard(keyboard > bars.bottom)
             }
             WindowInsetsCompat.CONSUMED
         }

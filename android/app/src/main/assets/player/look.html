@@ -31,6 +31,23 @@
         <h2>Warna</h2>
         <div class="color-card" id="color-card"></div>
       </section>
+
+      <section id="icon-section" hidden>
+        <h2>Ikon aplikasi</h2>
+        <div class="color-card icon-card">
+          <div class="icon-choice" role="group" aria-label="Ikon aplikasi">
+            <button type="button" data-app-icon="face"><img alt="" width="64" height="64" /><span>Berwarna</span></button>
+            <button type="button" data-app-icon="dark"><img alt="" width="64" height="64" /><span>Garis gelap</span></button>
+            <button type="button" data-app-icon="light"><img alt="" width="64" height="64" /><span>Garis terang</span></button>
+          </div>
+          <p class="note" id="icon-note" hidden>Ikon di layar utama berganti setelah Anda keluar dari aplikasi.</p>
+          <div id="icon-own" hidden>
+            <label class="button" for="icon-file">Pakai gambar sendiri</label>
+            <input id="icon-file" class="visually-hidden" type="file" accept="image/*" />
+            <p class="note" id="icon-own-note" role="status">Gambar Anda menjadi ikon tambahan di layar utama. Ikon biasa tetap ada.</p>
+          </div>
+        </div>
+      </section>
     </main>
   </body>
 </html>
