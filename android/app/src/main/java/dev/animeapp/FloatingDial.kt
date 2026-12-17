@@ -371,7 +371,7 @@ class FloatingDial(
         override fun onDraw(canvas: Canvas) = glyph.draw(canvas, icon, width, height, paint)
     }
 
-    /** The round button itself. */
+    /** The button itself. */
     private inner class Fab : View(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -390,7 +390,11 @@ class FloatingDial(
             }
         }
 
-        private fun radius() = dp(14).toFloat()
+        /** A rounded square that turns into a circle while the menu is open. */
+        private fun radius(): Float {
+            val closed = dp(14).toFloat()
+            return closed + (width / 2f - closed) * opened.coerceIn(0f, 1f)
+        }
 
         fun applyTheme(palette: AppTheme.Palette) {
             ink.color = palette.primaryInk
@@ -430,7 +434,7 @@ class FloatingDial(
         }
 
         override fun onDraw(canvas: Canvas) {
-            val r = radius().coerceAtMost(width / 2f)
+            val r = radius()
             canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, fill)
             // Opening turns any icon into an x (the + turned by 45 degrees).
             val showPlus = icon === PLUS || opened > 0.5f

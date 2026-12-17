@@ -87,6 +87,7 @@ Daerah sentuh paling kecil 44 x 44px. Kalau gambarnya harus lebih kecil, daerahn
 ## 6. Bagian-bagian
 
 - **Tombol utama:** satu per layar (tombol tambah tidak dihitung). Teksnya menyebut hasilnya: "Unduh 3 video".
+- **Tombol tambah:** kotak bersudut 14px; menjadi lingkaran selama menunya terbuka.
 - **Tombol kedua:** garis `--input`, isi hampir sama dengan latar.
 - **Kartu anime:** gambar mengisi latar, lapisan gelap di bawah teks, logo atau judul, satu baris keterangan.
 - **Kartu lanjutkan:** adegan saat video terakhir ditutup, gelap hanya di bagian bawah tempat tulisan.
