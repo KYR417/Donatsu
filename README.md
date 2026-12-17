@@ -47,6 +47,7 @@ git apply ..\patches\ttsu-find-setting.patch  # pencarian di Setelan langsung me
 git apply ..\patches\ttsu-fewer-settings.patch  # pengaturan baca digabung dan dikurangi, halaman Cadangan
 git apply ..\patches\ttsu-cards.patch  # warna DESIGN.md, buku di rak berupa kartu
 git apply ..\patches\ttsu-shadcn.patch  # bentuk dan warna ala shadcn/ui
+git apply ..\patches\ttsu-book-grid.patch  # rak buku: kartu dengan judul di bawah sampul, 3 per baris
 npx pnpm@10 install
 npx pnpm@10 build
 cd ..

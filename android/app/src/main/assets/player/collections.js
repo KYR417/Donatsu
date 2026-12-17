@@ -783,6 +783,9 @@ export function seriesFacts(series) {
 }
 
 export const isFinished = (entry) => Boolean(entry.duration && entry.position > entry.duration - 10);
+/** What the "Lanjutkan" card shows: the scene where the video was closed, else the anime's picture. */
+export const continuePicture = (entry, series) =>
+  (isStarted(entry) && (pictureUrl(entry.scene) || entry.thumbnail)) || pictureUrl(series?.banner || series?.cover) || entry.thumbnail || '';
 export const isStarted = (entry) => entry.position >= 5 && !isFinished(entry);
 
 /** Episodes in their order; file names by name ("2" before "10"). */

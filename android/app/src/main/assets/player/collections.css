@@ -23,7 +23,7 @@
   position: relative;
   display: block;
   width: 100%;
-  min-height: 210px;
+  aspect-ratio: 16 / 9;
   border-radius: 28px;
   overflow: hidden;
   text-align: left;
@@ -33,16 +33,17 @@
 .hero-card:active { transform: scale(0.985); }
 .hero-backdrop { position: absolute; inset: 0; }
 .hero-backdrop img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* Darker on the left, where the words are. */
+/* Darker at the bottom, where the words are; the scene itself stays clear. */
 .hero-backdrop::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0.2) 100%),
-    linear-gradient(0deg, color-mix(in srgb, var(--tint, #000) 35%, transparent), transparent 60%);
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.78) 32%, rgba(0, 0, 0, 0.5) 55%, transparent 85%);
 }
-.hero-text { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 24px 22px 20px; }
+.hero-text { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 6px; padding: 16px; }
+.hero-title { grid-column: 1 / -1; margin-bottom: 2px; }
+.hero-detail { grid-column: 1; align-self: end; }
+.hero-play { grid-area: 2 / 2 / 4 / 3; align-self: center; }
 .hero-title {
   font-size: 26px;
   line-height: 32px;
@@ -53,8 +54,8 @@
   overflow: hidden;
 }
 .hero-detail { font-size: 14px; line-height: 20px; color: rgba(255, 255, 255, 0.78); }
-.hero-row { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
-.hero-progress { position: relative; flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
+.hero-row { display: contents; }
+.hero-progress { position: relative; grid-column: 1; align-self: center; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); overflow: hidden; }
 .hero-progress::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--done, 0%); border-radius: 3px; background: var(--seek); }
 .hero-play {
   flex: none;
@@ -322,7 +323,7 @@ body.series-open #online { display: none; }
 html[data-animeapp-theme='light'] .series-names .title-logo { filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 1px 4px rgba(0, 0, 0, 0.75)); }
 .hero-title.with-logo,
 .collection-title.with-logo { display: block; overflow: visible; }
-.hero-title .title-logo { max-width: min(70%, 320px); max-height: 84px; }
+.hero-title .title-logo { max-width: min(60%, 280px); max-height: 52px; }
 .collection-title .title-logo { max-height: 72px; max-width: min(100%, 240px); }
 .collection-info .collection-title { margin-right: 28px; }
 .series-names .title-logo { max-height: 104px; max-width: min(100%, 320px); margin-bottom: 6px; }

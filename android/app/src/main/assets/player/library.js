@@ -177,9 +177,8 @@ export class StoredFile {
 }
 
 /** Small JPEG of the frame on screen, for the history list. */
-export function thumbnail(video) {
+export function thumbnail(video, width = 320) {
   if (!video.videoWidth) return null;
-  const width = 320;
   const height = Math.round((video.videoHeight / video.videoWidth) * width);
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -190,4 +189,12 @@ export function thumbnail(video) {
   } catch (_) {
     return null;
   }
+}
+
+/** The frame on screen, sharp enough for the wide "Lanjutkan" card. A Blob: read from the disk only when shown. */
+export function scene(video) {
+  const url = thumbnail(video, Math.min(960, video.videoWidth));
+  if (!url) return null;
+  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: 'image/jpeg' });
 }

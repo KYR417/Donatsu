@@ -135,6 +135,7 @@
     ["Tayang", "Aired"],
     ["Durasi", "Length"],
     ["Judul Inggris", "English title"],
+    ["Semua anime", "All anime"],
     ["Video lain", "Other videos"],
     ["{d} video di HP", "Videos on this phone: {d}"],
     ["Bukan anime ini? Cari lagi", "Wrong anime? Search again"],

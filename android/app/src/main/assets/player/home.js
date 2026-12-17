@@ -3,7 +3,7 @@
 // cards from AnkiDroid (AnkiBridge.kt, "animeappHome").
 import { ICONS, icon } from './icons.js';
 import { listHistory } from './library.js';
-import { groupHistory, inOrder, isFinished, isStarted, nextEpisode, pictureUrl, seriesTitle } from './collections.js';
+import { continuePicture, groupHistory, inOrder, isFinished, isStarted, nextEpisode, pictureUrl, seriesTitle } from './collections.js';
 import { dayKey, lastDays, watchedDays } from './days.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -102,7 +102,7 @@ function videoCard({ entry, part }) {
   card.type = 'button';
   if (series?.color) card.style.setProperty('--tint', series.color);
   const backdrop = element('div', 'hero-backdrop');
-  const picture = pictureUrl(series?.banner || series?.cover) || entry.thumbnail;
+  const picture = continuePicture(entry, series);
   if (picture) {
     const img = element('img');
     img.src = picture;

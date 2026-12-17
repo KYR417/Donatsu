@@ -15,6 +15,7 @@ import {
   removeEntry,
   saveEntry,
   StoredFile,
+  scene,
   thumbnail,
   torrentVideo,
   trimHistory,
@@ -24,6 +25,7 @@ import {
 import { addWatched } from './days.js';
 import { episodePicker, hasTorrents, megabytes, rememberTorrents, renderOnline, resetSheet, setupOnline } from './torrent.js';
 import {
+  continuePicture,
   chooseLogo,
   chooseSeries,
   groupHistory,
@@ -596,7 +598,10 @@ function saveProgress(withPicture = false) {
   const changes = { position: video.currentTime, duration: video.duration, watchedAt: Date.now() };
   if (withPicture) {
     const picture = thumbnail(video);
-    if (picture) changes.thumbnail = picture;
+    if (picture) {
+      changes.thumbnail = picture;
+      changes.scene = scene(video);
+    }
   }
   return updateEntry(id, changes).catch(() => {});
 }
@@ -650,7 +655,9 @@ async function renderHistory() {
   if (online) renderOnline(); // again, now that the names are known
   renderHero(entries);
   $('#collections').hidden = collections.length === 0;
-  $('#collection-list').replaceChildren(...collections.map(collectionCard));
+  $('#collection-list').replaceChildren(...collections.slice(0, ROW_ANIME).map(collectionCard));
+  $('#all-anime').hidden = collections.length === 0;
+  $('#anime-grid').replaceChildren(...collections.map(animeCard));
   $('#collection-list').classList.toggle('one', collections.length === 1);
   $('#single-title').hidden = collections.length === 0 || single.length === 0;
   $('#history-list').replaceChildren(...single.map((entry) => historyItem(entry)));
@@ -684,7 +691,7 @@ function renderHero(entries) {
 
   const backdrop = document.createElement('div');
   backdrop.className = 'hero-backdrop';
-  const picture = series ? pictureUrl(series.banner || series.cover) : entry.thumbnail;
+  const picture = continuePicture(entry, series);
   if (picture) {
     const img = document.createElement('img');
     img.src = picture;
@@ -722,6 +729,9 @@ function renderHero(entries) {
 
 /** A folder not (yet) known on AniList shows a picture of one of its videos instead. */
 const localStill = (series, entries) => (series.local ? entries.find((entry) => entry.thumbnail)?.thumbnail || '' : '');
+
+/** How many anime the "Koleksi" row has, newest first; the grid below it has them all. */
+const ROW_ANIME = 7;
 
 /** One anime in the "Koleksi" row: its banner behind, poster and details in front. */
 function collectionCard(group) {
@@ -770,6 +780,41 @@ function collectionCard(group) {
   info.append(title, sub, count, chip);
   card.append(backdrop, cover, info);
   card.addEventListener('click', () => openSeries(group.id));
+  li.append(card, groupMenuButton(group));
+  return li;
+}
+
+/** One anime in the grid: its poster, and its name below. */
+function animeCard(group) {
+  const { series, entries } = group;
+  const li = document.createElement('li');
+  const card = document.createElement('button');
+  card.className = 'anime-card';
+  const cover = document.createElement('div');
+  cover.className = 'anime-cover';
+  const picture = pictureUrl(series.cover) || localStill(series, entries);
+  if (picture) {
+    const img = document.createElement('img');
+    img.src = picture;
+    img.alt = '';
+    cover.append(img);
+  } else {
+    cover.append(icon('film'));
+  }
+  const name = document.createElement('div');
+  name.className = 'anime-name';
+  name.translate = false;
+  name.textContent = group.name;
+  const count = document.createElement('div');
+  count.className = 'anime-count';
+  count.textContent = `${entries.length} video di HP`;
+  card.append(cover, name, count);
+  card.addEventListener('click', () => openSeries(group.id));
+  li.append(card, groupMenuButton(group));
+  return li;
+}
+
+function groupMenuButton(group) {
   const more = document.createElement('button');
   more.className = 'icon-button collection-more';
   more.title = 'Pilihan lain';
@@ -778,8 +823,7 @@ function collectionCard(group) {
     event.stopPropagation();
     openMenu(more, [...moreEpisodes(group), ['xmark', 'Hapus semua dari riwayat', () => removeGroup(group)]]);
   });
-  li.append(card, more);
-  return li;
+  return more;
 }
 
 // ---- One anime's page -------------------------------------------------------

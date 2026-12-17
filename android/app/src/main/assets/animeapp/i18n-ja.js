@@ -124,6 +124,7 @@ window.AnimeAppJapanese = [
   ["Tayang", "放送"],
   ["Durasi", "長さ"],
   ["Judul Inggris", "英語タイトル"],
+  ["Semua anime", "すべてのアニメ"],
   ["Video lain", "その他の動画"],
   ["{d} video di HP", "端末内の動画：{d}本"],
   ["Bukan anime ini? Cari lagi", "違うアニメ？もう一度検索"],

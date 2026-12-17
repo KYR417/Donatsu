@@ -89,7 +89,9 @@ Daerah sentuh paling kecil 44 x 44px. Kalau gambarnya harus lebih kecil, daerahn
 - **Tombol utama:** satu per layar (tombol tambah tidak dihitung). Teksnya menyebut hasilnya: "Unduh 3 video".
 - **Tombol kedua:** garis `--input`, isi hampir sama dengan latar.
 - **Kartu anime:** gambar mengisi latar, lapisan gelap di bawah teks, logo atau judul, satu baris keterangan.
-- **Kartu buku:** sampul di kiri, judul, persen yang sudah dibaca, garis kemajuan. Sama di Beranda dan tab Baca.
+- **Kartu lanjutkan:** adegan saat video terakhir ditutup, gelap hanya di bagian bawah tempat tulisan.
+- **Tab Tonton:** baris geser berisi paling banyak 7 anime terbaru, lalu semua anime berupa poster, 2 per baris.
+- **Kartu buku:** di tab Baca sampul di atas dan judul di bawahnya, 3 per baris. Di Beranda sampul di kiri.
 - **Baris episode:** gambar 16:9, judul episode dari metadata, tanggal tayang dan lama. Nama file hanya
   kalau animenya tidak dikenal. Tidak ada keterangan subtitle.
 - **Tautan:** warna teks dengan garis bawah.

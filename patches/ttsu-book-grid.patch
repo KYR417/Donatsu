@@ -1,0 +1,137 @@
+diff --git a/apps/web/src/lib/components/book-card/book-card-list.svelte b/apps/web/src/lib/components/book-card/book-card-list.svelte
+index d42f4a2c..fcedb14b 100644
+--- a/apps/web/src/lib/components/book-card/book-card-list.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-list.svelte
+@@ -81,7 +81,7 @@
+   }
+ </script>
+ 
+-<div class="grid gap-3 pb-4 md:grid-cols-2 lg:grid-cols-3">
++<div class="grid grid-cols-3 gap-3 pb-4 md:grid-cols-5 lg:grid-cols-6">
+   {#each bookCards as bookCard (bookCard.id)}
+     <div
+       role="banner"
+@@ -117,7 +117,7 @@
+         {/if}
+       </div>
+       {#if selectedBookIds.has(bookCard.id)}
+-        <div class="aa-info absolute bottom-4 left-4" title="Click to open details">
++        <div class="aa-info absolute left-1 top-1" title="Click to open details">
+           <Popover placement="right" fallbackPlacements={['bottom']} yOffset={5}>
+             <Fa
+               slot="icon"
+@@ -145,7 +145,7 @@
+   /* A chosen book: a frame in the app's colour, and a tick on its corner. */
+   .aa-chosen {
+     outline: none;
+-    border-radius: 14px;
++    border-radius: 10px;
+     background: color-mix(in srgb, var(--aa-accent-fill) 14%, transparent);
+     box-shadow: inset 0 0 0 2px var(--aa-accent-fill);
+   }
+diff --git a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+index 42552b25..c4552fd0 100644
+--- a/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
++++ b/apps/web/src/lib/components/book-card/book-card-skeletons.svelte
+@@ -1,5 +1,5 @@
+ <!-- AnimeApp: the shelf while it loads. -->
+-<div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
++<div class="grid grid-cols-3 gap-3 md:grid-cols-5 lg:grid-cols-6" aria-hidden="true">
+   {#each [0, 1, 2] as i (i)}
+     <div class="skeleton" style:animation-delay="{i * 0.12}s" />
+   {/each}
+@@ -7,8 +7,8 @@
+ 
+ <style>
+   .skeleton {
+-    height: 146px;
+-    border-radius: 14px;
++    aspect-ratio: 1 / 2;
++    border-radius: 10px;
+     background: var(--aa-card);
+     /* Appears only when loading takes a moment. */
+     animation: pulse 1.2s ease-in-out infinite alternate backwards;
+diff --git a/apps/web/src/lib/components/book-card/book-card.svelte b/apps/web/src/lib/components/book-card/book-card.svelte
+index 53d687b3..d493d201 100644
+--- a/apps/web/src/lib/components/book-card/book-card.svelte
++++ b/apps/web/src/lib/components/book-card/book-card.svelte
+@@ -70,7 +70,7 @@
+   $: alt = `${title}_cover`;
+ </script>
+ 
+-<!-- AnimeApp: a card like the ones on Home: the cover, the title, and how far it is read. -->
++<!-- AnimeApp: a card: the cover, below it the title and how far it is read. Three fit side by side. -->
+ <div tabindex="0" role="button" class="card" on:click on:keyup>
+   <div class="cover" style:view-transition-name={morphs ? 'aa-cover' : null}>
+     {#if !imagePath || !imageLoadComplete}
+@@ -91,7 +91,7 @@
+     {/if}
+   </div>
+   <div class="info">
+-    <div class="title line-clamp-3" lang="ja" {title}>{title}</div>
++    <div class="title line-clamp-2" lang="ja" {title}>{title}</div>
+     <div class="detail">{percent ? `${percent}% dibaca` : 'Belum dibaca'}</div>
+     <div class="track"><div class="read" style:width="{percent}%" /></div>
+   </div>
+@@ -100,12 +100,11 @@
+ <style>
+   .card {
+     display: flex;
+-    align-items: center;
+-    gap: 16px;
++    flex-direction: column;
+     height: 100%;
+-    padding: 12px;
+     border: 1px solid var(--aa-border);
+-    border-radius: 14px;
++    border-radius: 10px;
++    overflow: hidden;
+     background: var(--aa-card);
+     color: var(--aa-text);
+     text-align: left;
+@@ -113,9 +112,8 @@
+   .cover {
+     position: relative;
+     flex: none;
+-    width: 80px;
++    width: 100%;
+     aspect-ratio: 2 / 3;
+-    border-radius: 6px;
+     overflow: hidden;
+     background: var(--aa-selected);
+     font-size: 26px;
+@@ -129,23 +127,27 @@
+   }
+   .info {
+     flex: 1;
+-    min-width: 0;
++    display: flex;
++    flex-direction: column;
++    padding: 8px;
+   }
+   .title {
+-    font-size: 16px;
+-    line-height: 22px;
++    font-size: 14px;
++    line-height: 19px;
+     font-weight: 500;
+     overflow-wrap: anywhere;
+   }
+   .detail {
+-    margin-top: 4px;
+-    font-size: 14px;
+-    line-height: 20px;
++    margin-top: auto;
++    padding-top: 4px;
++    font-size: 12px;
++    line-height: 16px;
+     color: var(--aa-muted);
+   }
+   .track {
++    flex: none;
+     height: 4px;
+-    margin-top: 12px;
++    margin-top: 6px;
+     border-radius: 2px;
+     overflow: hidden;
+     background: var(--aa-selected);
