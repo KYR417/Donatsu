@@ -5,7 +5,7 @@ dengan subtitle, ketuk kata untuk melihat artinya, lalu simpan jadi kartu AnkiDr
 berjalan di HP tanpa internet; internet hanya dipakai untuk info anime dari AniList dan kalau
 memutar magnet link.
 
-Versi sekarang: **1.1**, untuk Android 10 ke atas.
+Versi sekarang: **1.2.0**, untuk Android 10 ke atas. Yang baru di tiap versi: [CHANGELOG.md](CHANGELOG.md).
 
 ## Isi folder
 
